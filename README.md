@@ -44,7 +44,8 @@ the loopback port, open a shell. There is no password: do not expose the port an
 
 - Owns the page for your issues, calendar, notes and agent terminals.
 - Does not include a coding agent, a CalDAV server or a scheduler, and does not merge pull requests.
-- Writes to GitHub when you act in the page: issues, comments, labels and new repositories.
+- Writes to GitHub when you act in the page: issues (including deletion), comments, labels and new repositories.
+- For issues assigned to browser-agents, it also writes by itself: result comments, status labels, and closing after a finished one-time task.
 - Works with [browser-agents](https://github.com/emoubarak/browser-agents), a scheduler page, a transcription server and a second machine over `ssh`, if configured. Without them those features are off.
 
 ## Data sources
