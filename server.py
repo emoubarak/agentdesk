@@ -56,7 +56,7 @@ def write_db(data):
     os.replace(tmp, DATA)
 
 
-CHAIN_RX = re.compile(r"^(agy(:[\w.\-]+)?|opencode(:[\w.\-/:~#]+)?|[\w.\-]+/[\w.\-/:~#]+)$")
+CHAIN_RX = re.compile(r"^(agy(:[\w.\-]+(:[\w\-]+)?)?|opencode(:[\w.\-/:~#]+)?|[\w.\-]+/[\w.\-/:~#]+)$")
 
 
 def agent_chain_file():

@@ -2674,17 +2674,18 @@ def resumable(d):
 
 def agent_chain():
     """Ordered agents for a task launched from outside the page (alert repairs): DASH_AGENT_CHAIN, comma separated
-    entries `agy[:<model>]`, `opencode[:<provider/model>]` or a bare `<provider/model>` (OpenCode). Unset:
-    Antigravity alone, as before."""
+    entries `agy[:<model>[:<thinking>]]`, `opencode[:<provider/model[#thinking]>]` or a bare
+    `<provider/model[#thinking]>` (OpenCode). Unset: Antigravity alone, as before. Returns (kind, model, thinking)."""
     out = []
     for e in os.environ.get("DASH_AGENT_CHAIN", "").split(","):
         e = e.strip()
         if e == "agy" or e.startswith("agy:"):
-            out.append(("agy", e[4:] or ""))
+            model, _, effort = e[4:].partition(":")  # agy:<model>[:<thinking>]
+            out.append(("agy", model, effort))
         elif e == "opencode" or e.startswith("opencode:"):
-            out.append(("opencode", e[len("opencode:"):] or ""))
-        elif "/" in e:  # bare provider/model: an OpenCode entry
-            out.append(("opencode", e))
+            out.append(("opencode", e[len("opencode:"):] or "", ""))
+        elif "/" in e:  # bare provider/model[#thinking]: an OpenCode entry
+            out.append(("opencode", e, ""))
     return out
 
 
@@ -2752,11 +2753,12 @@ def agy_task(d, prompt, name="", model="", effort="", auto=False):
     d = os.path.realpath(os.path.expanduser(d))
     if not os.path.isdir(d):
         raise RuntimeError("no such folder: " + d)
-    for kind, entry_model in agent_chain():
+    for kind, entry_model, entry_thinking in agent_chain():
         if kind == "agy":
             if agy_quota_exhausted():
                 continue
             model = model or entry_model
+            effort = effort or entry_thinking
             break
         if opencode_replies(entry_model):
             return opencode_task(d, prompt, name, entry_model)

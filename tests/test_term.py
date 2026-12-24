@@ -805,6 +805,16 @@ class AgentChain(unittest.TestCase):
         self.assertEqual(kind, "agy-auto")
         self.assertEqual(cmd[cmd.index("--model") + 1], "gemini-4-hydrogen-medium")
 
+    def test_agy_entry_thinking_becomes_effort(self):
+        d = tempfile.mkdtemp(prefix="chain-")
+        with mock.patch.dict(os.environ, {"DASH_AGENT_CHAIN": "agy:gemini-4-hydrogen-low:high"}), \
+                mock.patch.object(term, "agy_quota_exhausted", lambda: False), \
+                mock.patch.object(term, "create", return_value="tagy00001") as create:
+            term.agy_task(d, "fix it")
+        cmd = create.call_args.args[4]
+        self.assertEqual(cmd[cmd.index("--model") + 1], "gemini-4-hydrogen-low")
+        self.assertEqual(cmd[cmd.index("--effort") + 1], "high")
+
     def test_no_chain_keeps_plain_agy(self):
         d = tempfile.mkdtemp(prefix="chain-")
         env = {k: v for k, v in os.environ.items() if k != "DASH_AGENT_CHAIN"}

@@ -250,11 +250,13 @@ dialog label.ck input{width:auto;margin:0}
 .sw{display:flex;gap:8px;flex-wrap:wrap}
 .chainrow{display:flex;gap:6px;align-items:center;margin:6px 0}
 .chainrow select{flex:1;min-width:0;width:auto}
-.chainrow select[data-chain-h]{flex:none;width:150px}
+.chainrow select[data-chain-h]{flex:none;width:140px}
+.chainrow select[data-chain-p]{flex:none;width:140px}
+.chainrow select[data-chain-t]{flex:none;width:112px}
 .chainrow button{flex:none;width:34px;padding:8px 0}
 .chainrow .ord{flex:none;width:78px;color:var(--muted);font-size:12px;text-align:right}
 .chainrow button:disabled{opacity:.35}
-@media (max-width:520px){.chainrow .ord{display:none}.chainrow{flex-wrap:wrap}.chainrow select[data-chain-h]{flex:1 1 42%;width:auto}.chainrow select[data-chain-m]{flex:1 1 42%}}
+@media (max-width:520px){.chainrow .ord{display:none}.chainrow{flex-wrap:wrap}.chainrow select[data-chain-h],.chainrow select[data-chain-p],.chainrow select[data-chain-m],.chainrow select[data-chain-t]{flex:1 1 42%;width:auto}}
 .sw button{width:26px;height:26px;border-radius:50%;padding:0;border:0;outline:2px solid transparent}
 .sw button.on{outline-color:var(--text);outline-offset:2px}
 .sw button[data-c=""]{background:var(--bg2);box-shadow:inset 0 0 0 1.5px var(--muted)}
@@ -2703,17 +2705,21 @@ addEventListener("message",e=>{if(e.origin!==HUB||!e.data||e.data.hub!=="theme")
 if(inHub)parent.postMessage({hub:"ready"},HUB);
 let chainWritable=true, chainRows=[], chainModels={agy:[],opencode:{}};
 const chainOrd=i=>["1st choice","2nd choice","3rd choice","4th choice","5th choice"][i]||(i+1)+"th choice";
-const CHAIN_HARNESSES=[["agy","Antigravity"],["opencode-go","OpenCode Go"],["openrouter","OpenRouter"]];
-function modelsFor(h){return h==="agy"?chainModels.agy||[]:(chainModels.opencode||{})[h]||[]}
+const CHAIN_HARNESSES=[["agy","Antigravity"],["opencode","OpenCode"]];
+const CHAIN_PROVIDERS=[["opencode-go","OpenCode Go"],["openrouter","OpenRouter"]];
+const CHAIN_THINKING=[["","Default"],["none","None"],["low","Low"],["medium","Medium"],["high","High"],["xhigh","XHigh"],["max","Max"]];
+function suffixThinking(m){const x=/(?:-(low|medium|high|xhigh))$/.exec(m||"");return x?x[1]:""}
+function modelsFor(r){return r.h==="agy"?chainModels.agy||[]:(chainModels.opencode||{})[r.p]||[]}
 function parseEntry(e){e=(e||"").trim();
-  if(e==="agy"||e.startsWith("agy:"))return{h:"agy",m:e.slice(4)};
-  if(e.startsWith("opencode:")){const m=e.slice(9),i=m.indexOf("/");return i>0?{h:m.slice(0,i),m:m.slice(i+1)}:{h:"opencode-go",m}}
-  const i=e.indexOf("/");return i>0?{h:e.slice(0,i),m:e.slice(i+1)}:{h:"agy",m:""}}
-function entryStr(r){return r.h==="agy"?(r.m?"agy:"+r.m:"agy"):(r.m?r.h+"/"+r.m:"")}
-function syncRows(){chainRows=[...document.querySelectorAll(".chainrow")].map(row=>({h:row.querySelector("[data-chain-h]").value,m:row.querySelector("[data-chain-m]").value}))}
+  if(e==="agy"||e.startsWith("agy:")){const rest=e.slice(4),i=rest.indexOf(":"),m=i>=0?rest.slice(0,i):rest,t=i>=0?rest.slice(i+1):"";return{h:"agy",p:"",m,t:t||suffixThinking(m)}}
+  let body=e.startsWith("opencode:")?e.slice(9):e,t="";const h=body.indexOf("#");if(h>=0){t=body.slice(h+1);body=body.slice(0,h)}
+  const i=body.indexOf("/");return i>0?{h:"opencode",p:body.slice(0,i),m:body.slice(i+1),t}:{h:"opencode",p:"opencode-go",m:body,t}}
+function entryStr(r){if(r.h==="agy"){const b="agy:"+r.m;return !r.t||r.t===suffixThinking(r.m)?b:b+":"+r.t}
+  return r.m?r.p+"/"+r.m+(r.t?"#"+r.t:""):""}
+function syncRows(){chainRows=[...document.querySelectorAll(".chainrow")].map(row=>({h:row.querySelector("[data-chain-h]").value,p:row.querySelector("[data-chain-p]").value,m:row.querySelector("[data-chain-m]").value,t:row.querySelector("[data-chain-t]").value}))}
 function chainPaint(){const box=$("#chainRows");if(!box)return;
-  box.innerHTML=chainRows.length?chainRows.map((r,i)=>{const ms=modelsFor(r.h),known=CHAIN_HARNESSES.some(([k])=>k===r.h);
-    return `<div class="chainrow"><span class="ord">${chainOrd(i)}</span><select data-chain-h="${i}" aria-label="${chainOrd(i)}: harness" ${chainWritable?"":"disabled"}>${CHAIN_HARNESSES.map(([k,l])=>`<option value="${k}" ${k===r.h?"selected":""}>${l}</option>`).join("")}${known?"":`<option value="${esc(r.h)}" selected>${esc(r.h)}</option>`}</select><select data-chain-m="${i}" aria-label="${chainOrd(i)}: model" ${chainWritable?"":"disabled"}>${ms.map(m=>`<option ${m===r.m?"selected":""}>${esc(m)}</option>`).join("")}${r.m&&!ms.includes(r.m)?`<option selected>${esc(r.m)}</option>`:""}${ms.length||r.m?"":'<option value="">—</option>'}</select><button type="button" data-chain-up="${i}" ${i?"":"disabled"} aria-label="Move up">↑</button><button type="button" data-chain-down="${i}" ${i<chainRows.length-1?"":"disabled"} aria-label="Move down">↓</button><button type="button" data-chain-del="${i}" aria-label="Remove this agent">✕</button></div>`}).join(""):'<p class="hint">No chain: Antigravity alone.</p>'}
+  box.innerHTML=chainRows.length?chainRows.map((r,i)=>{const ms=modelsFor(r),knownP=CHAIN_PROVIDERS.some(([k])=>k===r.p),knownT=CHAIN_THINKING.some(([k])=>k===r.t);
+    return `<div class="chainrow"><span class="ord">${chainOrd(i)}</span><select data-chain-h="${i}" aria-label="${chainOrd(i)}: harness" ${chainWritable?"":"disabled"}>${CHAIN_HARNESSES.map(([k,l])=>`<option value="${k}" ${k===r.h?"selected":""}>${l}</option>`).join("")}${CHAIN_HARNESSES.some(([k])=>k===r.h)?"":`<option value="${esc(r.h)}" selected>${esc(r.h)}</option>`}</select><select data-chain-p="${i}" aria-label="${chainOrd(i)}: provider" ${r.h==="agy"?"hidden":""} ${chainWritable?"":"disabled"}>${CHAIN_PROVIDERS.map(([k,l])=>`<option value="${k}" ${k===r.p?"selected":""}>${l}</option>`).join("")}${knownP?"":`<option value="${esc(r.p)}" selected>${esc(r.p)}</option>`}</select><select data-chain-m="${i}" aria-label="${chainOrd(i)}: model" ${chainWritable?"":"disabled"}>${ms.map(m=>`<option ${m===r.m?"selected":""}>${esc(m)}</option>`).join("")}${r.m&&!ms.includes(r.m)?`<option selected>${esc(r.m)}</option>`:""}${ms.length||r.m?"":'<option value="">—</option>'}</select><select data-chain-t="${i}" aria-label="${chainOrd(i)}: thinking" ${chainWritable?"":"disabled"}>${CHAIN_THINKING.map(([k,l])=>`<option value="${k}" ${k===r.t?"selected":""}>${l}</option>`).join("")}${knownT?"":`<option value="${esc(r.t)}" selected>${esc(r.t)}</option>`}</select><button type="button" data-chain-up="${i}" ${i?"":"disabled"} aria-label="Move up">↑</button><button type="button" data-chain-down="${i}" ${i<chainRows.length-1?"":"disabled"} aria-label="Move down">↓</button><button type="button" data-chain-del="${i}" aria-label="Remove this agent">✕</button></div>`}).join(""):'<p class="hint">No chain: Antigravity alone.</p>'}
 async function loadChain(){try{const d=await fetch("/api/agent-chain").then(r=>r.json());chainWritable=d.writable!==false;
   chainModels={agy:d.agyModels||[],opencode:d.opencodeModels||{}};chainRows=d.chain?d.chain.split(",").map(parseEntry):[];chainPaint();
   $("#chainMsg").textContent=chainWritable?"":"Settings file is read-only: the chain is shown for information."}catch{$("#chainMsg").textContent="Could not load the agent chain."}}
@@ -2722,20 +2728,22 @@ async function saveChain(){syncRows();const msg=$("#chainMsg");msg.textContent="
   msg.textContent=r.ok?"Saved: the next repair terminal uses this order.":(d.message||"Refused (HTTP "+r.status+").")}catch{msg.textContent="Could not save: dashboard unreachable."}}
 function renderSet(){const u=db.ui,th=u.theme||"auto";
   $("#sDlg").innerHTML=`<h3>${inHub?"Color and shortcuts":"Theme, color and agents"}</h3><div class="themerow"><label>Theme</label><div class="seg">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button data-theme="${k}" class="${th===k?"on":""}">${l}</button>`).join("")}</div></div>
-  <label>Accent color</label><div class="sw">${swatches(u.accent||"")}</div><h3 style="margin-top:20px;font-size:15px">Repair agents</h3><p class="hint">When an alert opens a repair terminal outside this page, the first agent that can answer is used, in this order: Antigravity is skipped while its quota is used up, an OpenCode model is probed before its terminal opens. Pick a harness, then its model.</p><div id="chainRows"><p class="hint">Loading…</p></div><div class="row"><button type="button" data-chain-add class="ghost">+ Add an agent</button><span></span><button type="button" data-chain-save class="pri">Save agents</button></div><p class="hint" id="chainMsg" role="status"></p><p class="hint" style="margin-top:16px">Shortcuts: <kbd>/</kbd> search, <kbd>n</kbd> new issue or event, <kbd>Ctrl</kbd>+<kbd>B</kbd> hide the left sidebar, <kbd>F2</kbd> rename a terminal tab, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> or <kbd>→</kbd> move it, <kbd>Esc</kbd> close.</p><div class="row"><span></span><button data-close class="pri">Close</button></div>`;
+  <label>Accent color</label><div class="sw">${swatches(u.accent||"")}</div><h3 style="margin-top:20px;font-size:15px">Repair agents</h3><p class="hint">When an alert opens a repair terminal outside this page, the first agent that can answer is used, in this order: Antigravity is skipped while its quota is used up, an OpenCode model is probed before its terminal opens. Pick a harness, a provider (OpenCode), a model and a thinking level.</p><div id="chainRows"><p class="hint">Loading…</p></div><div class="row"><button type="button" data-chain-add class="ghost">+ Add an agent</button><span></span><button type="button" data-chain-save class="pri">Save agents</button></div><p class="hint" id="chainMsg" role="status"></p><p class="hint" style="margin-top:16px">Shortcuts: <kbd>/</kbd> search, <kbd>n</kbd> new issue or event, <kbd>Ctrl</kbd>+<kbd>B</kbd> hide the left sidebar, <kbd>F2</kbd> rename a terminal tab, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> or <kbd>→</kbd> move it, <kbd>Esc</kbd> close.</p><div class="row"><span></span><button data-close class="pri">Close</button></div>`;
   loadChain()}
 const openSet=()=>{renderSet();$("#sDlg").showModal()};
 $("#setBtn").onclick=openSet;
 $("#setBtnTop").innerHTML=si("gear");$("#setBtnTop").onclick=openSet;
 $("#sDlg").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.close!==undefined)return $("#sDlg").close();
-  if(d.chainAdd!==undefined){syncRows();chainRows.push({h:"agy",m:(chainModels.agy||[])[0]||""});chainPaint();const ins=document.querySelectorAll("[data-chain-h]");ins[ins.length-1]?.focus();return}
+  if(d.chainAdd!==undefined){syncRows();const m=(chainModels.agy||[])[0]||"";chainRows.push({h:"agy",p:"",m,t:suffixThinking(m)});chainPaint();const ins=document.querySelectorAll("[data-chain-h]");ins[ins.length-1]?.focus();return}
   if(d.chainSave!==undefined){saveChain();return}
   if(d.chainDel!==undefined||d.chainUp!==undefined||d.chainDown!==undefined){syncRows();const i=+(d.chainDel??d.chainUp??d.chainDown);
     if(d.chainDel!==undefined)chainRows.splice(i,1);else{const j=i+(d.chainUp!==undefined?-1:1);[chainRows[i],chainRows[j]]=[chainRows[j],chainRows[i]]}chainPaint();return}
   if(d.theme)db.ui.theme=d.theme;else if(d.c!==undefined)db.ui.accent=d.c;else return;save();applyUI();renderSet()};
-$("#sDlg").addEventListener("change",e=>{const s=e.target.closest("[data-chain-h]");if(!s)return;syncRows();const i=+s.dataset.chainH;
-  chainRows[i].h=s.value;const ms=modelsFor(s.value);if(!ms.includes(chainRows[i].m))chainRows[i].m=ms[0]||"";chainPaint()});
+$("#sDlg").addEventListener("change",e=>{const hs=e.target.closest("[data-chain-h]"),ps=e.target.closest("[data-chain-p]");if(!hs&&!ps)return;syncRows();
+  const sel=hs||ps,i=+(sel.dataset.chainH??sel.dataset.chainP),r=chainRows[i];
+  if(hs){r.h=hs.value;if(r.h!=="agy"&&!r.p)r.p="opencode-go"}else r.p=ps.value;
+  const ms=modelsFor(r);if(!ms.includes(r.m))r.m=ms[0]||"";chainPaint()});
 
 const CU={d:null};
 function cuPaint(){const el=$("#cu");if(!el)return;const d=CU.d,fmt=n=>Math.round(n)+"%";

@@ -329,6 +329,9 @@ class HTTP(unittest.TestCase):
             st, _, b = self.req("/api/agent-chain")
             self.assertEqual(json.loads(b)["chain"], "agy:gemini-4-hydrogen-medium,opencode-go/muse-ember-1.1")
             self.assertEqual(post("pas un agent !")[0], 400)
+            chain2 = "agy:gemini-4-hydrogen-low:high,opencode-go/muse-ember-1.1#high,openrouter/muse-ember-1.1-vertex"
+            self.assertEqual(post(chain2)[0], 200)
+            self.assertEqual(os.environ.get("DASH_AGENT_CHAIN"), chain2)
             self.assertEqual(post("")[0], 200)
             self.assertNotIn("DASH_AGENT_CHAIN", os.environ)
 
