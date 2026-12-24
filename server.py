@@ -103,6 +103,56 @@ def set_agent_chain(chain):
     return ""
 
 
+_CHAIN_CACHE = {"at": 0.0, "agy": None, "opencode": None}
+
+
+def _parse_agy_models(text):
+    out = []
+    for line in (text or "").splitlines():
+        parts = line.split()
+        if parts and re.fullmatch(r"[a-z0-9][\w.\-]*", parts[0]) and parts[0] not in out:
+            out.append(parts[0])
+    return out
+
+
+def _parse_opencode_models(text):
+    out = {}
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if "/" not in line:
+            continue
+        provider, model = line.split("/", 1)
+        if provider in ("opencode-go", "openrouter") and re.fullmatch(r"[\w.\-/:~#]+", model):
+            out.setdefault(provider, []).append(model)
+    return out
+
+
+def agent_chain_models():
+    """Model lists for the agent-chain editor: live from `agy models` and `opencode models --standalone`, cached
+    10 minutes, with known-good defaults when a CLI does not answer."""
+    if _CHAIN_CACHE["agy"] is not None and time.time() - _CHAIN_CACHE["at"] < 600:
+        return _CHAIN_CACHE["agy"], _CHAIN_CACHE["opencode"]
+    agy = ["gemini-4-hydrogen-medium"]
+    oc = {"opencode-go": ["muse-ember-1.1"], "openrouter": ["muse-ember-1.1-vertex"]}
+    try:
+        r = subprocess.run([agy_usage._agy_bin(), "models"], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+        got = _parse_agy_models(r.stdout)
+        if got:
+            agy = got
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        bin_ = shutil.which("opencode") or os.path.expanduser("~/.opencode/bin/opencode")
+        r = subprocess.run([bin_, "models", "--standalone"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        got = _parse_opencode_models(r.stdout)
+        if got:
+            oc = {**oc, **got}
+    except (OSError, subprocess.SubprocessError):
+        pass
+    _CHAIN_CACHE.update(at=time.time(), agy=agy, opencode=oc)
+    return agy, oc
+
+
 def backup_agenda():
     """Copy the calendar before the first write of each hour, like data.json."""
     d = os.path.join(BACKUPS, "agenda")
@@ -819,7 +869,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(agy_usage.usage(q.get("fresh") == ["1"]) if config.flag("DASH_USAGE") else {"off": True}, ensure_ascii=False).encode())
         if path == "/api/agent-chain":
             target, value = agent_chain_file()
-            return self._send(200, json.dumps({"chain": value, "writable": target != "/dev/null" and os.path.isfile(target) and os.access(target, os.W_OK)}).encode())
+            agy_models, oc_models = agent_chain_models()
+            return self._send(200, json.dumps({"chain": value, "writable": target != "/dev/null" and os.path.isfile(target) and os.access(target, os.W_OK),
+                                               "agyModels": agy_models, "opencodeModels": oc_models}).encode())
         if path == "/api/loop":
             return self._gh(lambda: loop_state())
         if path == "/api/gh/agent-prs":

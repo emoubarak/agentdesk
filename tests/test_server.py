@@ -290,6 +290,21 @@ class HTTP(unittest.TestCase):
             urllib.request.urlopen(r)
         self.assertEqual(e.exception.code, 403)
 
+    def test_agent_chain_model_lists(self):
+        self.assertEqual(server._parse_agy_models("Fetching available models...\ngemini-4-hydrogen-medium\tGemini Hydrogen (Medium)\ngemini-4-carbon-low\tGemini Carbon (Low)\n"),
+                         ["gemini-4-hydrogen-medium", "gemini-4-carbon-low"])
+        self.assertEqual(server._parse_opencode_models("opencode-go/muse-ember-1.1\nopenrouter/meta/muse-ember-1.1\nlocal/local-model\njunk\n"),
+                         {"opencode-go": ["muse-ember-1.1"], "openrouter": ["meta/muse-ember-1.1"]})
+        # No CLI answering: the editor still gets usable defaults.
+        with unittest.mock.patch.dict(server._CHAIN_CACHE, {"at": 0.0, "agy": None, "opencode": None}), \
+                unittest.mock.patch.object(server.subprocess, "run", side_effect=OSError("no cli")):
+            st, _, b = self.req("/api/agent-chain")
+            d = json.loads(b)
+            self.assertEqual(st, 200)
+            self.assertIn("gemini-4-hydrogen-medium", d["agyModels"])
+            self.assertIn("muse-ember-1.1", d["opencodeModels"]["opencode-go"])
+            self.assertIn("muse-ember-1.1-vertex", d["opencodeModels"]["openrouter"])
+
     def test_agent_chain_roundtrip(self):
         # A throwaway settings file behind a symlink, like the real instance: the link and the other lines survive.
         target = os.path.join(TMP, "instance-env")
@@ -300,7 +315,10 @@ class HTTP(unittest.TestCase):
         post = lambda chain: self.req("/api/agent-chain", "POST", json.dumps({"chain": chain}).encode(), {"Content-Type": "application/json"})
         with unittest.mock.patch.object(server.config, "FILE", link):
             st, _, b = self.req("/api/agent-chain")
-            self.assertEqual((st, json.loads(b)), (200, {"chain": "agy:old-model", "writable": True}))
+            d = json.loads(b)
+            self.assertEqual((st, d["chain"], d["writable"]), (200, "agy:old-model", True))
+            self.assertIn("agyModels", d)
+            self.assertIn("opencodeModels", d)
             st, _, b = post("agy:gemini-4-hydrogen-medium,opencode-go/muse-ember-1.1")
             self.assertEqual(st, 200, b)
             self.assertTrue(os.path.islink(link))
