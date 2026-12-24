@@ -1,0 +1,23 @@
+#!/bin/bash
+# A bare `opencode` inside a dashboard terminal starts with --standalone, like the terminals opened by "+ New".
+self=$(dirname "$(readlink -f "$0")")
+real=
+IFS=: read -ra dirs <<<"$PATH"
+for d in "${dirs[@]}"; do
+  [ -n "$d" ] && [ "$(readlink -f "$d")" != "$self" ] && [ -x "$d/opencode" ] && { real="$d/opencode"; break; }
+done
+[ -n "$real" ] || { echo "opencode: not found in PATH" >&2; exit 127; }
+for a in "$@"; do
+  if [ "$a" = service ] || [ "$a" = --service ]; then
+    exec env -u DASH_TERM -u DASH_TERM_STATE -u DASH_REPO -u TMUX -u TMUX_PANE "$real" "$@"
+  fi
+done
+tui=1 skip=
+for a in "$@"; do
+  if [ -n "$skip" ]; then skip=; continue; fi
+  if [ "$a" = --standalone ] || [ "$a" = --server ] || [ "${a#--server=}" != "$a" ]; then tui=; break; fi
+  if [ "$a" = --session ] || [ "$a" = -s ] || [ "$a" = --prompt ] || [ "$a" = --log-level ] || [ "$a" = --completions ]; then skip=1; continue; fi
+  if [ "${a#-}" = "$a" ] && [ ! -d "$a" ]; then tui=; break; fi  # subcommand (run, serve, models…)
+done
+if [ -n "$tui" ]; then exec "$real" --standalone "$@"; fi
+exec "$real" "$@"

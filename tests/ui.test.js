@@ -1,0 +1,993 @@
+"use strict";
+const { test, after } = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+const { JSDOM, VirtualConsole } = require("jsdom");
+
+const ROOT = path.join(__dirname, "..");
+// the server injects the instance settings; here: a second machine, bypass kinds, an embedding hub and the agent loop all on
+const CFG = { bypass: true, agent: "agy-auto", remote: { id: "laptop", label: "Laptop" }, hub: "https://hub.example", loop: true, feed: "feed", usage: true,
+  aliases: { planner: "calendar", daily: "day", weekly: "week", monthly: "month", halfyear: "6months", topush: "to-push", shells: "terminals" } };
+const HTML = fs.readFileSync(process.env.DASH_HTML || path.join(ROOT, "index.html"), "utf8").replace("/*CFG*/{}", JSON.stringify(CFG));
+const GH = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "gh.json"), "utf8"));
+const NOW = new Date("2026-10-17T10:00:00");
+const opened = [];
+after(() => opened.forEach(w => w.close()));
+
+function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts } = {}) {
+  const errors = [], calls = [];
+  const vc = new VirtualConsole();
+  vc.on("jsdomError", e => errors.push(e.message));
+  vc.on("error", e => errors.push(String(e)));
+  let server = JSON.parse(JSON.stringify(serverData || data || { rev: 1, ui: { hide: { owners: [], repos: ["demo-user/cache"] } }, notes: {} }));
+  let ghData = JSON.parse(JSON.stringify(gh || GH));
+  const dom = new JSDOM(HTML, {
+    url: "http://127.0.0.1:8421/" + hash, runScripts: "dangerously", pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) {
+      const RealDate = w.Date;
+      w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW.getTime()])) } static now() { return NOW.getTime() } };
+      w.matchMedia = q => ({ matches: !!phone && /coarse|max-width/.test(q), media: q, addEventListener() {}, removeEventListener() {} });
+      w.HTMLDialogElement.prototype.showModal = function () { this.open = true };
+      w.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new w.Event("close")) };
+      w.confirm = () => true; w.prompt = () => null;
+      w.__notifs = [];
+      w.EventSource = class { constructor(u) { this.url = u; if (u.includes("/clip")) w.__ce = this; else w.__es = this } emit(l) { this.onmessage?.({ data: JSON.stringify(l) }) } close() {} };
+      w.Notification = class { constructor(t, o) { w.__notifs.push({ t, ...o }) } static permission = "granted"; static requestPermission = async () => "granted" };
+      Object.defineProperty(w, "isSecureContext", { value: true });
+      w.__clip = "";
+      try { Object.defineProperty(w.navigator, "clipboard", { value: { writeText: async t => { w.__clip = t } }, configurable: true }); } catch {}
+      const A = class { constructor(a, b) { if (b?.writeText) w.__clipWrite = b.writeText } fit() {} dispose() {} onContextLoss() {} };
+      w.Terminal = class { constructor() { this.cols = 80; this.rows = 24; this.unicode = {} } loadAddon() {} open(el) { el.textContent = "xterm" } attachCustomKeyEventHandler() {} onData() {} onBinary() {} onResize() {} write() {} focus() {} dispose() {} };
+      Object.assign(w, { FitAddon: { FitAddon: A }, WebLinksAddon: { WebLinksAddon: A }, ClipboardAddon: { ClipboardAddon: A }, Unicode11Addon: { Unicode11Addon: A }, WebglAddon: { WebglAddon: A } });
+      w.__ws = []; w.WebSocket = class { constructor(u) { this.url = u; w.__ws.push(u) } send() {} close() {} };
+      w.marked = { parse: t => "<p>" + t + "</p>" }; w.DOMPurify = { sanitize: x => x, addHook() {} };
+      w.ResizeObserver = class { observe() {} }; w.scrollTo = () => {}; w.Document.prototype.hasFocus = () => true;
+      w.fetch = async (u, o = {}) => {
+        const url = new URL(u, "http://127.0.0.1:8421/"), m = (o.method || "GET").toUpperCase();
+        calls.push({ m, path: url.pathname + url.search, body: o.body });
+        const res = (status, body) => ({ ok: status < 400, status, json: async () => JSON.parse(JSON.stringify(body)) });
+        if (url.pathname === "/api/data" && m === "GET") return res(200, server);
+        if (url.pathname === "/api/data" && m === "PUT") {
+          const d = JSON.parse(o.body);
+          if (d.rev !== server.rev) return res(409, { rev: server.rev });
+          server = { ...d, rev: server.rev + 1 }; return res(200, { rev: server.rev });
+        }
+        if (url.pathname === "/api/gh") return res(200, ghData);
+        if (url.pathname === "/api/gh/new-repo" && m === "POST") {
+          const b = JSON.parse(o.body), full = b.owner + "/" + b.name;
+          ghData = { ...ghData, owners: ghData.owners.map(ow => ow.login !== b.owner ? ow : { ...ow, repos: [
+            { full, name: b.name, desc: b.desc, url: "https://github.com/" + full, private: b.private, archived: false, fork: false,
+              pushed: "2026-10-17T10:00:00Z", issuesOn: true, write: true, open: 0, local: null, prs: [], issues: [] }, ...ow.repos] }) };
+          return res(200, { full, name: b.name, url: "https://github.com/" + full, private: b.private });
+        }
+        if (url.pathname === "/api/term") return term ? res(200, { sessions: term, https: "", stt }) : res(403, { message: "terminals restricted" });
+        if (url.pathname === "/api/term/hosts") return hosts ? res(200, hosts) : res(404, {});
+        if (url.pathname === "/api/gh/agent-prs") return res(200, { prs: w.__aprs || [] });
+        if (url.pathname === "/api/term/new") return res(200, { id: "t000000ff" });
+        if (url.pathname === "/api/term/seen") return res(200, {});
+        if (url.pathname === "/api/term/rename") return res(200, { name: JSON.parse(o.body).name });
+        if (url.pathname === "/api/term/order") return res(200, {});
+        if (url.pathname === "/api/term/chat") return res(200, w.__chat || { session: "s1", items: [], next: 0 });
+        if (url.pathname === "/api/term/say" || url.pathname === "/api/term/interrupt") return res(200, {});
+        if (url.pathname === "/api/term/cmds") return res(200, { model: "claude-opus-5-5", loading: false, efforts: ["low", "medium", "high", "xhigh", "max"],
+          models: [{ id: "opus", name: "opus" }, { id: "claude-opus-5-5", name: "Opus 5.5" }, { id: "claude-sonnet-5-5", name: "Sonnet 5.5" }],
+          mcp: [{ name: "fal-ai", status: "connected" }, { name: "claude.ai Canva", status: "needs-auth" }],
+          cmds: [{ n: "clear", l: "clear", d: "New conversation", k: "Command", ui: "" }, { n: "mcp", l: "mcp", d: "MCP servers", k: "Command", ui: "tui" },
+                 { n: "model", l: "model", d: "Switch model", k: "Command", ui: "tui" }, { n: "plugin", l: "plugin", d: "Plugins", k: "Command", ui: "tui" },
+                 { n: "souvenir", l: "souvenir", d: "Search by meaning", k: "Skill", ui: "" },
+                 { n: "mcp__fal-ai__generate-image", l: "fal-ai:generate-image", d: "", k: "MCP fal-ai", ui: "" }] });
+        if (url.pathname.startsWith("/api/local/")) return res(200, { message: w.__localMsg || "/x opened on laptop" });
+        if (url.pathname === "/api/term/clip") return res(200, {});
+        if (url.pathname === "/api/term/here") return res(200, { known: true });
+        if (url.pathname === "/api/term/lead") return res(200, { lead: w.__lead !== false });
+        if (url.pathname === "/api/gh/closed-all") return res(200, { since: "2026-10-03", issues: [{ n: 5, title: "Closed", url: "", created: "2026-10-14T10:00:00Z", closed: "2026-10-15T10:00:00Z", reason: "completed", repo: "demo-user/tool", labels: [] }] });
+        if (url.pathname === "/api/gh/closed") return res(200, []);
+        if (url.pathname === "/api/events") return res(200, { enabled: true, calendars: [{ id: "perso", name: "Perso", color: "#0090ff", own: false }], sync: { ok: true },
+          events: [{ title: "Meeting", start: "2026-10-17T09:00:00Z", end: "2026-10-17T10:00:00Z", allDay: false, cal: "Personal", color: "#0090ff", where: "", note: "Link https://example.com", href: "/a/b.ics", etag: "x", calId: "personal", rec: false, recId: null, repo: "demo-user/tool", shared: false, ro: false },
+                   { title: "CA3", start: "2026-10-15", end: "2026-10-25", allDay: true, cal: "books", color: "#f76b15", where: "", note: "", href: "/a/c.ics", etag: "y", calId: "books", rec: false, recId: null, repo: "", shared: false, ro: true }] });
+        if (url.pathname.startsWith("/api/files/")) return res(200, []);
+        if (url.pathname === "/api/agents") return res(200, agents || { instances: [], links: {} });
+        if (url.pathname === "/api/agents/send") { const b = JSON.parse(o.body); return res(200, { inst: b.inst, profile: b.profile, kind: "task", id: 300, when: "now", next: null, ended: false, status: "en_attente", word: "waiting", question: "", takeover: "", url: "http://pc:8090/#taches/300" }) }
+        return res(404, {});
+      };
+    },
+  });
+  opened.push(dom.window);
+  const settle = async () => { for (let i = 0; i < 12; i++) { const t = Date.now(); await new Promise(r => setTimeout(r, i ? 150 : 60)); if (Date.now() - t < (i ? 190 : 85)) break } };
+  return { dom, w: dom.window, d: dom.window.document, errors, calls, settle, server: () => server, setServer: s => { server = s } };
+}
+
+const until = async f => { for (let t = Date.now(); !f() && Date.now() - t < 8000;) await new Promise(r => setTimeout(r, 40)) };
+
+test("All issues: Needs you, status on every card, filters, hidden issues counted", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  const main = p.d.querySelector("#main").textContent;
+  assert.deepStrictEqual(p.errors, []);
+  assert.match(main, /Needs you 3/);
+  assert.match(main, /Overdue or due within 7 days/);
+  assert.match(main, /To review/);
+  assert.match(main, /PRs with failing CI/);
+  assert.match(main, /1 in hidden projects/);
+  assert.match(main, /last 7 days: 1 closed/);
+  const st = [...p.d.querySelectorAll("#res select[data-grp=status]")].map(s => s.value);
+  assert.deepStrictEqual(st.sort(), ["", "", "status:in-progress", "status:to-review"]);
+  assert.ok(!/Backlog|Kanban/.test(p.d.body.textContent), "no jargon in the labels");
+  assert.match(main, /updated \d+ (min|h|days) ago|updated yesterday|updated just now/);
+  assert.ok(!p.d.body.textContent.includes("AGENCY-ACME"));
+  const nav = p.d.querySelector("#views [data-go='@all']");
+  assert.strictEqual(nav.querySelector("small.has").textContent, "3");
+  assert.strictEqual(nav.querySelector(".tot").textContent, "4");
+});
+
+test("All issues: list folded under Needs you, state kept, opened by a filter and by \"/\"", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  const fold = () => p.d.querySelector("#allfold");
+  assert.strictEqual(fold().open, false);
+  assert.match(fold().querySelector("summary").textContent, /All open issues 4/);
+  fold().querySelector("summary").click(); await p.settle(); await p.settle();
+  assert.strictEqual(fold().open, true);
+  await until(() => p.server().ui.allOpen === true);
+  assert.strictEqual(p.server().ui.allOpen, true);
+  fold().querySelector("summary").click(); await p.settle(); await p.settle();
+  await until(() => p.server().ui.allOpen === false);
+  assert.strictEqual(p.server().ui.allOpen, false);
+  p.d.body.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "/", bubbles: true }));
+  assert.strictEqual(fold().open, true);
+  assert.strictEqual(p.d.activeElement.id, "q");
+  p.d.activeElement.blur(); p.w.eval('db.ui.allOpen=false;filt.st.add("doing");render()');
+  assert.strictEqual(fold().open, true);
+});
+
+test("Account page: its list stays unfolded", async () => {
+  const p = page({ hash: "#org:Acme-Agency" });
+  await p.settle(); await p.settle();
+  assert.strictEqual(p.d.querySelector("#allfold"), null);
+  assert.ok(p.d.querySelector("#res .iss"));
+});
+
+test("Embedded: the parent theme wins without overwriting the setting; standalone nothing changes", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  const say = (theme, origin = "https://hub.example") => p.w.dispatchEvent(new p.w.MessageEvent("message", { origin, data: { hub: "theme", theme } }));
+  const t = () => p.d.documentElement.dataset.theme;
+  p.w.eval('db.ui.theme="dark";render()');
+  say("light", "https://elsewhere.example"); assert.strictEqual(t(), "dark");
+  say("light"); assert.strictEqual(t(), "light");
+  p.w.eval("render()"); assert.strictEqual(t(), "light");
+  say(null); assert.strictEqual(t(), undefined);
+  assert.strictEqual(p.w.eval("db.ui.theme"), "dark");
+  assert.ok(!p.d.documentElement.classList.contains("in-hub"));
+});
+
+test("Filters: in progress, to triage, flat sort by due date", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  p.d.querySelector("[data-fst=doing]").click(); await p.settle();
+  assert.strictEqual(p.d.querySelectorAll("#res .iss").length, 1);
+  p.d.querySelector("[data-clear]").click(); await p.settle();
+  p.d.querySelector("[data-ftri]").click(); await p.settle();
+  assert.deepStrictEqual([...p.d.querySelectorAll("#res .iss")].map(x => x.dataset.i).sort(), ["2", "3", "7"]);
+  p.d.querySelector("[data-clear]").click(); await p.settle();
+  const s = p.d.querySelector("#sortBy"); s.value = "due"; s.dispatchEvent(new p.w.Event("change", { bubbles: true })); await p.settle();
+  assert.strictEqual(p.d.querySelector("#res .iss").dataset.i, "1", "the nearest due date first");
+  assert.strictEqual(p.d.querySelectorAll("#res .grp").length, 0, "flat list");
+});
+
+test("Repository page, board view, issue dialog", async () => {
+  const p = page({ hash: "#demo-user/tool" });
+  await p.settle(); await p.settle();
+  assert.match(p.d.querySelector("#main").textContent, /Pull requests/);
+  p.d.querySelector("[data-view=kanban]").click(); await p.settle();
+  const cols = [...p.d.querySelectorAll(".kcol h4")].map(h => h.textContent.trim().replace(/\s+\d+$/, ""));
+  assert.deepStrictEqual(cols, ["To do", "In progress", "To review", "Done"]);
+  p.d.querySelector('.kc[data-kn="1"] .t').click(); await p.settle();
+  assert.ok(p.d.querySelector("#iDlg").open);
+  assert.strictEqual(p.d.querySelector("#iSt").value, "status:in-progress");
+  assert.strictEqual(p.d.querySelector("#iPrio").value, "prio:high");
+  assert.strictEqual(p.d.querySelector("#iDue").value, "2026-10-18");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("New repository: in the chosen org, name cleaned, then the project opens", async () => {
+  const p = page({ hash: "#Acme-Agency/site" });
+  await p.settle(); await p.settle();
+  p.d.querySelector("#repoBtn").click(); await p.settle();
+  assert.ok(p.d.querySelector("#rDlg").open);
+  assert.deepStrictEqual([...p.d.querySelectorAll("#rOwner option")].map(o => o.value), ["demo-user", "Acme-Agency"]);
+  assert.strictEqual(p.d.querySelector("#rOwner").value, "Acme-Agency", "the account of the viewed project is offered");
+  const name = p.d.querySelector("#rName");
+  name.value = "my project"; name.dispatchEvent(new p.w.Event("input", { bubbles: true }));
+  assert.strictEqual(name.value, "my-project", "a space becomes \"-\"");
+  assert.match(p.d.querySelector("#rPrev").textContent, /https:\/\/github\.com\/Acme-Agency\/my-project · private/);
+  p.d.querySelector("#rDesc").value = "Site client";
+  p.d.querySelector("#rSave").click(); await p.settle(); await p.settle();
+  const c = p.calls.find(x => x.path === "/api/gh/new-repo");
+  assert.deepStrictEqual(JSON.parse(c.body), { owner: "Acme-Agency", name: "my-project", desc: "Site client", private: true, readme: true });
+  assert.ok(!p.d.querySelector("#rDlg").open);
+  assert.strictEqual(p.w.location.hash, "#Acme-Agency/my-project", "the new project opens");
+  assert.match(p.d.querySelector("#main").textContent, /No open issues/);
+  assert.ok(p.d.querySelector('[data-go="r:Acme-Agency/my-project"]'), "it is in the sidebar");
+  const gh = JSON.parse(JSON.stringify(GH));
+  gh.owners.find(o => o.login === "Acme-Agency").canCreate = false;
+  const q = page({ gh });
+  await q.settle(); await q.settle();
+  q.d.querySelector("[data-newrepo]").click(); await q.settle();
+  assert.deepStrictEqual([...q.d.querySelectorAll("#rOwner option")].map(o => o.value), ["demo-user"]);
+  assert.deepStrictEqual(p.errors.concat(q.errors), []);
+});
+
+test("Account page: the name shows its issues only, the chevron folds, the address can be shared", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  p.d.querySelector('[data-go="o:Acme-Agency"] .nm').click(); await p.settle();
+  assert.strictEqual(p.w.location.hash, "#org:Acme-Agency");
+  assert.match(p.d.querySelector("#main h2").textContent, /Acme-Agency/);
+  const txt = p.d.querySelector("#main").textContent;
+  assert.match(txt, /1 open issue/);
+  assert.ok(!/demo-user\/tool|All issues/.test(txt), "no issue from the other accounts");
+  assert.ok(p.d.querySelector('[data-go="o:Acme-Agency"].on'), "account highlighted in the sidebar");
+  assert.ok(!p.d.querySelector("#main .ownh"), "no repeated account header");
+  p.d.querySelector('[data-go="o:Acme-Agency"] .ch').click(); await p.settle();
+  assert.strictEqual(p.w.location.hash, "#org:Acme-Agency");
+  assert.ok(!p.d.querySelector('aside [data-go="r:Acme-Agency/site"]'), "repositories folded");
+  // address opened directly
+  const q = page({ hash: "#org:demo-user" });
+  await q.settle(); await q.settle();
+  assert.match(q.d.querySelector("#main h2").textContent, /demo-user/);
+  assert.match(q.d.querySelector("#main").textContent, /3 open issues/);
+  const r = page({ hash: "#org:unknown" });
+  await r.settle(); await r.settle();
+  assert.match(r.d.querySelector("#main").textContent, /Account not found/);
+  assert.deepStrictEqual(p.errors.concat(q.errors, r.errors), []);
+});
+
+test("Calendar: day, week, month, 6 months, aliased addresses redirected", async () => {
+  const T = [["day", "daily", "2026-10-17", /^Today · Saturday,? 17 October 2026$/], ["week", "weekly", "2026-10-12", /^12–18 October 2026$/],
+             ["month", "monthly", "2026-10", /^October 2026$/], ["6months", "halfyear", "2026-10", /^October 2026 – March 2027$/]];
+  for (const [en, alias, d, re] of T) {
+    for (const h of [`#calendar/${en}/${d}`, `#planner/${alias}/${d}`]) {
+      const p = page({ hash: h });
+      await p.settle(); await p.settle();
+      assert.deepStrictEqual(p.errors, [], h);
+      assert.match(p.d.querySelector("h2").textContent, re, h);
+      assert.strictEqual(p.w.location.hash, `#calendar/${en}/${d}`, "address rewritten: " + h);
+    }
+  }
+  const p = page({ hash: "#calendar/day/2026-10-17" });
+  await p.settle(); await p.settle();
+  assert.ok(p.d.querySelector(".tge"), "event placed in the hour grid");
+  assert.ok(p.d.querySelector(".dnote a[href='https://example.com']"), "clickable link in the notes");
+});
+
+test("Address aliases (old bookmarks, installed app): same screen, address rewritten", async () => {
+  for (const [old, re] of [["#topush", /^#to-push$/], ["#shells", /^#terminals$/], ["#planner", /^#calendar\/(list$|(day|week|month|6months)\/)/], ["#planner/weekly", /^#calendar\/week\//]]) {
+    const p = page({ hash: old, term: [] });
+    await p.settle(); await p.settle();
+    assert.deepStrictEqual(p.errors, [], old);
+    assert.match(p.w.location.hash, re, old);
+  }
+  const p = page({ hash: "#topush" });
+  await p.settle(); await p.settle();
+  assert.match(p.d.querySelector("#main h2").textContent, /To push/);
+});
+
+test("Double click in the hour grid: new event at that time", async () => {
+  const p = page({ hash: "#calendar/day/2026-10-17" });
+  await p.settle(); await p.settle();
+  const col = p.d.querySelector(".tgc"), h0 = +p.d.querySelector(".tg").dataset.h0;
+  col.dispatchEvent(new p.w.MouseEvent("dblclick", { bubbles: true, clientY: 2 * 44 }));
+  assert.ok(p.d.querySelector("#eDlg").open);
+  assert.strictEqual(p.d.querySelector("#eT1").value, String(h0 + 2).padStart(2, "0") + ":00");
+  assert.strictEqual(p.d.querySelector("#eD1").value, "2026-10-17");
+});
+
+test("Conflict between two machines: the other one's settings are not overwritten", async () => {
+  const p = page({ data: { rev: 1, ui: { hide: { owners: [], repos: [] }, fold: { a: true } }, notes: {} } });
+  await p.settle(); await p.settle();
+  p.setServer({ rev: 2, ui: { hide: { owners: [], repos: ["x/alpha"] }, fold: { a: true, b: true } }, notes: { k: "note distante" } });
+  const ui = p.w.eval("db.ui"); ui.hide.repos.push("x/beta"); ui.fold.a = false;
+  await p.w.eval("flush()"); await p.settle(); await p.settle();
+  const s = p.server().ui;
+  assert.deepStrictEqual(s.hide.repos.sort(), ["x/alpha", "x/beta"]);
+  assert.deepStrictEqual(s.fold, { a: false, b: true });
+  assert.strictEqual(p.server().notes.k, "note distante");
+});
+
+test("Background refresh error shown with the last copy", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  p.w.eval(`gh.error={code:401,message:"GitHub 401 : Bad credentials"};render()`);
+  assert.match(p.d.querySelector("#main").textContent, /GitHub rejected the dashboard token/);
+});
+
+test("Settings changed elsewhere are reread", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  p.setServer({ rev: 9, ui: { hide: { owners: [], repos: [] }, theme: "light" }, notes: {} });
+  await p.w.eval("refreshData()"); await p.settle();
+  assert.strictEqual(p.w.document.documentElement.dataset.theme, "light");
+  assert.strictEqual(p.w.eval("db.rev"), 9);
+});
+
+test("Due date and Markdown", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  const ev = s => p.w.eval(s);
+  assert.strictEqual(ev(`dueOf({body:"x\\n\\n**Due:** 2026-11-02"})`), "2026-11-02");
+  assert.strictEqual(ev(`withDue("text","2026-01-05")`), "text\n\n**Due:** 2026-01-05");
+  assert.strictEqual(ev(`bodyNoDue("text\\n\\ndue: 2026-01-05")`), "text");
+  const h = ev(`md("# Title\\n- [x] done\\n- **bold** \`code\`\\n\\n<script>alert(1)</script> https://a.example [link](javascript:x)")`);
+  assert.ok(!h.includes("<script>"));
+  assert.ok(h.includes('<a href="https://a.example"'));
+  assert.ok(!h.includes('href="javascript'));
+  assert.match(h, /<b>bold<\/b>/);
+  const piege = ev(`md("[doc](https://x.y/https://a/onmouseover=location='javascript:alert%281%29'//)")`);
+  const box = p.d.createElement("div"); box.innerHTML = piege;
+  const attrs = [...box.querySelectorAll("*")].flatMap(e => [...e.attributes].map(x => x.name));
+  assert.deepStrictEqual([...new Set(attrs)].sort(), ["href", "rel", "target"]);
+});
+
+test("browser-agents: profile per project, issue assigned, state on the row, run in the calendar", async () => {
+  const AGENTS_FX = { instances: [{ key: "browser-agents", label: "browser-agents", ok: true, error: "", profiles: [{ name: "acme", notes: "" }, { name: "ephemere", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }, { key: "haiku", label: "Claude Haiku 5.5" }] }],
+    links: { "demo-user/tool#2": { inst: "browser-agents", profile: "acme", kind: "task", id: 12, when: "now", next: null, ended: false, status: "a_valider", word: "to review", question: "Click Publish", takeover: "http://pc:8095/t/abc", url: "http://pc:8090/#taches/12" },
+             "demo-user/tool#3": { inst: "browser-agents", profile: "acme", kind: "schedule", id: 4, when: "every Monday at 09:00", next: new Date("2026-10-19T09:00:00").getTime() / 1000, ended: false, status: "planifiee", word: "scheduled", question: "", takeover: "", url: "" } } };
+  const p = page({ hash: "#demo-user/tool", agents: AGENTS_FX });
+  await p.settle(); await p.settle();
+  const box = p.d.querySelector("#agentsbox");
+  assert.match(box.textContent, /Browser agents/);
+  const tag = p.d.querySelector('.iss[data-i="2"] .tag.jv');
+  assert.match(tag.textContent, /to review · Take over/);
+  assert.strictEqual(tag.getAttribute("href"), "http://pc:8095/t/abc");
+  assert.match(p.d.querySelector('.iss[data-i="3"] .tag.jv').textContent, /scheduled · every Monday at 09:00/);
+  const sel = p.d.querySelector("#agentsProj");
+  sel.value = "browser-agents:acme"; sel.dispatchEvent(new p.w.Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 400));
+  assert.strictEqual(p.server().ui.agents["demo-user/tool"], "browser-agents:acme");
+  p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
+  const b = p.d.querySelector("#iAgents");
+  assert.ok(!b.hidden, "button visible on an issue I opened");
+  b.click(); await p.settle();
+  assert.strictEqual(p.d.querySelector("#jProf").value, "browser-agents:acme");
+  assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet", "default model");
+  assert.ok(p.d.querySelector("#jAtBox").hidden && p.d.querySelector("#jRepBox").hidden);
+  p.d.querySelector("#jWhen").value = "repeat"; p.d.querySelector("#jWhen").dispatchEvent(new p.w.Event("change"));
+  p.d.querySelector("#jFreq").value = "week"; p.d.querySelector("#jFreq").dispatchEvent(new p.w.Event("change"));
+  p.d.querySelector("#jDow").value = "1"; p.d.querySelector("#jTime").value = "08:30";
+  assert.ok(!p.d.querySelector("#jDowBox").hidden && p.d.querySelector("#jDomBox").hidden);
+  p.d.querySelector("#jSend").click(); await p.settle();
+  const sent = JSON.parse(p.calls.find(c => c.path === "/api/agents/send").body);
+  assert.deepStrictEqual([sent.repo, sent.n, sent.inst, sent.profile, sent.when, sent.cron, sent.label], ["demo-user/tool", 1, "browser-agents", "acme", "repeat", "30 8 * * 1", "every Monday at 08:30"]);
+  assert.match(p.d.querySelector("#iAgentsSt").textContent, /Assigned to browser-agents/);
+  p.d.querySelector("#iDlg").close();
+  p.w.scrollTo = () => {}; p.w.location.hash = "#calendar/week/2026-10-19"; await p.settle(); await p.settle();
+  assert.match(p.d.querySelector("#main").textContent, /🤖 Old issue #3/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("browser-agents: without a default profile the model stays Sonnet once one is chosen", async () => {
+  const AGENTS_FX = { instances: [{ key: "browser-agents", label: "browser-agents", ok: true, error: "", profiles: [{ name: "acme", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }, { key: "haiku", label: "Claude Haiku 5.5" }] }], links: {} };
+  const p = page({ hash: "#demo-user/tool", agents: AGENTS_FX });
+  await p.settle(); await p.settle();
+  p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
+  p.d.querySelector("#iAgents").click(); await p.settle();
+  assert.strictEqual(p.d.querySelector("#jProf").value, "");
+  assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet");
+  p.d.querySelector("#jProf").value = "browser-agents:acme"; p.d.querySelector("#jProf").dispatchEvent(new p.w.Event("change"));
+  assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet");
+  p.d.querySelector("#jSend").click(); await p.settle();
+  assert.strictEqual(JSON.parse(p.calls.find(c => c.path === "/api/agents/send").body).engine, "sonnet");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("browser-agents: button hidden with no reachable instance", async () => {
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [{ key: "browser-agents", label: "browser-agents", ok: false, error: "browser-agents unreachable", profiles: [], engines: [] }], links: {} } });
+  await p.settle(); await p.settle();
+  assert.match(p.d.querySelector("#agentsbox").textContent, /unreachable/);
+  p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
+  assert.ok(p.d.querySelector("#iAgents").hidden);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("browser-agents: a paused instance is shown as paused, never red", async () => {
+  const ok = { key: "browser-agents", label: "browser-agents", ok: true, error: "", paused: "", profiles: [{ name: "acme", notes: "" }], engines: [] };
+  const pause = { key: "second-instance", label: "second-instance", ok: false, error: "", paused: "paused on purpose since 17/11/2026", profiles: [], engines: [] };
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [ok, pause], links: {} } });
+  await p.settle(); await p.settle();
+  const box = p.d.querySelector("#agentsbox");
+  assert.match(box.textContent, /second-instance is paused: paused on purpose since 17\/11\/2026\. Its profiles are not offered\./);
+  assert.strictEqual(box.querySelector('[style*="--danger"]'), null);
+  assert.ok(![...box.querySelectorAll("option")].some(o => /second-instance/.test(o.value)));
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Terminals: tabs renamed and moved, stable numbers", async () => {
+  const gh = JSON.parse(JSON.stringify(GH));
+  for (const o of gh.owners) for (const r of o.repos) if (r.full === "demo-user/tool") r.local = "clean";
+  const T = (id, created, extra) => ({ id, repo: "demo-user/tool", kind: "claude", created, state: "", t: 0, msg: "", unseen: false, name: "", ...extra });
+  const p = page({ gh, hash: "#demo-user/tool/terminal", term: [T("t00000001", 1), T("t00000002", 2), T("t00000003", 3, { kind: "shell" })] });
+  await p.settle(); await p.settle(); await p.settle();
+  const names = () => [...p.d.querySelectorAll("#tbar .tab span")].map(x => x.textContent);
+  const tab = id => p.d.querySelector(`#tbar .tab[data-tsel="${id}"]`);
+  assert.deepStrictEqual(names(), ["tool 1", "tool 2", "tool 3"]);
+  assert.strictEqual(tab("t00000001").getAttribute("draggable"), "true");
+  const click = el => el.dispatchEvent(new p.w.MouseEvent("click", { bubbles: true, detail: 1 }));
+  click(tab("t00000002")); await p.settle(); click(tab("t00000002"));
+  const inp = p.d.querySelector("#tbar .tab .tren");
+  assert.ok(inp, "input field in the tab");
+  assert.strictEqual(inp.value, "tool 2");
+  p.w.__es.emit([T("t00000001", 1, { state: "busy" }), T("t00000002", 2), T("t00000003", 3, { kind: "shell" })]); await p.settle();
+  assert.ok(p.d.querySelector("#tbar .tab .tren") === inp, "the bar is not redrawn while typing");
+  inp.value = "<b>x</b>";
+  inp.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await p.settle();
+  assert.deepStrictEqual(JSON.parse(p.calls.find(c => c.path === "/api/term/rename").body), { id: "t00000002", name: "<b>x</b>" });
+  assert.deepStrictEqual(names(), ["tool 1", "<b>x</b>", "tool 2"], "name as text; the others stay numbered among themselves");
+  assert.ok(!p.d.querySelector("#tbar .tab b"));
+  assert.match(tab("t00000001").querySelector(".ts").className, /busy/, "state received while typing is shown afterwards");
+  tab("t00000003").focus(); tab("t00000003").dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "F2", bubbles: true }));
+  const i2 = p.d.querySelector("#tbar .tab .tren");
+  assert.strictEqual(i2.value, "tool 2"); i2.value = "zzz";
+  i2.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await p.settle();
+  assert.strictEqual(p.calls.filter(c => c.path === "/api/term/rename").length, 1);
+  assert.strictEqual(p.d.activeElement, tab("t00000003"), "Escape gives focus back to the tab");
+  const dt = { types: ["application/x-dashboard-tab"], setData() {}, effectAllowed: "", dropEffect: "" };
+  const drag = (type, el, x) => { const e = new p.w.Event(type, { bubbles: true, cancelable: true }); e.dataTransfer = dt; e.clientX = x; e.clientY = 5; el.dispatchEvent(e); return e };
+  const src = tab("t00000001"), dst = tab("t00000003");
+  dst.getBoundingClientRect = () => ({ left: 200, right: 300, top: 0, bottom: 20, width: 100, height: 20 });
+  drag("dragstart", src, 0);
+  assert.ok(drag("dragover", dst, 290).defaultPrevented, "drop allowed on tabs");
+  assert.deepStrictEqual([...p.d.querySelectorAll("#tbar .tab")].map(x => x.dataset.tsel), ["t00000002", "t00000003", "t00000001"], "the place opens up live");
+  drag("drop", dst, 290); drag("dragend", src, 290); await p.settle();
+  assert.deepStrictEqual(JSON.parse(p.calls.find(c => c.path === "/api/term/order").body), { ids: ["t00000002", "t00000003", "t00000001"] });
+  assert.deepStrictEqual(names(), ["<b>x</b>", "tool 2", "tool 1"]);
+  p.w.__es.emit([T("t00000002", 2, { name: "<b>x</b>" }), T("t00000003", 3, { kind: "shell" }), T("t00000001", 1), T("t00000004", 4)]); await p.settle();
+  assert.deepStrictEqual(names(), ["<b>x</b>", "tool 2", "tool 1", "tool 3"]);
+  const n = p.calls.filter(c => c.path === "/api/term/order").length;
+  drag("dragstart", tab("t00000003"), 0); drag("dragover", tab("t00000002"), 0); drag("dragend", tab("t00000003"), 0); await p.settle();
+  assert.strictEqual(p.calls.filter(c => c.path === "/api/term/order").length, n);
+  const before = [...p.d.querySelectorAll("#tbar .tab")].map(x => x.dataset.tsel);
+  tab(before[1]).focus(); tab(before[1]).dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "ArrowLeft", ctrlKey: true, shiftKey: true, bubbles: true })); await p.settle();
+  assert.deepStrictEqual([...p.d.querySelectorAll("#tbar .tab")].map(x => x.dataset.tsel), [before[1], before[0], ...before.slice(2)]);
+  assert.strictEqual(p.d.activeElement?.dataset.tsel, before[1], "focus follows the moved tab");
+  const k = () => p.d.activeElement.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "ArrowRight", ctrlKey: true, shiftKey: true, bubbles: true }));
+  const n0 = p.calls.filter(c => c.path === "/api/term/order").length;
+  k(); k(); await p.settle(); await p.settle();
+  const sent = p.calls.filter(c => c.path === "/api/term/order").slice(n0).map(c => JSON.parse(c.body).ids);
+  assert.strictEqual(sent.length, 2);
+  assert.deepStrictEqual(sent[1], [...p.d.querySelectorAll("#tbar .tab")].map(x => x.dataset.tsel));
+  assert.deepStrictEqual(sent[1], [before[0], before[2], before[1], ...before.slice(3)], "the tab moved two places forward");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Terminals: project tab, status dots, notification when Claude finished", async () => {
+  const gh = JSON.parse(JSON.stringify(GH));
+  for (const o of gh.owners) for (const r of o.repos) if (r.full === "demo-user/tool") r.local = "clean";
+  const T = (id, kind, state, extra) => ({ id, repo: "demo-user/tool", kind, created: 1792280000, state, t: 1792280100, msg: "", unseen: false, ...extra });
+  const p = page({ gh, term: [T("t00000001", "claude", "wait", { msg: "Claude veut lancer Bash" }), T("t00000002", "shell", "")] });
+  await p.settle(); await p.settle();
+  assert.deepStrictEqual(p.errors, []);
+  const nav = p.d.querySelector('[data-go="@term"]');
+  assert.ok(nav, "Terminals entry in the sidebar");
+  assert.match(nav.getAttribute("aria-label"), /an agent is waiting in 1/);
+  assert.ok(p.d.querySelector('[data-go="r:demo-user/tool"] .ts.wait'), "orange dot on the project");
+  assert.strictEqual(p.d.title, "(1) agentdesk");
+  nav.click(); await p.settle(); await p.settle();
+  assert.deepStrictEqual([...p.d.querySelectorAll("#tbar .tab span")].map(x => x.textContent), ["tool 1", "tool 2"]);
+  assert.match(p.d.querySelector('#tbar [data-tsel="t00000001"]').title, /Claude is waiting for you: Claude veut lancer Bash/);
+  assert.ok(p.d.querySelector("#tbar [data-tmenu]"), "new terminal also in the Terminals view");
+  await until(() => p.w.__ws.length);
+  assert.ok(p.w.__ws.length, "terminal attached from the Terminals view");
+  p.d.querySelector('#tbar [data-tsel="t00000002"]').click(); await p.settle();
+  assert.ok(p.d.querySelector('#tbar .tab.on[data-tsel="t00000002"]'));
+  p.w.location.hash = "#demo-user/tool/terminal/t00000001"; await p.settle();
+  assert.strictEqual(p.w.location.hash, "#demo-user/tool/terminal");
+  assert.ok(p.d.querySelector("#main").classList.contains("tm"));
+  assert.deepStrictEqual([...p.d.querySelectorAll("#tbar .tab span")].map(x => x.textContent), ["tool 1", "tool 2"]);
+  assert.ok(p.d.querySelector('#tbar .tab.on[data-tsel="t00000001"]'), "the chosen terminal is open");
+  await until(() => p.w.__ws.some(u => u.includes("t00000001")));
+  assert.ok(p.w.__ws.some(u => /^ws:\/\/127\.0\.0\.1:8421\/api\/term\/ws\?id=t00000001&cols=80&rows=24&page=[a-z0-9]+$/.test(u)));
+  p.w.__es.emit([T("t00000001", "claude", "wait"), T("t00000002", "shell", "")]);
+  p.d.querySelector('[data-go="@all"]').click(); await p.settle();
+  p.w.__es.emit([T("t00000001", "claude", "done", { t: 1792280200, unseen: true }), T("t00000002", "shell", "")]); await p.settle();
+  await until(() => p.w.__notifs.length);
+  assert.deepStrictEqual(p.w.__notifs.map(n => [n.t, n.tag]), [["Claude has finished (tool 1)", "t00000001"]]);
+  assert.strictEqual(p.w.__notifs[0].data.url, "/#demo-user/tool/terminal/t00000001", "a click on the notification leads back to the project terminal");
+  assert.ok(p.d.querySelector('[data-go="r:demo-user/tool"] .ts.done'), "green dot until it has been looked at");
+  // new terminal
+  p.d.querySelector('[data-go="r:demo-user/tool"]').click(); await p.settle();
+  p.d.querySelector('[data-rtab="term"]').click(); await p.settle();
+  p.d.querySelector('#tbar [data-tmenu]').click(); await p.settle();
+  assert.deepStrictEqual([...p.d.querySelectorAll("#tmenu [data-tkind]")].map(o => o.dataset.tkind), ["shell", "agy-auto", "agy", "claude", "claude-ask", "opencode-auto", "opencode", "pi"]);
+  assert.strictEqual(p.d.querySelectorAll("#tmenu .byp").length, 3, "the three \"bypass\" entries are marked");
+  assert.strictEqual(p.d.querySelector('#tbar [data-tmenu]').getAttribute("aria-expanded"), "true");
+  p.d.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await p.settle();
+  assert.ok(!p.d.querySelector("#tmenu"), "Escape closes the menu");
+  p.d.querySelector('#tbar [data-tmenu]').click(); await p.settle();
+  p.d.querySelector('#tmenu [data-tkind="shell"]').click(); await p.settle();
+  assert.ok(!p.d.querySelector("#tmenu"), "the choice closes the menu");
+  const c = p.calls.find(x => x.path === "/api/term/new");
+  assert.deepStrictEqual(JSON.parse(c.body), { repo: "demo-user/tool", kind: "shell" });
+  assert.ok(p.calls.some(x => x.path === "/api/term/seen"), "terminal looked at: noted on the server (no more notification)");
+  assert.ok(p.d.querySelector('#tbar [data-tsel="t00000001"] .ts.done') && p.d.querySelector('[data-go="r:demo-user/tool"] .ts.done'), "looked at: the green dot stays on the tab until Claude resumes");
+  assert.match(p.w.__es.url, /^\/api\/term\/events\?page=[a-z0-9]{8,}&notif=1$/, "the page introduces itself to the server");
+  assert.match(p.w.__ce.url, /^\/api\/term\/clip\?page=[a-z0-9]{8,}$/, "shared clipboard stream opened");
+  p.w.__clipWrite("c", "COPIED_FROM_TERMINAL"); await p.settle();
+  const cc = p.calls.find(x => x.path === "/api/term/clip" && x.m === "POST");
+  assert.ok(cc, "the copy goes to the server");
+  assert.strictEqual(JSON.parse(cc.body).text, "COPIED_FROM_TERMINAL");
+  assert.match(JSON.parse(cc.body).page, /^[a-z0-9]{8,}$/);
+  p.w.__ce.emit({ text: "FROM_THE_OTHER_DEVICE" }); await p.settle();
+  assert.strictEqual(p.w.__clip, "FROM_THE_OTHER_DEVICE", "the other device's copy is copied here");
+  assert.ok(p.calls.some(x => x.path === "/api/term/here" && JSON.parse(x.body).act === true), "its clicks count as activity");
+  p.w.__lead = false;
+  p.w.__es.emit([T("t00000001", "claude", "wait", { t: 1792280300, msg: "Bash ?" }), T("t00000002", "shell", "")]); await p.settle();
+  assert.strictEqual(p.w.__notifs.length, 1, "the user is on another device: no notification here");
+  p.w.__lead = true;
+  p.w.__es.emit([T("t00000001", "claude", "wait", { t: 1792280400, msg: "Bash ?" }), T("t00000002", "shell", "")]); await p.settle();
+  assert.deepStrictEqual(p.w.__notifs.map(n => n.t), ["Claude has finished (tool 1)", "Claude is waiting for you (tool 1)"]);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Terminals view without a project: the new terminal opens in ~/repos", async () => {
+  const p = page({ hash: "#terminals", term: [] });
+  await p.settle(); await p.settle();
+  const b = p.d.querySelector('#tbar [data-tmenu]');
+  assert.match(b.getAttribute("aria-label"), /in ~\/repos$/, "the button says where the terminal opens");
+  b.click(); await p.settle(); p.d.querySelector('#tmenu [data-tkind="shell"]').click(); await p.settle();
+  assert.deepStrictEqual(JSON.parse(p.calls.find(x => x.path === "/api/term/new").body), { repo: "~/repos", kind: "shell" });
+  assert.ok(p.d.querySelector('#tbar .tab.on[data-tsel="t000000ff"]'), "the new terminal is open");
+  assert.strictEqual(p.d.querySelector("#tbar .tab span").textContent, "~/repos", "terminal of ~/repos: named after its folder");
+  assert.ok(p.d.querySelector("#tbar > .ttabs .tab"), "the tabs are in the scrolling area");
+  assert.ok(p.d.querySelector("#tbar > .tctl [data-tmenu]"), "the \"+ New\" button is outside the scrolling area");
+  p.d.querySelector('[data-go="@all"]').click(); await p.settle();
+  p.w.location.hash = "#shells/t000000ff"; await p.settle(); await p.settle();
+  assert.ok(p.d.querySelector("#main.tmall > .termhost #tbar"), "back on the Terminals view: the terminal alone, no title or text above");
+  assert.ok(!p.d.querySelector("#main h2, #main .sub"));
+  assert.ok(p.d.querySelector('#tbar .tab.on[data-tsel="t000000ff"]'), "the notification's terminal is chosen");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Remote machine: new-terminal menu, machine choice, tagged terminal", async () => {
+  const gh = JSON.parse(JSON.stringify(GH));
+  for (const o of gh.owners) for (const r of o.repos) if (r.full === "demo-user/tool") r.local = "clean";
+  const hosts = { laptop: { ok: true, checking: false, programs: ["claude-ask", "claude", "agy", "agy-auto", "opencode", "opencode-auto"], reason: "" } };
+  const p = page({ gh, term: [], hosts });
+  await p.settle(); await p.settle();
+  p.w.location.hash = "#terminals"; await p.settle(); await p.settle();
+  p.d.querySelector("#tbar [data-tmenu]").click(); await p.settle();
+  const surf = p.d.querySelector('#tmenu [data-thost="laptop"]');
+  assert.ok(surf && !surf.disabled, "Laptop offered and reachable");
+  assert.strictEqual(p.d.querySelector('#tmenu [data-thost=""]').getAttribute("aria-checked"), "true", "this machine by default");
+  assert.ok(!p.d.querySelector("#tmenu .tfut"), "no Laptop mention on this machine");
+  surf.click(); await p.settle();
+  assert.strictEqual(p.d.querySelector('#tmenu [data-thost="laptop"]').getAttribute("aria-checked"), "true");
+  const kinds = [...p.d.querySelectorAll("#tmenu [data-tkind]")].map(o => o.dataset.tkind);
+  assert.ok(kinds.includes("shell") && kinds.includes("claude"), "programs available on the Laptop");
+  assert.ok(!kinds.includes("pi"), "pi is not installed on the Laptop");
+  assert.match(p.d.querySelector("#tmenu .tfut").textContent, /Laptop/);
+  p.d.querySelector('#tmenu [data-tkind="shell"]').click(); await p.settle(); await p.settle();
+  assert.deepStrictEqual(JSON.parse(p.calls.filter(x => x.path === "/api/term/new").pop().body), { repo: "~/repos", kind: "shell", host: "laptop" });
+  const tab = p.d.querySelector("#tbar .tab.on");
+  assert.strictEqual(tab.querySelector(".thost").textContent, "Laptop");
+  assert.match(tab.title, /Runs on Laptop/);
+  assert.match(p.d.querySelector("#tbar .tcur").textContent, /Laptop/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Remote machine unreachable: option greyed out with the reason", async () => {
+  const hosts = { laptop: { ok: false, checking: false, programs: [], reason: "Laptop is unreachable" } };
+  const p = page({ term: [], hosts });
+  await p.settle(); await p.settle();
+  p.w.location.hash = "#terminals"; await p.settle(); await p.settle();
+  p.d.querySelector("#tbar [data-tmenu]").click(); await p.settle();
+  const surf = p.d.querySelector('#tmenu [data-thost="laptop"]');
+  assert.ok(surf.disabled, "Laptop greyed out when it does not answer");
+  assert.match(surf.title, /Laptop is unreachable/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Phone: machine choice in the new-terminal sheet", async () => {
+  const hosts = { laptop: { ok: true, checking: false, programs: ["claude-ask", "claude", "agy", "agy-auto", "opencode", "opencode-auto"], reason: "" } };
+  const p = page({ term: [], phone: true, hosts }), w = p.w, calls = p.calls, wait = p.settle, $ = s => p.d.querySelector(s);
+  await wait(); await wait();
+  w.eval('go("@term")'); await wait();
+  $("[data-tmenu]").dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+  assert.ok($("#tSheet").open);
+  const surf = $('#tSheet .chips.mach [data-shhost="laptop"]');
+  assert.ok(surf && !surf.disabled, "Laptop in the sheet");
+  surf.click(); await wait();
+  const chips = [...p.d.querySelectorAll("#tSheet .chips.prog [data-shk]")].map(x => x.dataset.shk);
+  assert.ok(chips.includes("claude") && !chips.includes("pi"), "Laptop programs only");
+  const b = $('#tSheet [data-shgo]:not([data-shgo="~/repos"])');
+  b.click(); await wait();
+  assert.deepStrictEqual(JSON.parse(calls.filter(x => x.path === "/api/term/new").pop().body), { repo: b.dataset.shgo, kind: "agy-auto", host: "laptop" });
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Notification of a terminal outside any project leads to the Terminals view", async () => {
+  const T = (state, extra) => ({ id: "t000000aa", repo: "~/repos", kind: "claude", created: 1792280000, state, t: 1792280100, msg: "", unseen: false, ...extra });
+  const p = page({ hash: "#demo-user/tool", term: [T("busy")] });
+  await p.settle(); await p.settle();
+  p.w.__es.emit([T("busy")]);
+  p.w.__es.emit([T("done", { t: 1792280200, unseen: true })]); await p.settle();
+  assert.strictEqual(p.w.__notifs.at(-1).data.url, "/#terminals/t000000aa");
+  assert.strictEqual(p.w.__notifs.at(-1).t, "Claude has finished (~/repos)");
+});
+
+test("pi terminal dots: the extension writes the state, the page says Pi", async () => {
+  const T = (state, extra) => ({ id: "t000000ab", repo: "demo-user/tool", kind: "pi", created: 1792280000, state, t: 1792280100, msg: "", unseen: false, agent: "Pi", ...extra });
+  const p = page({ hash: "#demo-user/tool/terminal", term: [T("busy")] });
+  await p.settle(); await p.settle();
+  assert.match(p.d.querySelector('#tbar [data-tsel="t000000ab"] .ts').title, /Pi is working/, "blue dot on the tab: pi is working");
+  assert.match(p.d.querySelector('[data-go="r:demo-user/tool"] .ts.busy').title, /Pi is working/, "project dot: Pi, not Claude");
+  p.d.querySelector('[data-go="@all"]').click(); await p.settle();
+  p.w.__es.emit([T("busy")]);
+  p.w.__es.emit([T("done", { t: 1792280200, msg: "Pi has finished", unseen: true })]); await p.settle();
+  assert.strictEqual(p.w.__notifs.at(-1).t, "Pi has finished (tool)", "the notification says Pi, not Claude");
+  p.w.__es.emit([T("wait", { t: 1792280300, msg: "Pi asks: keep the file?", ask: true })]); await p.settle();
+  assert.match(p.d.querySelector('[data-go="r:demo-user/tool"] .ts.wait').title, /Pi is waiting for you/);
+});
+
+test("opencode terminal dots: the extension writes the state, the page says opencode", async () => {
+  const T = (state, extra) => ({ id: "t000000ad", repo: "demo-user/tool", kind: "opencode", created: 1792280000, state, t: 1792280100, msg: "", unseen: false, agent: "opencode", ...extra });
+  const p = page({ hash: "#demo-user/tool/terminal", term: [T("busy")] });
+  await p.settle(); await p.settle();
+  assert.match(p.d.querySelector('#tbar [data-tsel="t000000ad"] .ts').title, /opencode is working/, "blue dot on the tab: opencode is working");
+  assert.match(p.d.querySelector('[data-go="r:demo-user/tool"] .ts.busy').title, /opencode is working/, "project dot: opencode, not Claude");
+  p.d.querySelector('[data-go="@all"]').click(); await p.settle();
+  p.w.__es.emit([T("busy")]);
+  p.w.__es.emit([T("done", { t: 1792280200, msg: "opencode has finished", unseen: true })]); await p.settle();
+  assert.strictEqual(p.w.__notifs.at(-1).t, "opencode has finished (tool)", "the notification says opencode, not Claude");
+  p.w.__es.emit([T("wait", { t: 1792280300, msg: "opencode is waiting for your answer (bash)", ask: true })]); await p.settle();
+  assert.match(p.d.querySelector('[data-go="r:demo-user/tool"] .ts.wait').title, /opencode is waiting for you/);
+});
+
+test("Clone or open in VS Code: the server message becomes a toast", async () => {
+  const gh = JSON.parse(JSON.stringify(GH));
+  for (const o of gh.owners) for (const r of o.repos) if (r.full === "demo-user/tool") r.local = "clean";
+  const p = page({ hash: "#demo-user/tool", gh });
+  await p.settle(); await p.settle();
+  p.d.querySelector('[data-loc="code"]').click(); await p.settle();
+  assert.strictEqual(p.d.querySelector("#toastT").textContent, "Opened on laptop", "the server answers \"… opened on laptop\"");
+  const q = page({ hash: "#demo-user/cache" });
+  await q.settle(); await q.settle();
+  q.w.__localMsg = "already cloned";
+  q.d.querySelector('[data-loc="clone"]').click(); await q.settle();
+  assert.strictEqual(q.d.querySelector("#toastT").textContent, "Already cloned.");
+  assert.deepStrictEqual(p.errors.concat(q.errors), []);
+});
+
+test("Terminal buttons of a list: the terminal opens in the page", async () => {
+  const p = page({ hash: "#demo-user/tool", term: [] });
+  await p.settle(); await p.settle();
+  p.d.querySelector('[data-loc="terminal"]').click(); await p.settle(); await p.settle();
+  assert.ok(!p.calls.some(x => x.path === "/api/local/terminal"));
+  assert.deepStrictEqual(JSON.parse(p.calls.find(x => x.path === "/api/term/new").body), { repo: "demo-user/tool", kind: "shell" });
+  assert.strictEqual(p.w.location.hash, "#terminals", "Terminals view, not the project tab");
+  assert.ok(p.d.querySelector('#tbar .tab.on[data-tsel="t000000ff"]'), "the new terminal is open");
+});
+
+test("Phone: the terminal button of a project opens a shell", async () => {
+  const gh = JSON.parse(JSON.stringify(GH));
+  for (const o of gh.owners) for (const r of o.repos) if (r.full === "demo-user/tool") r.local = "clean";
+  const p = page({ hash: "#demo-user/tool", gh, phone: true, term: [] });
+  await p.settle(); await p.settle();
+  p.d.querySelector('[data-loc="terminal"]').click(); await p.settle(); await p.settle();
+  assert.ok(!p.d.querySelector("#tSheet").open, "no choice sheet");
+  assert.deepStrictEqual(JSON.parse(p.calls.find(x => x.path === "/api/term/new").body), { repo: "demo-user/tool", kind: "shell" });
+  assert.equal(p.w.location.hash, "#terminals");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Terminals: device without access has no tab; project not cloned offers to clone", async () => {
+  const p = page({ hash: "#demo-user/tool" });
+  await p.settle(); await p.settle();
+  assert.ok(!p.d.querySelector('[data-rtab="term"]'));
+  assert.ok(!p.d.querySelector('[data-go="@term"]'));
+  const q = page({ hash: "#demo-user/cache/terminal", term: [] });
+  await q.settle(); await q.settle();
+  assert.match(q.d.querySelector(".termhost").textContent, /not cloned on this PC/);
+  assert.deepStrictEqual([p.errors, q.errors], [[], []]);
+});
+
+test("Sidebar: hide it, Ctrl+B brings it back, choice kept", async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const p = page();
+  await p.settle(); await p.settle();
+  const b = p.d.body;
+  assert.ok(!b.classList.contains("side-off"), "sidebar shown at start");
+  const btn = p.d.querySelector("#sideBtn");
+  assert.strictEqual(btn.getAttribute("aria-expanded"), "true");
+  btn.click(); await p.settle(); await wait(260);
+  assert.ok(b.classList.contains("side-off"), "the top button hides the sidebar");
+  assert.strictEqual(btn.getAttribute("aria-expanded"), "false");
+  assert.strictEqual(p.d.activeElement.id, "sideShow", "the keyboard moves to the button that brings it back");
+  assert.strictEqual(p.d.querySelector("#side").inert, true, "hidden links no longer take the keyboard");
+  const put = p.calls.filter(x => x.path === "/api/data" && x.m === "PUT").pop();
+  assert.strictEqual(JSON.parse(put.body).ui.side, "off", "the choice is written to data.json");
+  p.d.body.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "b", ctrlKey: true, bubbles: true }));
+  await p.settle();
+  assert.ok(!b.classList.contains("side-off"), "Ctrl+B brings the sidebar back");
+  assert.strictEqual(p.d.activeElement.id, "sideBtn");
+  const q = page({ data: { rev: 1, ui: { side: "off", hide: { owners: [], repos: [] } }, notes: {} } });
+  await q.settle(); await q.settle();
+  assert.ok(q.d.body.classList.contains("side-off"));
+  q.d.querySelector("#sideShow").click(); await q.settle(); await wait(260);
+  assert.ok(!q.d.body.classList.contains("side-off"));
+  assert.strictEqual(JSON.parse(q.calls.filter(x => x.path === "/api/data" && x.m === "PUT").pop().body).ui.side, "on");
+  const r = page();
+  await r.settle(); await r.settle();
+  const t = r.d.createElement("input"); r.d.body.append(t); t.focus();
+  t.dispatchEvent(new r.w.KeyboardEvent("keydown", { key: "b", ctrlKey: true, bubbles: true }));
+  assert.ok(!r.d.body.classList.contains("side-off"));
+  assert.deepStrictEqual(p.errors.concat(q.errors, r.errors), []);
+});
+
+test("Claude terminal: switch to the Chat view, conversation read, message sent", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "busy", t: 0, msg: "", unseen: false, chat: true },
+                                              { id: "t00000002", repo: "~/repos", kind: "shell", created: 1792280001, state: "", t: 0, msg: "", unseen: false, chat: false }] });
+  await p.settle(); await p.settle();
+  assert.ok(!p.d.querySelector(".tband [data-tview]"), "terminal without Claude: no switch");
+  p.d.querySelector('#tbar [data-tsel="t00000001"]').click(); await p.settle();
+  p.w.__chat = { session: "s1", next: 120, items: [
+    { id: "1", role: "user", text: "Hi <b>you</b>" }, { id: "2", role: "assistant", text: "I am looking." }, { id: "2b", role: "thinking", text: "I compare both." },
+    { id: "3", role: "tool", tool: "tu1", name: "Bash", summary: "ls", input: { command: "ls" } },
+    { id: "4", role: "result", tool: "tu1", text: "file", error: false }, { id: "5", role: "system", text: "/model opus" },
+    { id: "6", role: "user", text: "Second question" }, { id: "7", role: "assistant", text: "First part." },
+    { id: "8", role: "tool", tool: "tu2", name: "Bash", summary: "pwd", input: { command: "pwd" } }, { id: "9", role: "assistant", text: "Final answer." }] };
+  p.d.querySelector('.tband [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat");
+  assert.ok(c && !c.hidden, "the Chat view is shown");
+  assert.ok(p.calls.some(x => x.path === "/api/term/chat?id=t00000001"), "the conversation is read");
+  assert.strictEqual(c.querySelector(".cm.u .bub").textContent, "Hi <b>you</b>", "its text is escaped, not interpreted");
+  assert.strictEqual(c.querySelector(".cm.a p").textContent, "I am looking.");
+  assert.match(c.querySelector(".cm.th").textContent, /Thinking.*I compare both\./, "reasoning summary shown");
+  assert.strictEqual(c.querySelector(".act .acv").textContent, "Command", "action verb");
+  assert.strictEqual(c.querySelector(".act .acg").textContent, "ls");
+  assert.ok(!c.querySelector(".act .tst").classList.contains("run"), "result received: the action is no longer running");
+  assert.match(c.querySelector(".act .tb").textContent, /file/);
+  assert.match(c.querySelector(".acts > summary").textContent, /Command ls/, "a single action: itself in the summary");
+  assert.ok(!c.querySelector(".typing").hidden, "Claude is working: the three dots show");
+  assert.ok(c.querySelector(".csend").classList.contains("stop"), "empty input while it works: the button stops Claude");
+  assert.ok(p.d.querySelector('.tband [data-tview="chat"][aria-pressed="true"]'));
+  assert.ok(p.d.querySelector(".termhost.chatmode"), "phone key bar hidden in Chat");
+  const cb = [...c.querySelectorAll(".cmc")];
+  assert.strictEqual(cb.length, 2, "one button per Claude turn");
+  assert.ok(c.querySelector(".cm.a + .cmc"), "below the end of the turn");
+  cb[0].click(); assert.strictEqual(p.w.__clip, "I am looking.", "premier tour");
+  cb[1].click(); assert.strictEqual(p.w.__clip, "First part.\n\nFinal answer.", "last whole turn, without the previous one");
+  c.querySelector("form").dispatchEvent(new p.w.Event("submit", { cancelable: true })); await p.settle();
+  assert.deepStrictEqual(JSON.parse(p.calls.find(x => x.path === "/api/term/interrupt").body), { id: "t00000001" });
+  c.querySelector("textarea").value = "Two lines\nof text"; c.querySelector("textarea").dispatchEvent(new p.w.Event("input"));
+  assert.ok(!c.querySelector(".csend").classList.contains("stop"), "text typed: the button sends");
+  c.querySelector("form").dispatchEvent(new p.w.Event("submit", { cancelable: true })); await p.settle();
+  assert.deepStrictEqual(JSON.parse(p.calls.find(x => x.path === "/api/term/say").body), { id: "t00000001", text: "Two lines\nof text" });
+  assert.strictEqual(c.querySelector("textarea").value, "", "input cleared");
+  assert.ok(c.querySelector(".cm.u.pend"), "queued message");
+  p.w.__es.emit([{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "wait", t: 1, msg: "Claude veut lancer Bash", unseen: false, chat: true, ask: true }]); await p.settle();
+  assert.ok(c.querySelector("textarea").disabled, "input blocked during the question");
+  assert.match(c.querySelector(".cst").textContent, /Claude veut lancer Bash/);
+  assert.ok(c.querySelector("[data-cgo]"), "button to answer in the terminal");
+  p.w.__es.emit([{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "busy", t: 2, msg: "", unseen: false, chat: true, ask: false }]); await p.settle();
+  assert.ok(!c.querySelector("textarea").disabled, "question settled: the input comes back");
+  p.d.querySelector('.tband [data-tview="term"]').click(); await p.settle();
+  assert.ok(c.hidden, "Chat view hidden");
+  assert.ok(!p.d.querySelector(".termhost.chatmode"));
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: \"/\" menu (commands, model, MCP servers)", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
+  await p.settle(); await p.settle();
+  p.d.querySelector('.tband [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), ta = c.querySelector("textarea"), pop = c.querySelector(".cpop");
+  assert.ok(p.calls.some(x => x.path === "/api/term/cmds?id=t00000001"), "commands read when the Chat opens");
+  const type = async v => { ta.value = v; ta.dispatchEvent(new p.w.Event("input")); await p.settle(); };
+  const key = async k => { ta.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); await p.settle(); };
+  const names = () => [...pop.querySelectorAll(".cpi b")].map(b => b.textContent);
+  await type("/");
+  assert.ok(!pop.hidden, "\"/\" opens the menu");
+  assert.strictEqual(ta.getAttribute("aria-expanded"), "true");
+  assert.deepStrictEqual(names(), ["/clear", "/mcp", "/model", "/plugin", "/souvenir", "/fal-ai:generate-image"]);
+  const rows = [...pop.querySelectorAll(".cpi")];
+  assert.ok(!rows.slice(0, 4).some(x => x.querySelector("small")), "built-in commands (k = Command): no label");
+  assert.match(rows[4].textContent, /Skill/, "a skill carries its label");
+  await type("/gen");
+  assert.deepStrictEqual(names(), ["/fal-ai:generate-image"], "MCP prompt found by a word of its name");
+  await key("Tab");
+  assert.strictEqual(ta.value, "/mcp__fal-ai__generate-image ", "Tab completes with the name Claude expects");
+  assert.ok(pop.hidden, "arguments: no more menu");
+  await type("/mod"); await key("Enter");
+  assert.strictEqual(ta.value, "/model ");
+  assert.deepStrictEqual(names(), ["opus", "claude-opus-5-5", "claude-sonnet-5-5"]);
+  assert.match(pop.querySelectorAll(".cpi")[1].textContent, /current/, "current model marked");
+  await key("ArrowDown"); await key("ArrowDown"); await key("Enter"); await p.settle();
+  assert.deepStrictEqual(JSON.parse(p.calls.filter(x => x.path === "/api/term/say").pop().body), { id: "t00000001", text: "/model claude-sonnet-5-5" });
+  assert.ok(!c.hidden, "/model with a name: stay in the Chat");
+  await type("/cle"); c.querySelector("form").dispatchEvent(new p.w.Event("submit", { cancelable: true })); await p.settle();
+  assert.strictEqual(JSON.parse(p.calls.filter(x => x.path === "/api/term/say").pop().body).text, "/clear");
+  await type("/cl"); await key("Escape");
+  assert.ok(pop.hidden, "Escape closes the menu");
+  assert.ok(!p.calls.some(x => x.path === "/api/term/interrupt"), "Escape in the menu does not interrupt Claude");
+  await type("/mcp");
+  await key("Tab");
+  assert.deepStrictEqual(names(), ["fal-ai", "claude.ai Canva"]);
+  assert.match(pop.textContent, /needs sign-in/);
+  await key("Enter"); await p.settle(); await p.settle();
+  assert.strictEqual(JSON.parse(p.calls.filter(x => x.path === "/api/term/say").pop().body).text, "/mcp");
+  assert.ok(c.hidden, "/mcp opens a window: the page switches to the terminal");
+  assert.ok(p.d.querySelector('.tband [data-tview="term"][aria-pressed="true"]'));
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Sidebar: repository search also finds hidden ones", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  const rq = p.d.querySelector("#rq"), tree = () => p.d.querySelector("#tree");
+  assert.ok(!tree().querySelector('[data-go="r:demo-user/cache"]'), "the hidden repository is not in the tree without a search");
+  rq.value = "cac"; rq.dispatchEvent(new p.w.Event("input", { bubbles: true }));
+  const row = tree().querySelector('[data-go="r:demo-user/cache"]');
+  assert.ok(row, "the hidden repository comes out of the search");
+  assert.match(row.textContent, /hidden/);
+  assert.ok(row.querySelector('.rowact [data-loc]'), "VS Code / Terminal (or Clone) buttons on the row, as in the tree");
+  assert.ok(!tree().querySelector('[data-go="r:demo-user/tool"]'), "repositories that do not match disappear");
+  rq.value = "acme site"; rq.dispatchEvent(new p.w.Event("input", { bubbles: true }));   // several words: account + repo
+  assert.ok(tree().querySelector('[data-go="r:Acme-Agency/site"]'));
+  rq.value = "zzzz"; rq.dispatchEvent(new p.w.Event("input", { bubbles: true }));
+  assert.match(tree().textContent, /No repo matches/);
+  rq.value = "cac"; rq.dispatchEvent(new p.w.Event("input", { bubbles: true }));
+  rq.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await p.settle();
+  assert.strictEqual(p.w.location.hash, "#demo-user/cache");
+  rq.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  assert.strictEqual(rq.value, "");
+  assert.ok(tree().querySelector('[data-go="r:demo-user/tool"]'), "the tree comes back after Escape");
+});
+
+test("Phone: bottom bar, new-terminal sheet, buttons never take focus", async () => {
+  const p = page({ term: [], phone: true }), w = p.w, calls = p.calls, wait = p.settle, $ = s => p.d.querySelector(s);
+  await wait(); await wait();
+  assert.ok($("[data-pnav]"), "\"Projects\" in the bottom bar");
+  assert.ok($('#views [data-go="@term"]'), "\"Terminals\" always there, even with no open terminal");
+  w.eval('go("@term")'); await wait();
+  $("[data-tmenu]").dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+  assert.ok($("#tSheet").open, "\"+\" opens the sheet");
+  assert.equal($('#tSheet [aria-checked="true"]').dataset.shk, "agy-auto", "Antigravity (bypass) chosen at start");
+  const b = $('#tSheet [data-shgo]:not([data-shgo="~/repos"])'); assert.ok(b, "a cloned project offered"); const full = b.dataset.shgo;
+  b.click(); await wait();
+  const c = calls.filter(x => x.path === "/api/term/new").pop();
+  assert.deepEqual(JSON.parse(c.body), { repo: full, kind: "agy-auto" });
+  assert.ok(!$("#tSheet").open, "the sheet closes"); assert.equal(w.eval("cur"), "@term");
+  const ev = new w.MouseEvent("pointerdown", { bubbles: true, cancelable: true });
+  $(".tbar .tcur").dispatchEvent(ev); assert.ok(ev.defaultPrevented, "a button of the window does not close the keyboard");
+  const ta = $(".tcomp textarea"); ta.focus(); const h = w.innerHeight;
+  Object.defineProperty(w, "innerHeight", { value: h - 300, configurable: true }); w.dispatchEvent(new w.Event("resize"));
+  assert.ok(w.document.body.classList.contains("tkbd"));
+  Object.defineProperty(w, "innerHeight", { value: h, configurable: true }); w.dispatchEvent(new w.Event("resize"));
+  assert.ok(!w.document.body.classList.contains("tkbd")); assert.notEqual(w.document.activeElement, ta);
+  const host = $(".termhost"); ta.focus(); w.eval("render()"); assert.equal($(".termhost"), host); assert.equal(w.document.activeElement, ta);
+});
+
+test("#overview goes to All issues; loop, pull requests and ready issues folded at the bottom", async () => {
+  const gh = JSON.parse(JSON.stringify(GH)), rs = gh.owners.flatMap(o => o.repos), shown = rs.find(r => r.issues.length);
+  const base = shown.issues[0], hid = rs.find(r => r.full === "demo-user/cache");
+  shown.issues = Array.from({ length: 12 }, (_, k) => ({ ...base, n: 500 + k, title: "T" + k, labels: [{ name: "ready", color: "fff" }, ...(k === 11 ? [{ name: "prio:high", color: "f00" }] : [])] }));
+  if (hid) hid.issues = [{ ...base, n: 999, repo: hid.full, title: "Hidden", labels: [{ name: "ready", color: "fff" }, { name: "prio:high", color: "f00" }], updated: "2027-01-01T00:00:00Z" }];
+  const p = page({ hash: "#overview", gh });
+  const pr = { n: 1, title: "PR locale", url: "https://github.com/x/1", draft: false, created: "2026-10-10T10:00:00Z", repo: shown.full, ci: "success", fixes: 35, verdict: "Bon", checks: ["a", "b"], model: "Qwen4 Heretic", reviewModel: "qwen4-35b-heretic" };
+  p.w.__aprs = [pr, { ...pr, title: "Hidden PR", url: "https://github.com/x/2", repo: "demo-user/cache" }];
+  await p.settle(); await p.settle(); await p.settle();
+  assert.deepStrictEqual(p.errors, []);
+  assert.strictEqual(p.w.location.hash, "");
+  assert.strictEqual(p.d.querySelector("#main h2").textContent, "All issues");
+  assert.strictEqual(p.d.querySelector("#views [data-go='@over']"), null);
+  assert.ok(!p.calls.some(c => /agent-prs|overview|\/api\/loop/.test(c.path)), "nothing is read while folded");
+  const d = p.d.querySelector("#loopfold"); d.open = true;
+  await p.settle(); await p.settle(); await p.settle();
+  const m = p.d.querySelector("#loopbody"), txt = m.textContent;
+  assert.match(txt, /PR locale/); assert.doesNotMatch(txt, /Hidden PR|Hidden/);
+  assert.match(txt, /Fixes issue #35/); assert.match(txt, /2 points to check/);
+  assert.strictEqual(m.querySelector(".ovpr .tag.mdl").textContent, "Qwen4 Heretic");
+  assert.match(m.querySelector(".ovpr summary").textContent, /Local reviewer · qwen4-35b-heretic · 2 points to check/);
+  assert.strictEqual(m.querySelectorAll(".iss").length, 10);
+  assert.match(m.querySelector(".iss .t").textContent, /^T11/);
+});
+
+test("Dictation: no button when the server has no stt.py", async () => {
+  const s = { id: "t00000001", repo: "demo-user/tool", kind: "shell", created: 1, state: "", t: 0, msg: "", unseen: false };
+  for (const [stt, n] of [[undefined, 1], [false, 0]]) {
+    const p = page({ hash: "#terminals", term: [s], stt });
+    await p.settle(); await p.settle();
+    assert.strictEqual(p.d.querySelectorAll("[data-tmic]").length, n);
+    assert.deepStrictEqual(p.errors, []);
+  }
+});
+
+test("Chat: the answer of a turn keeps its media", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
+  await p.settle(); await p.settle();
+  p.w.__chat = { session: "s1", next: 120, items: [
+    { id: "1", role: "user", text: "make the board" }, { id: "2", role: "assistant", text: "I generate `/tmp/plan1.png`." },
+    { id: "3", role: "tool", tool: "tu1", name: "Bash", summary: "gen", input: { command: "gen" } }, { id: "4", role: "result", tool: "tu1", text: "ok", error: false },
+    { id: "5", role: "assistant", text: "Done: `/tmp/board.png`" }, { id: "6", role: "turn" },
+    { id: "7", role: "tool", tool: "tu2", name: "Bash", summary: "git commit", input: { command: "git commit" } }, { id: "8", role: "result", tool: "tu2", text: "ok", error: false },
+    { id: "9", role: "assistant", text: "Committed." }] };
+  p.d.querySelector('.tband [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const a = [...p.d.querySelectorAll(".tchat .cm.a")];
+  assert.strictEqual(a.length, 3);
+  assert.ok(!a[0].querySelector(".cmed"), "message followed by an action: no media");
+  assert.match(a[1].querySelector(".cmed img")?.getAttribute("src") || "", /board\.png/, "final answer before the hook: its image stays");
+  assert.ok(!p.d.querySelector(".tchat .cm[data-role='turn'], .tchat .cm:empty"), "the end of turn is not shown");
+});
+
+test("Chat: bare file names under a folder cited apart are shown", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
+  await p.settle(); await p.settle();
+  p.w.__chat = { session: "s1", next: 120, items: [
+    { id: "1", role: "user", text: "a banner" },
+    { id: "2", role: "assistant", text: "Files in `/home/x/repo/docs/linkedin/` (Laptop : `/mnt/pc/docs/linkedin/`) :\n- `a-photo.png` : dark\n- `/tmp/b.png` : cream" }] };
+  p.d.querySelector('.tband [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const u = [...p.d.querySelectorAll(".tchat .cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams);
+  assert.deepStrictEqual(u.map(q => q.get("p")), ["a-photo.png", "/tmp/b.png"]);
+  assert.deepStrictEqual(u[0].getAll("d"), ["/home/x/repo/docs/linkedin/", "/mnt/pc/docs/linkedin/"]);
+  assert.deepStrictEqual(u[1].getAll("d"), [], "absolute path: no folder");
+});
+
+test("Chat: Antigravity items", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "agy-auto", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "agy" }] });
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  await p.settle(); await p.settle();
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "0", role: "user", text: "look at this capture", images: ["/home/dev/.gemini/brain/x/shot.png"] },
+    { id: "1.t", role: "thinking", text: "Long reflection line without line breaks", fold: true },
+    { id: "1.0", role: "tool", tool: "2", name: "TodoWrite", summary: "✓ Step 1", input: { todos: "✓ Step 1\n▸ Step 2\n✗ Step 3\n· Step 4" } },
+    { id: "2", role: "result", tool: "2", text: "OK", error: false },
+    { id: "1.1", role: "tool", tool: "3", name: "MultiEdit", summary: "/home/dev/a.py", input: { file_path: "/home/dev/a.py", edits: [{ old_string: "a", new_string: "b" }, { old_string: "c", new_string: "d" }] } },
+    { id: "3", role: "result", tool: "3", text: "ok", error: false },
+    { id: "1.2", role: "tool", tool: "4", name: "Read", summary: "/home/dev/a.py", input: { file_path: "/home/dev/a.py", start_line: 10, end_line: 25 } },
+    { id: "4", role: "result", tool: "4", text: "code", error: false },
+    { id: "1.3", role: "tool", tool: "5", name: "TaskManage", summary: "kill task-14", input: { action: "kill", task_id: "task-14", summary: "kill task-14" } },
+    { id: "5", role: "result", tool: "5", text: "killed", error: false },
+    { id: "1.4", role: "tool", tool: "6", name: "mcp__fal-ai__search_models", summary: "upscale", input: { query: "upscale" } },
+    { id: "6", role: "result", tool: "6", text: "ok", error: false },
+    { id: "7", role: "assistant", text: "Fixed in [term.py](file:///home/dev/repos/dashboard/term.py#L10-L20), see [doc](https://example.com) and [shot.png](file:///home/dev/scratch/shot.png) (not https://evil.example/x.png)." }
+  ] };
+  p.d.querySelector('.tband [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat");
+  const uimg = c.querySelector(".cm.u .bimgs img");
+  assert.ok(uimg && uimg.getAttribute("src").includes("shot.png"), "user image thumbnail shown");
+  const acts = [...c.querySelectorAll(".act:not(.thk)")];
+  assert.strictEqual(acts[0].querySelector(".acv").textContent, "Task list");
+  assert.strictEqual(acts[0].querySelector(".acg").textContent, "1/4 · Step 2");
+  const tlis = [...acts[0].querySelectorAll(".ctodos li")];
+  assert.deepStrictEqual(tlis.map(x => [x.className, x.textContent]), [["done", "✓Step 1"], ["run", "▸Step 2"], ["ko", "✗Step 3"], ["", "·Step 4"]]);
+  // MultiEdit: two del/add pairs
+  assert.strictEqual(acts[1].querySelectorAll("pre.del").length, 2);
+  assert.strictEqual(acts[1].querySelectorAll("pre.add").length, 2);
+  assert.strictEqual(acts[2].querySelector(".acg").textContent, "~/a.py:10-25");
+  assert.strictEqual(acts[2].querySelector(".tb .fp").textContent, "~/a.py (L10–25)");
+  assert.strictEqual(acts[3].querySelector(".acv").textContent, "Background task");
+  assert.strictEqual(acts[4].querySelector(".acv").textContent, "fal-ai · search_models");
+  const msg = c.querySelector(".cm.a");
+  const cfiles = [...msg.querySelectorAll(".cfile")];
+  assert.strictEqual(cfiles.length, 2);
+  assert.strictEqual(cfiles[0].textContent, "term.py");
+  assert.strictEqual(cfiles[0].getAttribute("title"), "~/repos/dashboard/term.py:10-20");
+  const links = [...msg.querySelectorAll("a:not(.mdl):not(.cmed a)")];
+  assert.deepStrictEqual(links.map(a => a.getAttribute("href")), ["https://example.com", "https://evil.example/x.png"]);
+  assert.ok(links.every(a => a.getAttribute("target") === "_blank" && a.getAttribute("href").startsWith("https://")));
+  const meds = [...msg.querySelectorAll(".cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
+  assert.deepStrictEqual(meds, ["/home/dev/scratch/shot.png"], "file:// media extracted once, https blocked");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("default settings: no bypass kinds, no machine picker, the run button names Claude", async () => {
+  const dom = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), { runScripts: "dangerously", url: "http://localhost/",
+    beforeParse(w) { w.fetch = () => new Promise(() => {}); w.matchMedia = () => ({ matches: false, addEventListener() {} }); w.EventSource = class { close() {} addEventListener() {} }; } });
+  const w = dom.window;
+  assert.deepStrictEqual([...w.eval("TKINDS.map(k=>k[0])")], ["shell", "claude-ask", "opencode", "agy", "pi"]);
+  assert.match(w.document.querySelector("#iClaude").textContent, /Assign to Claude/);
+  assert.strictEqual(w.eval("CFG.remote"), null);
+  w.close();
+});

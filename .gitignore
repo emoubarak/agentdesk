@@ -1,0 +1,8 @@
+__pycache__/
+node_modules/
+secrets/
+dashboard-secrets/
+files/
+data.json
+.env
+*.tmp

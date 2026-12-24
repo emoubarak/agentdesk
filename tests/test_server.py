@@ -1,0 +1,354 @@
+"""Server and calendar: iCal parsing, HTTP answers (cache, gzip, conflicts), files, agent command."""
+import gzip, json, os, shlex, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
+import unittest.mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TMP = tempfile.mkdtemp(prefix="dashboard-test-")
+for _k, _v in dict(DASH_DATA=os.path.join(TMP, "data.json"), DASH_FILES=os.path.join(TMP, "files"),
+                  DASH_GH_CACHE=os.path.join(TMP, "gh.json"), DASH_NO_SYNC="1", DASH_CONFIG=os.devnull, DASH_HOME=TMP, DASH_SECRETS=os.path.join(TMP, "secrets"), DASH_BYPASS="1", DASH_SCRUB_PREFIXES="RUNNER_,_RUNNER_,TERMINAL_", DASH_SCRUB_DIR=os.path.expanduser("~/.runner"), DASH_LOCAL_TERMINALS="1", DASH_SCOPE="0",
+                  DASH_REMOTE_ID="laptop", DASH_REMOTE_LABEL="Laptop", DASH_REMOTE_HOST="laptop", DASH_REMOTE_VIEW="/mnt/dash-home", DASH_REMOTE_MOUNT="/mnt/dash-remote",
+                  DASH_AGENTS=os.path.join(TMP, "agents.json"), DASH_AGENTS_LINKS=os.path.join(TMP, "agent-links.json")).items():
+    os.environ.setdefault(_k, _v)
+sys.path.insert(0, ROOT)
+import caldav, github, server  # noqa: E402
+
+server.TRASH = os.path.join(TMP, "corbeille")
+
+
+
+
+class ICal(unittest.TestCase):
+    def test_failed_automations(self):
+        import routines_cal
+        e = {"tasks": [{"id": "a", "active": True, "last": {"status": "failed", "started": 1}}, {"id": "b", "active": True, "last": {"status": "ok"}},
+                       {"id": "c", "active": True, "paused": True, "last": {"status": "failed"}}],
+             "others": {"timers": [{"unit": "x.timer", "result": "exit-code"}, {"unit": "y.timer", "result": "ok"}, {"unit": "z.timer", "result": "exit-code", "system": True}]}}
+        self.assertEqual([f["id"] for f in routines_cal.failures(e)], ["a", "x"])
+
+    def test_kind_and_done(self):
+        m = caldav.cat_meta(["demo-lab/content", "kind:deadline", "done:2026-12-08", "kind:other"])
+        self.assertEqual(m, {"kind": "deadline", "done": ["2026-12-08"]})
+        p = caldav.Sync._props({"title": "x", "repo": "a/b", "kind": "check", "_cats": ["kind:move", "done:2026-12-08"]}, dates=False)
+        self.assertIn("CATEGORIES:done:2026-12-08,a/b,kind:check", p)
+        p = caldav.Sync._props({"title": "x", "repo": "a/b", "_cats": ["kind:move"]}, dates=False)
+        self.assertIn("CATEGORIES:kind:move,a/b", p)
+        with self.assertRaises(ValueError):
+            caldav.Sync._props({"title": "x", "repo": "", "kind": "zz"}, dates=False)
+
+    def test_vevent_alarm_and_timezone(self):
+        ics = ("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Meeting\\, review\r\nDTSTART;TZID=Europe/Paris:20261017T090000\r\n"
+               "CATEGORIES:perso,demo-other/widget\r\nBEGIN:VALARM\r\nSUMMARY:rappel\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+        ev = caldav.vevents(ics)[0]
+        self.assertEqual(caldav.unesc(ev["SUMMARY"][1]), "Meeting, review")
+        self.assertEqual(caldav.local_date(*ev["DTSTART"]), "2026-10-17")
+        self.assertEqual(caldav.cats(ev["CATEGORIES"][1]), ["perso", "demo-other/widget"])
+        self.assertEqual(caldav.utc_key(*ev["DTSTART"]), "20261017T070000Z")
+
+    def test_utf8_folding(self):
+        line = "DESCRIPTION:" + "é" * 80
+        folded = caldav.fold(line)
+        self.assertTrue(all(len(x.encode()) <= 75 for x in folded.split("\r\n")))
+        self.assertEqual(caldav.unfold(folded), [line])
+
+    def test_duration(self):
+        self.assertEqual(caldav.duration("PT1H30M").total_seconds(), 5400)
+        self.assertIsNone(caldav.duration("n'importe quoi"))
+
+
+class Renames(unittest.TestCase):
+    """An event linked to an old repository name follows the rename table."""
+    TABLE = ('# old new\n  "acme-sas/drafts demo-lab/content"\n'
+             'demo-lab/sample-dev demo-lab/sample-research  # moved\n  "o/a o/b"\n  "o/b o/c"\nx y z\n')
+
+    def setUp(self):
+        self.f = os.path.join(TMP, "renamed-repos")
+        open(self.f, "w").write(self.TABLE)
+        self.before = caldav.RENAMES_FILE, dict(caldav._REN)
+        caldav.RENAMES_FILE, caldav._REN["mtime"] = self.f, None
+
+    def tearDown(self):
+        caldav.RENAMES_FILE = self.before[0]
+        caldav._REN.update(self.before[1])
+
+    def test_old_name_resolved_keeping_owner_case(self):
+        self.assertEqual(caldav.resolve_repo("acme-sas/drafts"), "demo-lab/content")
+        self.assertEqual(caldav.resolve_repo("ACME-SAS/drafts"), "demo-lab/content")
+        self.assertEqual(caldav.resolve_repo("demo-lab/sample-dev"), "demo-lab/sample-research")
+        self.assertEqual(caldav.resolve_repo("o/a"), "o/c")
+        self.assertEqual(caldav.resolve_repo("demo-lab/books"), "demo-lab/books")
+        self.assertEqual(caldav.resolve_repo(""), "")
+        self.assertNotIn("x/y", caldav.repo_renames())
+
+    def test_missing_or_reshaped_table_breaks_nothing(self):
+        open(self.f, "w").write("#!/bin/sh\necho something else\n")
+        os.utime(self.f, (time.time() + 5, time.time() + 5))
+        self.assertEqual(caldav.resolve_repo("acme-sas/drafts"), "acme-sas/drafts")
+        os.remove(self.f)
+        self.assertEqual(caldav.resolve_repo("acme-sas/drafts"), "acme-sas/drafts")
+
+    def test_a_write_with_the_old_name_stores_the_new_one(self):
+        p = caldav.Sync._props({"title": "T", "repo": "ACME-SAS/drafts", "allDay": True, "start": "2026-11-25", "end": "2026-11-26"})
+        self.assertIn("CATEGORIES:demo-lab/content", p)
+
+    def test_monthly_repeat_and_refused_rule(self):
+        p = caldav.Sync._props({"title": "T", "allDay": True, "start": "2026-11-28", "rrule": "freq=monthly"})
+        self.assertIn("RRULE:FREQ=MONTHLY", p)
+        with self.assertRaises(ValueError):
+            caldav.Sync._props({"title": "T", "allDay": True, "start": "2026-11-28", "rrule": "FREQ=MONTHLY\r\nATTENDEE:x"})
+
+
+class GitHubParse(unittest.TestCase):
+    def test_pr_and_ci(self):
+        p = github._pr({"number": 3, "title": "t", "url": "u", "isDraft": False, "createdAt": "c", "updatedAt": "u", "author": None,
+                        "repository": {"nameWithOwner": "a/b"}, "reviewDecision": None, "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "FAILURE"}}}]}})
+        self.assertEqual((p["ci"], p["author"], p["repo"]), ("failure", "", "a/b"))
+
+    def test_labels_added_and_removed_one_by_one(self):
+        g, calls = github.GitHub.__new__(github.GitHub), []
+        g.recent, g.gen, g.written, g.closed_all, g.at = {}, 0, False, None, 0
+        g.wlock = threading.Lock()
+
+        def fake(method, path, body=None):
+            calls.append((method, path, body))
+            if method == "GET" and path.endswith("/labels"):
+                return [{"name": "status:in-progress"}, {"name": "old"}, {"name": "prio:high"}]
+            if method in ("POST", "DELETE") and "/labels" in path:
+                return [{"name": "status:in-progress", "color": ""}, {"name": "new", "color": ""}]
+            return {"state": "open", "number": 1, "title": "t", "html_url": "u", "created_at": "c", "updated_at": "u", "labels": []}
+        old, github.call = github.call, fake
+        try:
+            g.set_labels("a/b", 1, ["new", "status:to-review"])
+        finally:
+            github.call = old
+        writes = [(m, p.rsplit("/labels", 1)[-1], b) for m, p, b in calls if m in ("POST", "DELETE", "PUT")]
+        self.assertEqual(writes, [("DELETE", "/old", None), ("POST", "", {"labels": ["new"]})])
+        self.assertTrue(g.written, "after a write the copy is no longer served before a new read")
+
+
+class CopyAfterWrite(unittest.TestCase):
+    """After a write the page gets the cached copy without waiting for GitHub."""
+
+    def test_serves_the_copy_and_rereads_in_background(self):
+        g = github.GitHub.__new__(github.GitHub)
+        github.GitHub.__init__(g)
+        g.cached = {"owners": [{"login": "a", "repos": [{"full": "a/b", "issues": [{"n": 1, "title": "old"}], "open": 1}]}], "at": "x"}
+        g.recent = {"a/b#1": (time.time(), None), "a/b#2": (time.time(), {"n": 2, "title": "fresh"})}
+        g.written, g.at, g.err = True, 0, None
+        started = []
+        g._background = lambda: started.append(1)
+        g._read = lambda: self.fail("full GitHub read while waiting")
+        d = g.tree()
+        self.assertEqual([i["n"] for i in d["owners"][0]["repos"][0]["issues"]], [2])
+        self.assertEqual(started, [1])
+
+    def test_fresh_waits_for_the_read(self):
+        g = github.GitHub.__new__(github.GitHub)
+        github.GitHub.__init__(g)
+        g.cached, g.written = {"owners": [], "at": "x"}, True
+        g._read = lambda: "lu"
+        self.assertEqual(g.tree(fresh=True), "lu")
+
+
+class NewRepository(unittest.TestCase):
+    """Create a repository in an account or organisation: right REST call, clear refusal when the token cannot."""
+
+    def g(self, owners):
+        g = github.GitHub.__new__(github.GitHub)
+        github.GitHub.__init__(g)
+        g.owners, g.owners_at = owners, 1e12
+        return g
+
+    def capture(self, ret):
+        calls = []
+
+        def fake(method, path, body=None):
+            calls.append((method, path, body))
+            return ret
+        return calls, fake
+
+    def test_in_own_account(self):
+        g = self.g([{"login": "demo-user", "me": True, "canCreate": True, "repos": []}])
+        calls, fake = self.capture({"full_name": "demo-user/fresh", "name": "fresh", "html_url": "u", "private": True})
+        old, github.call = github.call, fake
+        try:
+            r = g.create_repo("demo-user", "fresh", "Desc", True, True)
+        finally:
+            github.call = old
+        self.assertEqual(calls, [("POST", "/user/repos", {"name": "fresh", "description": "Desc", "private": True,
+                                                          "has_issues": True, "auto_init": True})])
+        self.assertEqual(r["full"], "demo-user/fresh")
+        self.assertTrue(g.written, "after the creation the project list is reread (the new one must be in it)")
+
+    def test_in_a_public_org_without_readme(self):
+        g = self.g([{"login": "demo-user", "me": True, "canCreate": True, "repos": []},
+                    {"login": "Acme-Agency", "me": False, "canCreate": True, "repos": []}])
+        calls, fake = self.capture({"full_name": "Acme-Agency/fresh", "name": "fresh", "html_url": "u", "private": False})
+        old, github.call = github.call, fake
+        try:
+            g.create_repo("acme-agency", "fresh", "", False, False)
+        finally:
+            github.call = old
+        self.assertEqual((calls[0][1], calls[0][2]["private"], calls[0][2]["auto_init"]), ("/orgs/Acme-Agency/repos", False, False))
+
+    def test_org_without_permission(self):
+        g = self.g([{"login": "ACME-SAS", "me": False, "canCreate": False, "repos": []}])
+        calls, fake = self.capture({})
+        old, github.call = github.call, fake
+        try:
+            with self.assertRaises(github.GitHubError) as e:
+                g.create_repo("ACME-SAS", "fresh")
+        finally:
+            github.call = old
+        self.assertEqual((e.exception.code, calls), (403, []))
+
+    def test_unknown_account(self):
+        g = self.g([{"login": "demo-user", "me": True, "canCreate": True, "repos": []}])
+        with self.assertRaises(github.GitHubError) as e:
+            g.create_repo("not-mine", "fresh")
+        self.assertEqual(e.exception.code, 400)
+
+
+class Failure(unittest.TestCase):
+    def test_no_burst_when_github_fails(self):
+        g = github.GitHub.__new__(github.GitHub)
+        github.GitHub.__init__(g)
+        g.cached, g.owners, g.owners_at, g.at = {"owners": [], "at": "2026-10-17T10:00:00+0200"}, [{"login": "x", "me": True, "repos": []}], 1e12, 0
+        n = [0]
+
+        def boom(*a, **k):
+            n[0] += 1
+            raise github.GitHubError(401, "GitHub 401 : Bad credentials")
+        old, github.gql = github.gql, boom
+        try:
+            res = [g.tree() for _ in range(5)]
+            for _ in range(50):
+                if not g.bg:
+                    break
+                time.sleep(0.02)
+            res += [g.tree() for _ in range(5)]
+        finally:
+            github.gql = old
+        self.assertEqual(n[0], 1, "a single GitHub call, then one minute of waiting")
+        self.assertFalse(any(r.get("refreshing") for r in res[5:]))
+        self.assertEqual(res[-1]["error"]["code"], 401)
+
+
+class HTTP(unittest.TestCase):
+    def test_funnel_refused_everywhere(self):
+        for path in ("/", "/api/data", "/api/gh", "/api/term", "/api/term/ws?id=t00000001"):
+            for m in ("GET", "HEAD"):
+                self.assertEqual(self.req(path, m, headers={"Tailscale-Funnel-Request": "?1"})[0], 403, path)
+        for m in ("POST", "PUT", "DELETE"):
+            self.assertEqual(self.req("/api/data", m, b"{}", {"Tailscale-Funnel-Request": "?1", "Content-Type": "application/json"})[0], 403)
+        self.assertEqual(self.req("/")[0], 200)
+
+    @classmethod
+    def setUpClass(cls):
+        json.dump({"rev": 1, "ui": {}, "notes": {}}, open(os.environ["DASH_DATA"], "w"))
+        cls.srv = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.srv.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+
+    def req(self, path, method="GET", body=None, headers=None):
+        h = {"X-Dashboard": "1", **(headers or {})}
+        r = urllib.request.Request(self.url + path, data=body, method=method, headers=h)
+        try:
+            with urllib.request.urlopen(r) as x:
+                return x.status, dict(x.headers), x.read()
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), e.read()
+
+    def test_page_gzip_etag_head(self):
+        st, h, body = self.req("/", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual((st, h["Content-Encoding"]), (200, "gzip"))
+        self.assertIn(b"<title>agentdesk</title>", gzip.decompress(body))
+        st, _, _ = self.req("/", headers={"If-None-Match": h["ETag"]})
+        self.assertEqual(st, 304)
+        st, h2, body = self.req("/", method="HEAD")
+        self.assertEqual((st, body), (200, b""))
+
+    def test_revision_conflict(self):
+        st, _, b = self.req("/api/data", "PUT", json.dumps({"rev": 1, "ui": {"theme": "dark"}}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual((st, json.loads(b)["rev"]), (200, 2))
+        st, _, b = self.req("/api/data", "PUT", json.dumps({"rev": 1, "ui": {}}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual((st, json.loads(b)["rev"]), (409, 2))
+
+    def test_unknown_host_refused(self):
+        self.assertEqual(self.req("/api/data", headers={"Host": "piege.example.com"})[0], 421)
+        ts = {"Self": {"DNSName": "pc.tail1234.example.net."}}
+        with unittest.mock.patch.object(server, "tailnet", lambda: ts):
+            for h in ("pc:8420", "203.0.113.20:8420", "pc.tail1234.example.net", "localhost:8420"):
+                self.assertEqual(self.req("/api/data", headers={"Host": h})[0], 200, h)
+
+    def test_write_without_header_refused(self):
+        r = urllib.request.Request(self.url + "/api/data", data=b"{}", method="PUT", headers={"Content-Type": "text/plain"})
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(r)
+        self.assertEqual(e.exception.code, 403)
+
+    def test_new_repository(self):
+        bad = lambda d: self.req("/api/gh/new-repo", "POST", json.dumps(d).encode(), {"Content-Type": "application/json"})[0]
+        self.assertEqual(bad({"owner": "demo-user", "name": "my project"}), 400)
+        self.assertEqual(bad({"owner": "../x", "name": "ok"}), 400)
+        self.assertEqual(bad({"name": "ok"}), 400)
+        seen = {}
+
+        def fake(owner, name, desc="", private=True, readme=True):
+            seen.update(owner=owner, name=name, desc=desc, private=private, readme=readme)
+            return {"full": f"{owner}/{name}", "name": name, "url": "u", "private": private}
+        gh = server.GH
+        old, gh.create_repo = gh.create_repo, fake
+        try:
+            st, _, body = self.req("/api/gh/new-repo", "POST", json.dumps(
+                {"owner": "Acme-Agency", "name": "site-2027", "desc": "Client", "private": False, "readme": False}).encode(),
+                {"Content-Type": "application/json"})
+        finally:
+            gh.create_repo = old
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(body)["full"], "Acme-Agency/site-2027")
+        self.assertEqual(seen, {"owner": "Acme-Agency", "name": "site-2027", "desc": "Client", "private": False, "readme": False})
+
+    def test_html_files_downloaded_trash_rename(self):
+        self.assertEqual(self.req("/api/files/a__b/piege.html", "POST", b"<script>x</script>")[0], 200)
+        st, h, _ = self.req("/api/files/a__b/piege.html")
+        self.assertIn("attachment", h["Content-Disposition"])
+        self.assertEqual(h["Content-Security-Policy"], "sandbox")
+        op = lambda d: self.req("/api/files-op", "POST", json.dumps(d).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(op({"pid": "a__b", "op": "rename", "name": "piege.html", "to": "page.html"})[0], 200)
+        st, _, b = self.req("/api/files/a__b/page.html", "DELETE")
+        trash = json.loads(b)["trash"]
+        self.assertFalse(os.path.exists(os.path.join(os.environ["DASH_FILES"], "a__b", "page.html")))
+        self.assertEqual(op({"pid": "a__b", "op": "restore", "trash": trash})[0], 200)
+        self.assertTrue(os.path.exists(os.path.join(os.environ["DASH_FILES"], "a__b", "page.html")))
+        self.assertEqual(op({"pid": "a__b", "op": "rename", "name": "page.html", "to": "../evil"})[0], 200)
+        self.assertTrue(os.path.exists(os.path.join(os.environ["DASH_FILES"], "a__b", "evil")))
+
+
+class Claude(unittest.TestCase):
+    def test_issue_command(self):
+        cmd = server.claude_cmd({"repo": "a/b", "n": 4, "title": "Fix \"the export\""})
+        self.assertEqual(cmd[:2], ["env", "CLAUDE_ROUTE=auto"], "automatic routing of the model-router plugin")
+        self.assertTrue(cmd[2].endswith("claude"))
+        self.assertEqual(cmd[3], "--dangerously-skip-permissions")
+        self.assertIn("a/b#4", cmd[4])
+        self.assertIn("“Fix \"the export\"”", cmd[4])
+
+    def test_issue_agy_command(self):
+        cmd = server.agy_cmd({"repo": "a/b", "n": 4, "title": "Fix \"the export\""}, "/tmp")
+        self.assertTrue(cmd[0].endswith("agy"))
+        self.assertEqual(cmd[1], "--dangerously-skip-permissions")
+        self.assertEqual(cmd[2], "--settings")
+        self.assertIn("trustedWorkspaces", cmd[3])
+        self.assertEqual(cmd[4], "-i")
+        self.assertIn("a/b#4", cmd[5])
+
+    def test_no_more_external_window(self):
+        self.assertNotIn("ptyxis", server.local_action.__code__.co_consts + server.local_action.__code__.co_names)
+
+
+if __name__ == "__main__":
+    unittest.main()

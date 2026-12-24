@@ -1,0 +1,105 @@
+# Configuring an instance
+
+The engine holds no personal data. An instance is a config file plus a data folder.
+
+Settings are environment variables. They can be written as `KEY=VALUE` lines in `~/.config/agentdesk/env`
+(or the file named by `DASH_CONFIG`). A variable set in the environment wins over the file.
+
+## Basics
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HOST`, `PORT` | `127.0.0.1`, `8420` | listen address |
+| `DASH_HOME` | `~/.local/share/agentdesk` | base folder of everything below |
+| `DASH_DATA`, `DASH_FILES` | `$DASH_HOME/data.json`, `/files` | settings and notes, uploaded files |
+| `DASH_SECRETS` | `$DASH_HOME/secrets` | `github-token`, `caldav.env` (`CALDAV_URL`, `CALDAV_USER`, `CALDAV_PASS`, `CALDAV_CAL`) |
+| `DASH_BACKUPS`, `DASH_TRASH` | `$DASH_HOME/backups`, `/trash` | hourly copies, deleted files |
+| `DASH_GH_CACHE`, `DASH_TERM_STATE`, `DASH_TERM_IMG` | under `$DASH_HOME` | cache, terminal state, pasted images |
+| `DASH_REPOS_DIR` | `~/repos` | clones, laid out as `<owner>/<repo>` |
+| `DASH_RADICALE` | `~/.local/share/radicale/collections` | backed up hourly if present |
+| `DASH_ALLOWED_HOSTS` | | extra Host names, comma separated (tailnet names are accepted already) |
+| `DASH_HTTPS` | tailnet name on port 8443 | https address shown for notifications and dictation |
+
+`GITHUB_TOKEN` or `GH_TOKEN` can replace the token file.
+
+## Terminals
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DASH_TMUX` | `agentdesk` | tmux server name (`tmux -L`) |
+| `DASH_LOCAL_TERMINALS` | off | allow terminals from loopback (without Tailscale) |
+| `DASH_BYPASS` | off | offer the variants that skip the agent's permission prompts |
+| `DASH_AGENT` | `claude-ask` | kind started by the one-click run buttons |
+| `DASH_PROGRAMS` | | replace commands: `kind=command;kind=command` |
+| `DASH_SCOPE` | on if `systemd-run` exists | `0` keeps the tmux server in the service's own cgroup |
+| `DASH_SCRUB_PREFIXES`, `DASH_SCRUB_DIR` | | variables and PATH entries that must not reach a terminal |
+| `DASH_OPENER` | | command that opens links printed in a terminal |
+| `DASH_STT` | `ws://127.0.0.1:8093/...` | streaming transcription server for dictation |
+| `DASH_LIMIT_SCRIPT`, `DASH_RESUME_MESSAGE` | off | resume a terminal after a usage limit resets (script contract below) |
+| `DASH_SKILL_SUMMARIES` | | JSON file of skill summaries for the "/" menu |
+| `DASH_USAGE` | off | show Antigravity plan usage in the sidebar |
+
+### Second machine (optional)
+
+`DASH_REMOTE_HOST` (ssh host), `DASH_REMOTE_ID` (stored with each terminal), `DASH_REMOTE_LABEL`,
+`DASH_REMOTE_VIEW` (this home as mounted there), `DASH_REMOTE_MOUNT` (its home as mounted here).
+
+## GitHub conventions
+
+| Variable | Default |
+|---|---|
+| `DASH_LABELS` | `ai=ai-only,ai_me=ai-then-me,me=mine,doing=status:in-progress,review=status:to-review,high=prio:high,low=prio:low` |
+| `DASH_CHECK_MARKER` | `In Claude Code` (in an event note: a check an agent can run) |
+| `DASH_DUE_LABEL` | `Due:` (written as `**Due:** 2026-01-31` in the issue body) |
+
+## Optional integrations
+
+- Calendar feed: `DASH_FEED_CMD` prints a JSON list of `{"id", "date", "title", "description", "url", "days"}`,
+  copied into the calendar `DASH_FEED_CAL` (default `feed`) every 10 minutes. `DASH_FEED_STATE` remembers what was written.
+- `DASH_REPO_RENAMES`: a file with one `old/name new/name` per line (quotes optional, `#` comments).
+- `DASH_LIMIT_SCRIPT`: a Python file defining `detect(result, exit_code, now=)`. `result` is
+  `{"type": "result", "is_error": True, "result": <error text>}`; return `None`, or
+  `{"resume_at": <epoch>, "label": <time shown>, "message": <text>}`.
+- `DASH_HASH_ALIASES`: `old=new,...` page addresses, so that older bookmarks keep working
+  (first segment, and the view name after `calendar`).
+- `DASH_ROUTINES_URL`: a scheduler page shown in the calendar, read at `DASH_ROUTINES_PATH`
+  (default `/api/state`). Expected JSON: `tasks[]` (`id`, `name`, `description`, `active`, `paused`,
+  `when` as a systemd OnCalendar expression, `project`, `last{status, started}`),
+  `others.timers[]` (`unit`, `name`, `command`, `system`, `active`, `ours`, `running`, `result`, `last`)
+  and `runs[]` (`task`, `started`, `status`). A run status is `ok`, `running`, or one containing
+  `fail`, `interrupt`, `timeout` or `limit`.
+- `DASH_ROUTINES_ALIASES`: `source=expected,...`, for a scheduler that names fields or statuses
+  differently.
+- [browser-agents](https://github.com/emoubarak/browser-agents): list instances in `DASH_AGENTS`
+  (default `~/.config/agentdesk/agents.json`): `{"instances": [{"key", "label", "dir"}]}`.
+  `DASH_AGENTS_LINKS` keeps the issue to task links, `DASH_RESULT_MARKS` older result headers.
+- `DASH_HUB_ORIGIN`: origin of a page that embeds the dashboard in an iframe and sends it a theme.
+- Agent loop: `DASH_LOOP_CMD` reads a JSON list of repositories on stdin and prints
+  `{"repos": {name: {"default_off", "locked", "candidates", "source", "added"}}, "loop": {"candidates",
+  "candidate_list", "last_run": {"running", "started", "ended"}, "week": {"rejected"}}}`.
+  Pull requests are found by `DASH_AGENT_LABEL` and `DASH_APPROVAL_LABEL`; `DASH_AGENT_MODEL_RE`,
+  `DASH_AGENT_REVIEW_RE`, `DASH_AGENT_CHECK_RE` parse their body.
+- API budget: `DASH_API_BUDGET` (see `api_budget.py`).
+
+## Agent status hooks
+
+Claude Code (`~/.claude/settings.json`), same command for each event:
+`UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Notification`, `Stop`, `SessionStart`, `SessionEnd`.
+
+```json
+{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3 /path/to/agentdesk/hooks/claude-status.py"}]}]}}
+```
+
+pi and opencode: see `pi-extension/README.md` and `opencode-plugin/README.md`.
+
+State file contract, for your own hook: `$DASH_TERM_STATE/$DASH_TERM.json` holds
+`{"state": "busy"|"wait"|"done", "t": epoch, "msg": "", "ask": bool, "agent": "Claude"}`, and
+`$DASH_TERM.claude.json` holds `{"transcript": path, "session": id}`.
+
+## Running as a service
+
+```ini
+[Service]
+WorkingDirectory=%h/agentdesk
+ExecStart=/usr/bin/python3 server.py
+```

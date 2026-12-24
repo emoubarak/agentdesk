@@ -1,0 +1,33 @@
+{
+  "at": "2026-10-17T14:00:00+0200",
+  "missing": 0,
+  "owners": [
+    {
+      "login": "demo-user", "name": "demo-user", "avatar": "", "me": true,
+      "repos": [
+        {"full": "demo-user/tool", "name": "tool", "desc": "A tool", "url": "https://github.com/demo-user/tool", "private": true, "archived": false, "fork": false,
+         "pushed": "2026-10-16T10:00:00Z", "issuesOn": true, "write": true, "open": 3, "local": "dirty",
+         "prs": [{"n": 9, "title": "Bump x", "url": "https://github.com/demo-user/tool/pull/9", "draft": false, "created": "2026-10-10T10:00:00Z", "updated": "2026-10-10T10:00:00Z", "repo": "demo-user/tool", "author": "dependabot", "review": "", "ci": "failure"}],
+         "issues": [
+           {"n": 1, "title": "Issue in progress", "body": "Do the thing.\n\n**Due:** 2026-10-18", "url": "https://github.com/demo-user/tool/issues/1", "created": "2026-10-01T10:00:00Z", "updated": "2026-10-16T10:00:00Z", "repo": "demo-user/tool", "author": "demo-user", "comments": 1,
+            "labels": [{"name": "status:in-progress", "color": "fbca04"}, {"name": "ai-only", "color": "2da44e"}, {"name": "prio:high", "color": "d73a4a"}]},
+           {"n": 2, "title": "Issue to review", "body": "", "url": "https://github.com/demo-user/tool/issues/2", "created": "2026-10-02T10:00:00Z", "updated": "2026-10-15T10:00:00Z", "repo": "demo-user/tool", "author": "demo-user", "comments": 0,
+            "labels": [{"name": "status:to-review", "color": "a371f7"}, {"name": "growth", "color": "ffb224"}]},
+           {"n": 3, "title": "Old issue", "body": "Nothing.", "url": "https://github.com/demo-user/tool/issues/3", "created": "2026-05-01T10:00:00Z", "updated": "2026-06-01T10:00:00Z", "repo": "demo-user/tool", "author": "demo-user", "comments": 0,
+            "labels": [{"name": "P3-low", "color": "c5def5"}]}
+         ]},
+        {"full": "demo-user/cache", "name": "cache", "desc": "", "url": "https://github.com/demo-user/cache", "private": false, "archived": false, "fork": false,
+         "pushed": "2026-10-01T10:00:00Z", "issuesOn": true, "write": true, "open": 1, "local": null, "prs": [],
+         "issues": [{"n": 4, "title": "Issue of a hidden repo", "body": "", "url": "https://github.com/demo-user/cache/issues/4", "created": "2026-10-01T10:00:00Z", "updated": "2026-10-01T10:00:00Z", "repo": "demo-user/cache", "author": "demo-user", "comments": 0, "labels": []}]}
+      ]
+    },
+    {
+      "login": "Acme-Agency", "name": "AGENCY-ACME", "avatar": "", "me": false,
+      "repos": [
+        {"full": "Acme-Agency/site", "name": "site", "desc": "", "url": "https://github.com/Acme-Agency/site", "private": true, "archived": false, "fork": false,
+         "pushed": "2026-10-12T10:00:00Z", "issuesOn": true, "write": true, "open": 1, "local": "clean", "prs": [],
+         "issues": [{"n": 7, "title": "Contact page", "body": "See https://example.com", "url": "https://github.com/Acme-Agency/site/issues/7", "created": "2026-10-11T10:00:00Z", "updated": "2026-10-12T10:00:00Z", "repo": "Acme-Agency/site", "author": "demo-user", "comments": 0, "labels": []}]}
+      ]
+    }
+  ]
+}

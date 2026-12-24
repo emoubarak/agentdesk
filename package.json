@@ -1,0 +1,15 @@
+{
+  "name": "agentdesk",
+  "version": "1.0.0",
+  "description": "GitHub issues, calendar and coding agent terminals in one page",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

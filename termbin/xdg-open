@@ -1,0 +1,5 @@
+#!/bin/sh
+# Terminals: DASH_OPENER (a command) can open links on the machine being used; otherwise the system xdg-open.
+[ -n "$DASH_OPENER" ] && exec $DASH_OPENER "$@"
+command -v dash-open >/dev/null 2>&1 && exec dash-open "$@"
+exec /usr/bin/xdg-open "$@"
