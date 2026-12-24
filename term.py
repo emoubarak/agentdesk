@@ -4,6 +4,7 @@ done) is written to STATE/<id>.json by its hook or extension, which finds the te
 import base64, datetime, hashlib, itertools, json, os, queue, re, secrets, shlex, shutil, socket, sqlite3, struct, subprocess, threading, time, urllib.parse
 import fcntl, sys, termios
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
+import agy_usage
 import config
 
 SOCK = os.environ.get("DASH_TMUX") or "agentdesk"
@@ -2671,11 +2672,96 @@ def resumable(d):
     return None
 
 
-def agy_task(d, prompt, name="", model="", effort="", auto=False):
-    """Antigravity terminal in d with instructions already given; returns the id."""
+def agent_chain():
+    """Ordered agents for a task launched from outside the page (alert repairs): DASH_AGENT_CHAIN, comma separated
+    entries `agy[:<model>]`, `opencode[:<provider/model>]` or a bare `<provider/model>` (OpenCode). Unset:
+    Antigravity alone, as before."""
+    out = []
+    for e in os.environ.get("DASH_AGENT_CHAIN", "").split(","):
+        e = e.strip()
+        if e == "agy" or e.startswith("agy:"):
+            out.append(("agy", e[4:] or ""))
+        elif e == "opencode" or e.startswith("opencode:"):
+            out.append(("opencode", e[len("opencode:"):] or ""))
+        elif "/" in e:  # bare provider/model: an OpenCode entry
+            out.append(("opencode", e))
+    return out
+
+
+def agy_quota_exhausted():
+    """True when Antigravity reports a limit at 100% whose reset is still ahead (agy_usage, cached)."""
+    res = agy_usage.usage(fresh=True)
+    if not res or res.get("error"):
+        return False
+    for lim in res.get("limits") or []:
+        if (lim.get("percent") or 0) >= 100 and not agy_usage._reset_passed({"limits": [lim]}):
+            return True
+    five = res.get("five_hour") or {}
+    return (five.get("percent") or 0) >= 100 and not agy_usage._reset_passed({"limits": [{"resets_at": five.get("resets_at") or ""}]})
+
+
+def opencode_replies(model):
+    """Availability probe for a chain entry: one tiny `opencode run` (subscription models cost nothing, a paid model
+    a fraction of a cent). An unreachable or rate-limited model answers nothing readable."""
+    cmd = [shutil.which("opencode") or os.path.expanduser("~/.opencode/bin/opencode"), "run", "--standalone", "--format", "json"]
+    if model:
+        cmd += ["-m", model]
+    cmd += ["Reply with exactly: ok"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if r.returncode:
+        return False
+    for l in r.stdout.splitlines():
+        try:
+            part = json.loads(l).get("part") or {}
+        except ValueError:
+            continue
+        if part.get("type") == "text" and (part.get("text") or "").strip():
+            return True
+    return False
+
+
+def opencode_task(d, prompt, name="", model="", auto=False):
+    """OpenCode terminal in d running the instructions once (`opencode run`, the TUI takes no model flag); the
+    terminal then falls back to a shell. `auto` is accepted for symmetry with agy_task and ignored: resume-after-limit
+    nudges only Antigravity and Claude terminals."""
     d = os.path.realpath(os.path.expanduser(d))
     if not os.path.isdir(d):
         raise RuntimeError("no such folder: " + d)
+    cmd = [shutil.which("opencode") or os.path.expanduser("~/.local/bin/opencode"), "run", "--standalone"]
+    if BYPASS:
+        cmd.append("--auto")
+    if model:
+        cmd += ["-m", model]
+    cmd.append(prompt)
+    env = dict(os.environ)
+    for k in ("TMUX", "TMUX_PANE", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
+        env.pop(k, None)
+    tid = create(repo_of(d), d, "opencode-auto", env, cmd)
+    if name:
+        rename(tid, name)
+    return tid
+
+
+def agy_task(d, prompt, name="", model="", effort="", auto=False):
+    """Antigravity terminal in d with instructions already given; returns the id. When DASH_AGENT_CHAIN names fallbacks
+    and Antigravity's quota is exhausted (or an earlier opencode entry does not answer), the first answering entry of
+    the chain opens instead: the alert repair must not wait for the Antigravity reset."""
+    d = os.path.realpath(os.path.expanduser(d))
+    if not os.path.isdir(d):
+        raise RuntimeError("no such folder: " + d)
+    for kind, entry_model in agent_chain():
+        if kind == "agy":
+            if agy_quota_exhausted():
+                continue
+            model = model or entry_model
+            break
+        if opencode_replies(entry_model):
+            return opencode_task(d, prompt, name, entry_model)
+    else:
+        kind = "agy"
     cmd = [shutil.which("agy") or os.path.expanduser("~/.local/bin/agy"),
            *bypass_args(),
            "--settings", json.dumps({"trustedWorkspaces": [d]})]
@@ -2890,5 +2976,12 @@ if __name__ == "__main__":
         except (RuntimeError, OSError, subprocess.SubprocessError) as e:
             sys.exit("claude_tmux: " + str(e))
         print(tid)
+    elif len(sys.argv) >= 4 and sys.argv[1] == "opencode":
+        try:
+            tid = opencode_task(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "",
+                                os.environ.get("MODEL", ""))
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            sys.exit("opencode_tmux: " + str(e))
+        print(tid)
     else:
-        sys.exit('usage: term.py agy|claude <folder> "<instructions>" [tab name]')
+        sys.exit('usage: term.py agy|claude|opencode <folder> "<instructions>" [tab name]')

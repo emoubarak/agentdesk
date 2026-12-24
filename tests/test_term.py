@@ -762,6 +762,59 @@ class ClaudeTask(unittest.TestCase):
         self.assertEqual(term.repo_of(tempfile.gettempdir()), term.HOME_REPOS, "outside a GitHub repository: terminal outside any project")
 
 
+class AgentChain(unittest.TestCase):
+    """DASH_AGENT_CHAIN: an outside-launched task (term.py agy) uses the first entry that can answer."""
+
+    def test_quota_exhausted_detection(self):
+        import datetime as dt
+        future = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).isoformat().replace("+00:00", "Z")
+        past = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).isoformat().replace("+00:00", "Z")
+        for percent, resets, expected in ((100, future, True), (100, past, False), (42, future, False)):
+            with mock.patch.object(term.agy_usage, "usage", lambda fresh=False: {"limits": [{"percent": percent, "resets_at": resets}], "five_hour": None}):
+                self.assertEqual(term.agy_quota_exhausted(), expected, (percent, resets))
+        with mock.patch.object(term.agy_usage, "usage", lambda fresh=False: {"error": "no agy"}):
+            self.assertFalse(term.agy_quota_exhausted(), "an unreadable quota never blocks Antigravity")
+
+    def test_exhausted_agy_falls_back_to_opencode(self):
+        d = tempfile.mkdtemp(prefix="chain-")
+        chain = "agy:gemini-4-hydrogen-medium,opencode-go/muse-ember-1.1,openrouter/muse-ember-1.1-vertex"
+        with mock.patch.dict(os.environ, {"DASH_AGENT_CHAIN": chain}), \
+                mock.patch.object(term, "agy_quota_exhausted", lambda: True), \
+                mock.patch.object(term, "opencode_replies", lambda m: m == "opencode-go/muse-ember-1.1"), \
+                mock.patch.object(term, "opencode_task", return_value="topencode") as opened:
+            self.assertEqual(term.agy_task(d, "fix it", "fix x"), "topencode")
+        self.assertEqual(opened.call_args.args, (os.path.realpath(d), "fix it", "fix x", "opencode-go/muse-ember-1.1"))
+
+    def test_dead_first_opencode_falls_through_to_second(self):
+        d = tempfile.mkdtemp(prefix="chain-")
+        chain = "agy:gemini-4-hydrogen-medium,opencode-go/muse-ember-1.1,openrouter/muse-ember-1.1-vertex"
+        with mock.patch.dict(os.environ, {"DASH_AGENT_CHAIN": chain}), \
+                mock.patch.object(term, "agy_quota_exhausted", lambda: True), \
+                mock.patch.object(term, "opencode_replies", lambda m: m.endswith("vertex")), \
+                mock.patch.object(term, "opencode_task", return_value="topencode") as opened:
+            term.agy_task(d, "fix it")
+        self.assertEqual(opened.call_args.args[-1], "openrouter/muse-ember-1.1-vertex")
+
+    def test_agy_with_chain_model_when_quota_ok(self):
+        d = tempfile.mkdtemp(prefix="chain-")
+        with mock.patch.dict(os.environ, {"DASH_AGENT_CHAIN": "agy:gemini-4-hydrogen-medium,opencode-go/muse-ember-1.1"}), \
+                mock.patch.object(term, "agy_quota_exhausted", lambda: False), \
+                mock.patch.object(term, "create", return_value="tagy00001") as create:
+            self.assertEqual(term.agy_task(d, "fix it"), "tagy00001")
+        kind, cmd = create.call_args.args[2], create.call_args.args[4]
+        self.assertEqual(kind, "agy-auto")
+        self.assertEqual(cmd[cmd.index("--model") + 1], "gemini-4-hydrogen-medium")
+
+    def test_no_chain_keeps_plain_agy(self):
+        d = tempfile.mkdtemp(prefix="chain-")
+        env = {k: v for k, v in os.environ.items() if k != "DASH_AGENT_CHAIN"}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(term, "create", return_value="tagy00001") as create:
+            term.agy_task(d, "fix it", model="explicit-model")
+        cmd = create.call_args.args[4]
+        self.assertEqual(cmd[cmd.index("--model") + 1], "explicit-model")
+
+
 class LimitScriptContract(unittest.TestCase):
     """What term.py asks of DASH_LIMIT_SCRIPT and returns from it."""
 
