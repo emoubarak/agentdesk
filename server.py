@@ -127,13 +127,11 @@ def _parse_opencode_models(text):
     return out
 
 
-def agent_chain_models():
-    """Model lists for the agent-chain editor: live from `agy models` and `opencode models --standalone`, cached
-    10 minutes, with known-good defaults when a CLI does not answer."""
-    if _CHAIN_CACHE["agy"] is not None and time.time() - _CHAIN_CACHE["at"] < 600:
-        return _CHAIN_CACHE["agy"], _CHAIN_CACHE["opencode"]
-    agy = ["gemini-4-hydrogen-medium"]
-    oc = {"opencode-go": ["muse-ember-1.1"], "openrouter": ["muse-ember-1.1-vertex"]}
+CHAIN_DEFAULTS = (["gemini-4-hydrogen-medium"], {"opencode-go": ["muse-ember-1.1"], "openrouter": ["muse-ember-1.1-vertex"]})
+
+
+def _refresh_chain_models():
+    agy, oc = CHAIN_DEFAULTS[0][:], {k: v[:] for k, v in CHAIN_DEFAULTS[1].items()}
     try:
         r = subprocess.run([agy_usage._agy_bin(), "models"], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
         got = _parse_agy_models(r.stdout)
@@ -149,8 +147,21 @@ def agent_chain_models():
             oc = {**oc, **got}
     except (OSError, subprocess.SubprocessError):
         pass
-    _CHAIN_CACHE.update(at=time.time(), agy=agy, opencode=oc)
-    return agy, oc
+    _CHAIN_CACHE.update(at=time.time(), agy=agy, opencode=oc, busy=False)
+
+
+def agent_chain_models():
+    """Model lists for the agent-chain editor: live from `agy models` and `opencode models --standalone`. Answered
+    immediately (cached lists, or known-good defaults on a cold start) and refreshed in the background when older
+    than 10 minutes: the dialog never waits on a CLI. Defaults also cover a CLI that does not answer."""
+    if _CHAIN_CACHE["agy"] is not None and time.time() - _CHAIN_CACHE["at"] < 600:
+        return _CHAIN_CACHE["agy"], _CHAIN_CACHE["opencode"]
+    if not _CHAIN_CACHE.get("busy"):
+        _CHAIN_CACHE["busy"] = True
+        threading.Thread(target=_refresh_chain_models, daemon=True).start()
+    if _CHAIN_CACHE["agy"] is not None:
+        return _CHAIN_CACHE["agy"], _CHAIN_CACHE["opencode"]
+    return CHAIN_DEFAULTS[0][:], {k: v[:] for k, v in CHAIN_DEFAULTS[1].items()}
 
 
 def backup_agenda():
