@@ -13,5 +13,6 @@ jobs:
           node-version: "22"
       - run: sudo apt-get update && sudo apt-get install -y tmux
       - run: python3 -m unittest discover -s tests
+        env: {DASH_SCOPE: "0", SHELL: /bin/bash}
       - run: npm ci
       - run: node --test tests/*.test.js
