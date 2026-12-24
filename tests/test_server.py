@@ -290,6 +290,30 @@ class HTTP(unittest.TestCase):
             urllib.request.urlopen(r)
         self.assertEqual(e.exception.code, 403)
 
+    def test_agent_chain_roundtrip(self):
+        # A throwaway settings file behind a symlink, like the real instance: the link and the other lines survive.
+        target = os.path.join(TMP, "instance-env")
+        with open(target, "w") as f:
+            f.write("# keep me\nDASH_AGENT=agy-auto\nDASH_AGENT_CHAIN=agy:old-model\n")
+        link = os.path.join(TMP, "agentdesk-env")
+        os.symlink(target, link)
+        post = lambda chain: self.req("/api/agent-chain", "POST", json.dumps({"chain": chain}).encode(), {"Content-Type": "application/json"})
+        with unittest.mock.patch.object(server.config, "FILE", link):
+            st, _, b = self.req("/api/agent-chain")
+            self.assertEqual((st, json.loads(b)), (200, {"chain": "agy:old-model", "writable": True}))
+            st, _, b = post("agy:gemini-4-hydrogen-medium,opencode-go/muse-ember-1.1")
+            self.assertEqual(st, 200, b)
+            self.assertTrue(os.path.islink(link))
+            body = open(target).read()
+            self.assertIn("# keep me\nDASH_AGENT=agy-auto\n", body)
+            self.assertIn("DASH_AGENT_CHAIN=agy:gemini-4-hydrogen-medium,opencode-go/muse-ember-1.1\n", body)
+            self.assertEqual(os.environ.get("DASH_AGENT_CHAIN"), "agy:gemini-4-hydrogen-medium,opencode-go/muse-ember-1.1")
+            st, _, b = self.req("/api/agent-chain")
+            self.assertEqual(json.loads(b)["chain"], "agy:gemini-4-hydrogen-medium,opencode-go/muse-ember-1.1")
+            self.assertEqual(post("pas un agent !")[0], 400)
+            self.assertEqual(post("")[0], 200)
+            self.assertNotIn("DASH_AGENT_CHAIN", os.environ)
+
     def test_new_repository(self):
         bad = lambda d: self.req("/api/gh/new-repo", "POST", json.dumps(d).encode(), {"Content-Type": "application/json"})[0]
         self.assertEqual(bad({"owner": "demo-user", "name": "my project"}), 400)

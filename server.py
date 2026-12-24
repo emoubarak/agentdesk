@@ -56,6 +56,53 @@ def write_db(data):
     os.replace(tmp, DATA)
 
 
+CHAIN_RX = re.compile(r"^(agy(:[\w.\-]+)?|opencode(:[\w.\-/:~#]+)?|[\w.\-]+/[\w.\-/:~#]+)$")
+
+
+def agent_chain_file():
+    """(target, current DASH_AGENT_CHAIN) read fresh from the settings file, following symlinks."""
+    target = os.path.realpath(config.FILE)
+    value = ""
+    try:
+        for line in readf(target).decode("utf-8", "replace").splitlines():
+            if line.startswith("DASH_AGENT_CHAIN="):
+                value = line.split("=", 1)[1].strip().strip("\"'")
+    except OSError:
+        pass
+    return target, value
+
+
+def set_agent_chain(chain):
+    """Rewrite the DASH_AGENT_CHAIN line of the settings file (every other line kept, symlink preserved) and apply it
+    live. Returns an error message, "" when saved. An empty chain removes the setting (Antigravity alone)."""
+    entries = [e.strip() for e in str(chain).split(",") if e.strip()]
+    for e in entries:
+        if not CHAIN_RX.match(e):
+            return f"Invalid entry: {e}"
+    target, _ = agent_chain_file()
+    if target == "/dev/null" or not os.path.isfile(target) or not os.access(target, os.W_OK):
+        return "Settings file is not writable."
+    new = "DASH_AGENT_CHAIN=" + ",".join(entries)
+    out, done = [], False
+    for line in readf(target).decode("utf-8", "replace").splitlines():
+        if line.startswith("DASH_AGENT_CHAIN=") and not done:
+            out.append(new)
+            done = True
+        else:
+            out.append(line)
+    if not done:
+        out.append(new)
+    tmp = target + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    os.replace(tmp, target)
+    if entries:
+        os.environ["DASH_AGENT_CHAIN"] = ",".join(entries)
+    else:
+        os.environ.pop("DASH_AGENT_CHAIN", None)
+    return ""
+
+
 def backup_agenda():
     """Copy the calendar before the first write of each hour, like data.json."""
     d = os.path.join(BACKUPS, "agenda")
@@ -770,6 +817,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(api_budget.usage(q.get("fresh") == ["1"]), ensure_ascii=False).encode())
         if path == "/api/claude-usage":
             return self._send(200, json.dumps(agy_usage.usage(q.get("fresh") == ["1"]) if config.flag("DASH_USAGE") else {"off": True}, ensure_ascii=False).encode())
+        if path == "/api/agent-chain":
+            target, value = agent_chain_file()
+            return self._send(200, json.dumps({"chain": value, "writable": target != "/dev/null" and os.path.isfile(target) and os.access(target, os.W_OK)}).encode())
         if path == "/api/loop":
             return self._gh(lambda: loop_state())
         if path == "/api/gh/agent-prs":
@@ -1006,6 +1056,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._msg(400, "invalid request")
             code, msg = local_action(a, full, self.client_ip())
             return self._msg(code, msg)
+        if self.path == "/api/agent-chain":
+            err = set_agent_chain((self._json() or {}).get("chain", ""))
+            return self._msg(400 if err else 200, err or "saved")
         if self.path in ("/api/term/new", "/api/term/kill", "/api/term/seen", "/api/term/here", "/api/term/clip", "/api/term/say", "/api/term/interrupt", "/api/term/sendnow",
                          "/api/term/rename", "/api/term/order"):
             return self._term_post()

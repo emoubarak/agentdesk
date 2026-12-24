@@ -37,7 +37,7 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | `DASH_OPENER` | | command that opens links printed in a terminal |
 | `DASH_STT` | `ws://127.0.0.1:8093/...` | streaming transcription server for dictation |
 | `DASH_LIMIT_SCRIPT`, `DASH_RESUME_MESSAGE` | off | resume a terminal after a usage limit resets (script contract below) |
-| `DASH_AGENT_CHAIN` | | ordered fallbacks for tasks launched from outside the page (`term.py agy …`, e.g. alert repairs): `agy[:model],opencode[:provider/model],…`. An `agy` entry is skipped while its quota is exhausted (`agy usage`); an `opencode` entry is probed with one tiny `opencode run` and skipped when it does not answer. The first entry that answers opens the terminal (Antigravity interactive, OpenCode via `opencode run`); when none does, Antigravity opens as usual |
+| `DASH_AGENT_CHAIN` | | ordered fallbacks for tasks launched from outside the page (`term.py agy …`, e.g. alert repairs): `agy[:model],opencode[:provider/model],…` (a bare `provider/model` counts as OpenCode). An `agy` entry is skipped while its quota is exhausted (`agy usage`); an `opencode` entry is probed with one tiny `opencode run` and skipped when it does not answer. The first entry that answers opens the terminal (Antigravity interactive, OpenCode via `opencode run`); when none does, Antigravity opens as usual. Editable in the page (⚙ dialog, "Repair agents"), which rewrites this line of the settings file; a read-only file is shown but cannot be saved |
 | `DASH_SKILL_SUMMARIES` | | JSON file of skill summaries for the "/" menu |
 | `DASH_USAGE` | off | show Antigravity plan usage in the sidebar |
 
