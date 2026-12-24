@@ -34,3 +34,13 @@ class Defaults(unittest.TestCase):
             out = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "term.py")], cwd=d, env=env,
                                  capture_output=True, text=True, timeout=30)
         self.assertIn("usage: term.py", out.stderr)
+
+    def test_name(self):
+        probe = "import server; print(server.page().decode()); print(server.manifest().decode())"
+        with tempfile.TemporaryDirectory() as d:
+            env = {"PATH": os.environ.get("PATH", ""), "HOME": d, "DASH_CONFIG": os.devnull, "DASH_NAME": "Board"}
+            out = subprocess.run([sys.executable, "-c", probe], cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        for part in ("<title>Board</title>", 'class="bname">Board<', '+"Board"};', '"short_name": "Board"'):
+            self.assertIn(part, out.stdout)
+        self.assertNotIn("<title>agentdesk</title>", out.stdout)

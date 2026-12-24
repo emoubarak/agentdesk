@@ -278,6 +278,15 @@ def loop_state():
     return d
 
 
+NAME = os.environ.get("DASH_NAME") or "agentdesk"  # shown in the sidebar, the tab title and the installed app
+
+
+def manifest():
+    m = json.loads(readf(os.path.join(DIR, "manifest.webmanifest")))
+    m["name"] = m["short_name"] = NAME
+    return json.dumps(m).encode()
+
+
 def page():
     """index.html with the instance settings injected."""
     html = readf(os.environ.get("DASH_HTML") or os.path.join(DIR, "index.html"))
@@ -285,6 +294,9 @@ def page():
            "agent": os.environ.get("DASH_AGENT") or "claude-ask", "remote": term.remote_config(), "hub": os.environ.get("DASH_HUB_ORIGIN", ""),
            "loop": bool(LOOP_CMD), "check": CHECK_MARKER, "feed": caldav.FEED_CAL if caldav.FEED_CMD else "", "usage": config.flag("DASH_USAGE"),
            "aliases": dict(p.split("=", 1) for p in os.environ.get("DASH_HASH_ALIASES", "").split(",") if "=" in p)}
+    name = NAME.replace("<", "").replace('"', "").replace("\\", "").encode()
+    for tag in (b"<title>%s</title>", b'class="bname">%s<', b'+"%s"};'):
+        html = html.replace(tag % b"agentdesk", tag % name)
     return html.replace(b"/*CFG*/{}", json.dumps(cfg).replace("<", "\\u003c").encode(), 1)
 
 
@@ -811,7 +823,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/sw.js":
             return self._send(200, readf(os.path.join(DIR, "sw.js")), "text/javascript")
         if path == "/manifest.webmanifest":
-            return self._send(200, readf(os.path.join(DIR, "manifest.webmanifest")), "application/manifest+json")
+            return self._send(200, manifest(), "application/manifest+json")
         m = re.match(r"^/icons/((?:icon|maskable)-(?:192|512)\.png)$", path)
         if m:
             return self._send(200, readf(os.path.join(DIR, "icons", m.group(1))), "image/png", cache=True)

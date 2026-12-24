@@ -10,6 +10,7 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | Variable | Default | Meaning |
 |---|---|---|
 | `HOST`, `PORT` | `127.0.0.1`, `8420` | listen address |
+| `DASH_NAME` | `agentdesk` | name in the sidebar, the tab title and the installed app |
 | `DASH_HOME` | `~/.local/share/agentdesk` | base folder of everything below |
 | `DASH_DATA`, `DASH_FILES` | `$DASH_HOME/data.json`, `/files` | settings and notes, uploaded files |
 | `DASH_SECRETS` | `$DASH_HOME/secrets` | `github-token`, `caldav.env` (`CALDAV_URL`, `CALDAV_USER`, `CALDAV_PASS`, `CALDAV_CAL`) |
