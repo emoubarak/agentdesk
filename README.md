@@ -40,6 +40,24 @@ from other devices goes through Tailscale, limited to untagged devices of your o
 through Tailscale Funnel are refused. `DASH_LOCAL_TERMINALS=1` lets any local process, and anything that can reach
 the loopback port, open a shell. There is no password: do not expose the port any other way.
 
+## Scope
+
+- Owns the page for your issues, calendar, notes and agent terminals.
+- Does not include a coding agent, a CalDAV server or a scheduler, and does not merge pull requests.
+- Writes to GitHub when you act in the page: issues, comments, labels and new repositories.
+- Works with [browser-agents](https://github.com/emoubarak/browser-agents), a scheduler page, a transcription server and a second machine over `ssh`, if configured. Without them those features are off.
+
+## Data sources
+
+Links checked 2026-12-24.
+
+- Issues and pull requests: official GitHub [GraphQL](https://docs.github.com/en/graphql) and REST APIs, with your token.
+- Calendar: your server over [CalDAV](https://www.rfc-editor.org/rfc/rfc4791).
+- Terminals: local `tmux`, or `tmux` on the second machine.
+- Agent status, chat and API spend estimate: local hook files and transcripts.
+- Clones: local `git`, and `gh repo clone`.
+- Dictation: audio from the viewing device's microphone, relayed to the server set in `DASH_STT`.
+
 ## Tests
 
     python3 -m unittest discover -s tests    # HTTP, iCal, terminals (needs tmux)
