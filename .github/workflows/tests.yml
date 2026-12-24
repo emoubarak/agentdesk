@@ -2,7 +2,7 @@ name: tests
 on: [push, pull_request]
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # newer images ship multicall coreutils, which the fake agent in test_term cannot copy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -13,6 +13,5 @@ jobs:
           node-version: "22"
       - run: sudo apt-get update && sudo apt-get install -y tmux
       - run: python3 -m unittest discover -s tests
-        env: {DASH_SCOPE: "0", SHELL: /bin/bash}
       - run: npm ci
       - run: node --test tests/*.test.js
