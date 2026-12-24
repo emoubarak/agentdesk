@@ -2,7 +2,8 @@
 reloads and restarts, relayed over a minimal WebSocket (RFC 6455, no dependency). Each agent's state (busy, waiting,
 done) is written to STATE/<id>.json by its hook or extension, which finds the terminal through DASH_TERM."""
 import base64, datetime, hashlib, itertools, json, os, queue, re, secrets, shlex, shutil, socket, sqlite3, struct, subprocess, threading, time, urllib.parse
-import fcntl, termios
+import fcntl, sys, termios
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import config
 
 SOCK = os.environ.get("DASH_TMUX") or "agentdesk"

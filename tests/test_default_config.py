@@ -26,3 +26,11 @@ class Defaults(unittest.TestCase):
         self.assertIsNone(r["remote"])
         cfg = r["cfg"]
         self.assertEqual((cfg["agent"], cfg["bypass"], cfg["loop"], cfg["usage"], cfg["hub"]), ("claude-ask", False, False, False, ""))
+
+    def test_runs_isolated(self):
+        """`python -I term.py` (schedulers, alert scripts) drops the script folder from sys.path."""
+        with tempfile.TemporaryDirectory() as d:
+            env = {"PATH": os.environ.get("PATH", ""), "HOME": d, "DASH_CONFIG": os.devnull}
+            out = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "term.py")], cwd=d, env=env,
+                                 capture_output=True, text=True, timeout=30)
+        self.assertIn("usage: term.py", out.stderr)

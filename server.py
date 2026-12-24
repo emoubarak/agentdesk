@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Small server: serves index.html, relays GitHub issues (github.py), keeps settings and notes in data.json, reads the
 calendar (caldav.py). Settings: see docs/instance.md."""
-import copy, gzip, hashlib, json, mimetypes, os, queue, re, shlex, shutil, subprocess, tarfile, threading, time, urllib.parse
+import copy, gzip, hashlib, json, mimetypes, os, queue, re, shlex, shutil, subprocess, sys, tarfile, threading, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import config  # first: loads the settings file
 import api_budget, caldav, agy_usage, github, agents, routines_cal, term
 try:
