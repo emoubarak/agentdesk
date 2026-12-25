@@ -365,8 +365,11 @@ class GitHub:
             res.append({**o, "repos": [{**r, "issues": by.get(r["full"], []), "open": len(by.get(r["full"], [])),
                                         "prs": pby.get(r["full"], [])} for r in o["repos"]]})
         got = sum(len(r["issues"]) for o in res for r in o["repos"])
-        self.cached = {"owners": res, "at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-                       "missing": max(0, self.total - got)}
+        missing = max(0, self.total - got)
+        at = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        if self.cached and self.cached.get("owners") == res and self.cached.get("missing") == missing:
+            at = self.cached.get("at", at)  # unchanged content: keep the stamp, so clients revalidating /api/gh get a 304
+        self.cached = {"owners": res, "at": at, "missing": missing}
         with self.wlock:
             if gen == self.gen:
                 self.at, self.written = time.time(), False
