@@ -161,7 +161,7 @@ class Sessions(unittest.TestCase):
         self.assertEqual(term.PROGRAMS["opencode-auto"], "opencode --standalone --auto", "--standalone: the status extension knows the DASH_TERM of this terminal")
 
         s, head, accept = self.ws(tid, "http://evil.example")
-        self.assertTrue(head.startswith("HTTP/1.0 403"), head)
+        self.assertTrue(head.startswith("HTTP/1.1 403"), head)
         s.close()
 
         s, head, accept = self.ws(tid)

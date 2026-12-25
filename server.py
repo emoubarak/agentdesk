@@ -410,6 +410,7 @@ def page():
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"  # keep-alive: on a high-latency link a new TCP (+TLS via serve) per request costs seconds; every reply sets Content-Length, streams set close_connection
     head = False
 
     def parse_request(self):
