@@ -184,12 +184,13 @@ SEEN = [0.0]
 
 
 def gh_poll():
-    """Keep issues fresh in the background while a tab has been open in the last 10 minutes."""
+    """Keep issues fresh in the background while a tab has been open in the last 10 minutes. tree() without
+    fresh serves the cache at once and refreshes it in the background only past its TTL, one read at a time."""
     while True:
         time.sleep(60)
         if time.time() - SEEN[0] < 600:
             try:
-                GH.tree(fresh=True)
+                GH.tree()
             except Exception:
                 pass
 

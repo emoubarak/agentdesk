@@ -9,7 +9,7 @@ REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 LABEL = re.compile(r"^[^,\n]{1,50}$")
 OWNER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
 NEWREPO = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
-TTL = 15
+TTL = 300
 CACHE = config.path("DASH_GH_CACHE", "gh-cache.json")
 AUTONOMY = {
     config.LABELS["ai"]: ("2da44e", "An AI can do it and finish it alone (reversible, within scope)"),
@@ -302,8 +302,6 @@ class GitHub:
             extra = {}
             if time.time() < self.pause:
                 extra["stale"] = f"GitHub is limiting calls: reading paused until {time.strftime('%H:%M', time.localtime(self.pause))}"
-            elif self.bg and not self.err:
-                extra["refreshing"] = True
             if self.err:
                 extra["error"] = self.err
             tree = self._with_recent(self.cached) if self.written else self.cached

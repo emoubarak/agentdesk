@@ -900,17 +900,17 @@ async function setDue(repo,n,d){
 const dueLabel=d=>d?"⏰ "+fdate(d)+" ×":"⏰ Due date";
 let ghSeq=0,ghShown=0;
 async function loadGH(fresh){
-  const seq=++ghSeq;
+  const seq=++ghSeq;let unchanged=false;
   try{const r=await fetch("/api/gh"+(fresh?"?fresh=1":"")),d=await r.json();
     if(!r.ok){if(seq<ghShown)return;ghShown=seq;throw Object.assign(new Error(d.message||"error"),{code:r.status})}
     if(gh?.at&&d.at&&Date.parse(d.at)<Date.parse(gh.at))return;ghShown=seq;
-    if(d.refreshing&&!fresh&&Date.now()-(loadGH.q||0)>4000){loadGH.q=Date.now();clearTimeout(loadGH.t);loadGH.t=setTimeout(()=>loadGH(),4000)}
     for(const k in justClosed)if(Date.now()-justClosed[k]>120000)delete justClosed[k];
     for(const o of d.owners)for(const r of o.repos){const n=r.issues.length;r.issues=r.issues.filter(i=>!justClosed[r.full+"#"+i.n]);r.open-=n-r.issues.length;r.prs||=[]}
+    unchanged=!!(gh?.at&&d.at===gh.at&&!ghErr&&!Object.keys(justAdded).length&&!Object.keys(justClosed).length);
     gh=d;
     for(const k in justAdded){const a=justAdded[k];if(Date.now()-a.t>180000||justClosed[k])delete justAdded[k];else addLocal(a.repo,a.i,true)}ghErr=null}
   catch(e){ghErr={msg:e.message,code:e.code||0}}
-  render();
+  if(!unchanged)render();
 }
 const justAdded={};
 function addLocal(repo,i,quiet){if(!i)return;if(!quiet)justAdded[repo+"#"+i.n]={t:Date.now(),repo,i};const x=findRepo(repo);if(!x||x.r.issues.some(y=>y.n===i.n))return;x.r.issues.unshift(i);x.r.open++;if(!quiet)render()}
