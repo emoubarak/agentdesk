@@ -598,7 +598,7 @@ button.snow{background:#0a84ff;color:#fff;font-size:12.5px;padding:5px 11px;bord
   #tree .nav>small{margin-left:auto}#tree .nav>span:first-child{flex:0 1 auto}
   aside.open #views .nav.on:not(.ph){color:var(--muted)!important}aside.open #views .nav.ph{color:var(--accent)!important}
 }
-.tchat .cin .tmic{display:none}
+.tchat .cin .tmic{display:flex;margin:0;width:34px;height:34px;padding:0;border-radius:50%;justify-content:center;background:#3a3a3c;color:#f5f5f7;flex:none}.tchat .cin .tmic .lb,.tchat .cin .tmic .tm{display:none}.tchat .cin .tmic svg.i{width:16px;height:16px}.tchat .cin .tmic.rec .dot{width:9px;height:9px}.termhost.chatmode .tband .tmic{display:none}
 @media(max-device-height:500px) and (pointer:coarse){body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
   #views{padding-top:0;padding-bottom:env(safe-area-inset-bottom)}#views .nav{flex-direction:row;gap:7px;min-height:44px}#views .nav>span:first-child{flex-direction:row;gap:7px}#views .nav small,#views .nav.on small{position:static}
   aside.open .more{bottom:calc(44px + env(safe-area-inset-bottom))}.tbar{padding:0 8px}.tchat .cin{margin-bottom:4px}.tband{padding:3px 8px}.tkeys{padding:3px 8px}main{padding-top:8px}#toast{bottom:56px}}
@@ -609,7 +609,7 @@ button.snow{background:#0a84ff;color:#fff;font-size:12.5px;padding:5px 11px;bord
 .ichip{display:inline-flex;align-items:center;gap:5px;margin-right:8px;padding:2px 9px;border-radius:10px;background:rgba(255,255,255,.12);font-size:12.5px;vertical-align:1px}.ichip svg{width:14px;height:14px}
 @media(max-width:800px) and (pointer:coarse),(max-device-height:500px) and (pointer:coarse){.tchat .cin .cadd{width:40px;height:44px;min-height:44px;margin-left:-12px}}.tchat:focus{outline:none}
 .tchat.drop .cin{box-shadow:0 0 0 2px var(--accent)}.bimgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.bimgs img{max-width:160px;max-height:120px;border-radius:10px;display:block}
-@media(max-width:800px) and (pointer:coarse),(max-device-height:500px) and (pointer:coarse){.tchat .cin .tmic{display:flex}}
+@media(max-width:800px) and (pointer:coarse),(max-device-height:500px) and (pointer:coarse){.tchat .cin .tmic{display:flex;width:44px;height:44px}}
 
 #tSheet{flex-direction:column;position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:100%;max-height:calc(100dvh - 40px - env(safe-area-inset-top));border-radius:20px 20px 0 0;padding:0;background:#2c2c2e;color:#f5f5f7;color-scheme:dark;overflow:hidden;animation:shIn .24s var(--ease)}
 #tSheet:not([open]){display:none}@keyframes shIn{from{transform:translateY(40px);opacity:.4}}
@@ -1946,7 +1946,7 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     <button type="button" class="cdown" hidden aria-label="Go to the latest message" title="Go to the latest message">${si("send")}</button>
     <div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
     <div class="cpop" id="cpop-${id}" role="listbox" aria-label="Commands" hidden></div>
-    <form class="cin"><div class="cimgs" hidden></div><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden><button type="button" class="cadd" aria-label="Add an image" title="Add an image (or paste it, or drop it here)">${si("image")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn()}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form>`;
+    <form class="cin"><div class="cimgs" hidden></div><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden><button type="button" class="cadd" aria-label="Add an image" title="Add an image (or paste it, or drop it here)">${si("image")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form>`;
   tScreens.append(el);
   c={id,el,list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
     next:null,session:"",tools:new Map(),seen:new Set(),group:null,timer:0,loading:false,stick:true,pop:el.querySelector(".cpop"),cmds:null,imgs:[],items:[],orph:new Map(),old:null,born:Date.now()};CM.set(id,c);c.kept=chatKept(c);
@@ -2322,14 +2322,14 @@ const MIC={st:"",ws:null,ctx:null,stream:null,t0:0,tick:0,dest:null,pre:"",post:
 const PCM16=`class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.p=0;this.a=0;this.c=0;this.b=new Int16Array(2560);this.n=0}
 process(i){const x=i[0]&&i[0][0];if(!x)return true;for(let k=0;k<x.length;k++){this.a+=x[k];this.c++;this.p+=1;if(this.p>=this.r){this.p-=this.r;let v=this.a/this.c;this.a=0;this.c=0;v=v<-1?-1:v>1?1:v;
 this.b[this.n++]=v<0?v*32768:v*32767;if(this.n===2560){this.port.postMessage(this.b.buffer,[this.b.buffer]);this.b=new Int16Array(2560);this.n=0}}}return true}}registerProcessor("pcm16",P)`;
-function micBtn(){if(!sttOK)return "";const ok=window.isSecureContext&&!!navigator.mediaDevices?.getUserMedia&&!!window.AudioWorkletNode;
+function micBtn(ic){if(!sttOK)return "";const ok=window.isSecureContext&&!!navigator.mediaDevices?.getUserMedia&&!!window.AudioWorkletNode;
   const s=MIC.st,sec=s==="rec"?Math.floor((Date.now()-MIC.t0)/1000):0;
-  const lab=s==="rec"?`<i class="dot"></i><span class="tm">${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}</span>`:s?`<span class="lb">${s==="end"?"Transcribing…":"Mic…"}</span>`:`${si("mic")}<span class="lb">Dictate</span>`;
+  const lab=s==="rec"?`<i class="dot"></i><span class="tm">${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}</span>`:s?`${ic?si("mic"):""}<span class="lb">${s==="end"?"Transcribing…":"Mic…"}</span>`:`${si("mic")}<span class="lb">Dictate</span>`;
   const tip=!ok?"Dictation needs the dashboard’s https address (browser microphone)":s==="rec"?"Stop dictation":"Dictate: the text is written as you speak (French or English)";
   return `<button type="button" class="tmic ${s==="rec"?"rec":s?"wait":""}" data-tmic ${ok?"":"disabled"} aria-pressed="${s==="rec"}" aria-label="${s==="rec"?"Stop dictation":"Dictate"}" title="${tip}">${lab}</button>`}
 function micPaint(){for(const b of document.querySelectorAll("[data-tmic]"))micPaint1(b);micPreview()}
 function micPaint1(b){if(b&&MIC.st==="rec"&&b.classList.contains("rec")){const s=Math.floor((Date.now()-MIC.t0)/1000),tm=b.querySelector(".tm");if(tm)tm.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`}
-  else if(b){const d=document.createElement("div");d.innerHTML=micBtn();b.replaceWith(d.firstChild)}
+  else if(b){const d=document.createElement("div");d.innerHTML=micBtn(b.closest(".cin")?1:"");b.replaceWith(d.firstChild)}
 }
 function micPreview(){const p=$(".tband .tmicp");if(p){const show=MIC.st&&!MIC.dest;p.hidden=!show;if(show)p.innerHTML=MIC.live.trim()?esc(MIC.live.trim()):`<i>${MIC.st==="end"?"Transcribing…":"Speak, the text appears here and then goes to the terminal."}</i>`}}
 function micDest(){const id=curTid();if(!id)return null;
