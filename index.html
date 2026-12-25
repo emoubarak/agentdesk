@@ -42,7 +42,7 @@ h1,h2,h3{font-family:var(--font-d)}
 a{color:inherit}
 svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-3px}
 aside{width:264px;flex:none;background:var(--side);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);box-shadow:inset -.5px 0 0 var(--line2);padding:16px 12px;display:flex;flex-direction:column;gap:2px;overflow:auto;transition:margin-left .3s var(--ease),opacity .18s ease}
-.brand{display:flex;align-items:center;gap:9px;font:700 18px/1 var(--font-d);letter-spacing:-.022em;padding:2px 8px 14px}
+.brand{display:flex;align-items:center;gap:9px;font:700 18px/1 var(--font-d);letter-spacing:-.022em;padding:2px 8px 8px}
 .nav{position:relative;padding:6px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--text);font-size:14px;font-weight:500;transition:background-color .15s ease;min-width:0}
 .nav>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:flex;align-items:center;gap:8px}
 @media(hover:hover) and (pointer:fine){.nav:hover{background:var(--hover)}}
@@ -56,7 +56,7 @@ details.fold{margin-bottom:18px}details.fold>summary{cursor:pointer;font-size:17
 .box textarea#notes:placeholder-shown{min-height:64px}
 @media(max-width:800px),(max-device-height:500px) and (pointer:coarse){#views .nav.on .cnts .tot{color:inherit;opacity:.8}#views .nav.on .cnts .has{background:#fff;color:var(--accent)}}
 @media(max-width:800px) and (pointer:coarse),(max-device-height:500px) and (pointer:coarse){#views .cnts .tot{display:none}}
-.in-hub .brand img,.in-hub .brand .bname,.in-hub .themerow{display:none}.in-hub .brand{justify-content:flex-end}
+.in-hub .brand,.in-hub .themerow{display:none}
 .own{display:flex;align-items:center;gap:8px;margin:14px 4px 2px;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);user-select:none}
 .own:hover{background:var(--hover)}
 .own img,.av{width:18px;height:18px;border-radius:5px;flex:none;background:var(--bg2)}
@@ -77,6 +77,7 @@ body.side-off #sideShow{display:inline-flex}
 #editBtn,#setBtn{background:transparent;color:var(--muted);text-align:left;font-weight:500;padding:6px 10px;display:flex;align-items:center;gap:8px}
 #editBtn.on{color:var(--accent)}
 .foot{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:2px}
+.footrow{display:flex;align-items:center;gap:2px}.footrow #setBtn{flex:1}.foot .sidetog{width:30px;height:30px;margin-left:0}
 .cu{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:var(--r-s,10px);padding:6px 10px;margin:2px 0 8px;cursor:pointer;color:var(--muted)}
 .cu:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cu-h{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
@@ -635,7 +636,7 @@ button.snow{background:#0a84ff;color:#fff;font-size:12.5px;padding:5px 11px;bord
 </head>
 <body>
 <aside id="side">
-  <div class="brand"><img src="/icons/icon-192.png" width="24" height="24" alt=""><span class="bname">agentdesk</span><button id="setBtnTop" class="ghost" title="Theme, color and agents" aria-label="Theme, color and agents"></button><button id="sideBtn" class="sidetog" aria-expanded="true" aria-controls="side"></button><button id="menuBtn" class="ghost" aria-expanded="false" aria-controls="navMore"></button></div>
+  <div class="brand"><img src="/icons/icon-192.png" width="24" height="24" alt=""><span class="bname">agentdesk</span><button id="menuBtn" class="ghost" aria-expanded="false" aria-controls="navMore"></button></div>
   <nav id="views"></nav>
   <div id="navMore" class="more">
     <button id="cu" class="cu" type="button" title="Claude subscription"><div class="cu-h"><span>Claude</span><span>…</span></div><div class="cu-bar"><i style="width:0"></i></div></button>
@@ -644,7 +645,7 @@ button.snow{background:#0a84ff;color:#fff;font-size:12.5px;padding:5px 11px;bord
     <div class="foot">
       <button id="repoBtn" title="Create a GitHub repository in one of your accounts or organizations"></button>
       <button id="editBtn" title="Choose which accounts and projects are shown"></button>
-      <button id="setBtn"></button>
+      <div class="footrow"><button id="setBtn"></button><button id="sideBtn" class="sidetog" aria-expanded="true" aria-controls="side" title="Hide the sidebar (Ctrl+B)" aria-label="Hide the sidebar (Ctrl+B)"></button></div>
     </div>
   </div>
 </aside>
@@ -2735,14 +2736,15 @@ function renderSet(){const u=db.ui,th=u.theme||"auto";
   loadChain()}
 const openSet=()=>{renderSet();$("#sDlg").showModal()};
 $("#setBtn").onclick=openSet;
-$("#setBtnTop").innerHTML=si("gear");$("#setBtnTop").onclick=openSet;
 $("#sDlg").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.close!==undefined)return $("#sDlg").close();
   if(d.chainAdd!==undefined){syncRows();const fams=agyFamilies(),m=fams.includes("gemini-4-hydrogen")?"gemini-4-hydrogen":(fams[0]||"");chainRows.push({h:"agy",p:"",m,t:"medium"});chainPaint();const ins=document.querySelectorAll("[data-chain-h]");ins[ins.length-1]?.focus();return}
   if(d.chainSave!==undefined){saveChain();return}
   if(d.chainDel!==undefined||d.chainUp!==undefined||d.chainDown!==undefined){syncRows();const i=+(d.chainDel??d.chainUp??d.chainDown);
     if(d.chainDel!==undefined)chainRows.splice(i,1);else{const j=i+(d.chainUp!==undefined?-1:1);[chainRows[i],chainRows[j]]=[chainRows[j],chainRows[i]]}chainPaint();return}
-  if(d.theme)db.ui.theme=d.theme;else if(d.c!==undefined)db.ui.accent=d.c;else return;save();applyUI();renderSet()};
+  if(d.theme){db.ui.theme=d.theme;$("#sDlg").querySelectorAll("[data-theme]").forEach(x=>x.classList.toggle("on",x.dataset.theme===d.theme))}
+  else if(d.c!==undefined){db.ui.accent=d.c;$("#sDlg").querySelectorAll(".sw [data-c]").forEach(x=>x.classList.toggle("on",x.dataset.c===d.c))}
+  else return;save();applyUI()};
 $("#sDlg").addEventListener("change",e=>{const hs=e.target.closest("[data-chain-h]"),ps=e.target.closest("[data-chain-p]");if(!hs&&!ps)return;syncRows();
   const sel=hs||ps,i=+(sel.dataset.chainH??sel.dataset.chainP),r=chainRows[i];
   if(hs){r.h=hs.value;if(r.h!=="agy"&&!r.p)r.p="opencode-go"}else r.p=ps.value;
