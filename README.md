@@ -1,9 +1,43 @@
 # agentdesk
 
-A self-hosted page for one developer: the GitHub issues of all your accounts, a CalDAV calendar, per-project notes,
-and terminals running Claude Code, opencode, pi or Antigravity, usable from a computer or a phone.
+<p align="center"><img src="docs/demo.png" alt="Issues of three demo projects, the ones due soon first" width="100%"></p>
 
-![Issues of three demo projects](docs/demo.png)
+**See which GitHub issues need you, and follow your coding agents from a computer or a phone.** A self-hosted page for
+one developer: the issues of all your accounts, a CalDAV calendar, per-project notes, and terminals running Claude
+Code, opencode, pi or Antigravity.
+
+- **One list of issues.** Every account and organisation; overdue and due-this-week issues come first.
+- **Terminals that stay.** Backed by tmux: they survive a closed tab or a server restart and reopen after a reboot.
+- **No need to watch them.** With the [status hooks](docs/instance.md#agent-status-hooks), a dot and a notification
+  say when an agent finishes or asks something.
+
+## Install
+
+Look first, on synthetic data in a temporary folder:
+
+```sh
+git clone https://github.com/emoubarak/agentdesk && cd agentdesk
+python3 demo/run.py
+```
+
+```
+Demo: http://127.0.0.1:8765  (Ctrl+C stops it)
+```
+
+Then on your own issues:
+
+```sh
+mkdir -p ~/.local/share/agentdesk/secrets
+# put a GitHub token in ~/.local/share/agentdesk/secrets/github-token (chmod 600)
+DASH_LOCAL_TERMINALS=1 python3 server.py    # http://127.0.0.1:8420
+```
+
+`DASH_LOCAL_TERMINALS=1` opens terminals to anything that can reach that port: read [Security](#security) first.
+
+## Requirements
+
+Linux, Python 3.10+ (standard library only), git. tmux for terminals; a GitHub token for issues; a CalDAV server
+(tested with Radicale) for the calendar. Node is needed only for the tests.
 
 ## Features
 
@@ -14,24 +48,6 @@ and terminals running Claude Code, opencode, pi or Antigravity, usable from a co
 - A phone layout with a key bar, image paste and optional dictation.
 - Optional integrations, off by default: [browser-agents](https://github.com/emoubarak/browser-agents), a second
   machine over ssh, a calendar feed, a coding-agent loop. See [docs/instance.md](docs/instance.md).
-
-## Requirements
-
-Linux, Python 3.10+ (standard library only), git. tmux for terminals; a GitHub token for issues; a CalDAV server
-(tested with Radicale) for the calendar. Node is needed only for the tests.
-
-## Try it
-
-    python3 demo/run.py
-
-Synthetic data in a temporary folder, on http://127.0.0.1:8765.
-
-## Install
-
-    git clone https://github.com/emoubarak/agentdesk && cd agentdesk
-    mkdir -p ~/.local/share/agentdesk/secrets
-    # put a GitHub token in ~/.local/share/agentdesk/secrets/github-token (chmod 600)
-    DASH_LOCAL_TERMINALS=1 python3 server.py    # http://127.0.0.1:8420
 
 ## Security
 
