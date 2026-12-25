@@ -728,7 +728,7 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "busy", t: 0, msg: "", unseen: false, chat: true },
                                               { id: "t00000002", repo: "~/repos", kind: "shell", created: 1792280001, state: "", t: 0, msg: "", unseen: false, chat: false }] });
   await p.settle(); await p.settle();
-  assert.ok(!p.d.querySelector(".tband [data-tview]"), "terminal without Claude: no switch");
+  assert.ok(!p.d.querySelector("#tbar [data-tview]"), "terminal without Claude: no switch");
   p.d.querySelector('#tbar [data-tsel="t00000001"]').click(); await p.settle();
   p.w.__chat = { session: "s1", next: 120, items: [
     { id: "1", role: "user", text: "Hi <b>you</b>" }, { id: "2", role: "assistant", text: "I am looking." }, { id: "2b", role: "thinking", text: "I compare both." },
@@ -736,7 +736,7 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
     { id: "4", role: "result", tool: "tu1", text: "file", error: false }, { id: "5", role: "system", text: "/model opus" },
     { id: "6", role: "user", text: "Second question" }, { id: "7", role: "assistant", text: "First part." },
     { id: "8", role: "tool", tool: "tu2", name: "Bash", summary: "pwd", input: { command: "pwd" } }, { id: "9", role: "assistant", text: "Final answer." }] };
-  p.d.querySelector('.tband [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const c = p.d.querySelector(".tchat");
   assert.ok(c && !c.hidden, "the Chat view is shown");
   assert.ok(p.calls.some(x => x.path === "/api/term/chat?id=t00000001"), "the conversation is read");
@@ -750,7 +750,7 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   assert.match(c.querySelector(".acts > summary").textContent, /Command ls/, "a single action: itself in the summary");
   assert.ok(!c.querySelector(".typing").hidden, "Claude is working: the three dots show");
   assert.ok(c.querySelector(".csend").classList.contains("stop"), "empty input while it works: the button stops Claude");
-  assert.ok(p.d.querySelector('.tband [data-tview="chat"][aria-pressed="true"]'));
+  assert.ok(p.d.querySelector('#tbar [data-tview="chat"][aria-pressed="true"]'));
   assert.ok(p.d.querySelector(".termhost.chatmode"), "phone key bar hidden in Chat");
   const cb = [...c.querySelectorAll(".cmc")];
   assert.strictEqual(cb.length, 2, "one button per Claude turn");
@@ -771,7 +771,7 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   assert.ok(c.querySelector("[data-cgo]"), "button to answer in the terminal");
   p.w.__es.emit([{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "busy", t: 2, msg: "", unseen: false, chat: true, ask: false }]); await p.settle();
   assert.ok(!c.querySelector("textarea").disabled, "question settled: the input comes back");
-  p.d.querySelector('.tband [data-tview="term"]').click(); await p.settle();
+  p.d.querySelector('#tbar [data-tview="term"]').click(); await p.settle();
   assert.ok(c.hidden, "Chat view hidden");
   assert.ok(!p.d.querySelector(".termhost.chatmode"));
   assert.deepStrictEqual(p.errors, []);
@@ -780,7 +780,7 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
 test("Chat: \"/\" menu (commands, model, MCP servers)", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
   await p.settle(); await p.settle();
-  p.d.querySelector('.tband [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const c = p.d.querySelector(".tchat"), ta = c.querySelector("textarea"), pop = c.querySelector(".cpop");
   assert.ok(p.calls.some(x => x.path === "/api/term/cmds?id=t00000001"), "commands read when the Chat opens");
   const type = async v => { ta.value = v; ta.dispatchEvent(new p.w.Event("input")); await p.settle(); };
@@ -817,7 +817,7 @@ test("Chat: \"/\" menu (commands, model, MCP servers)", async () => {
   await key("Enter"); await p.settle(); await p.settle();
   assert.strictEqual(JSON.parse(p.calls.filter(x => x.path === "/api/term/say").pop().body).text, "/mcp");
   assert.ok(c.hidden, "/mcp opens a window: the page switches to the terminal");
-  assert.ok(p.d.querySelector('.tband [data-tview="term"][aria-pressed="true"]'));
+  assert.ok(p.d.querySelector('#tbar [data-tview="term"][aria-pressed="true"]'));
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -912,7 +912,7 @@ test("Chat: the answer of a turn keeps its media", async () => {
     { id: "5", role: "assistant", text: "Done: `/tmp/board.png`" }, { id: "6", role: "turn" },
     { id: "7", role: "tool", tool: "tu2", name: "Bash", summary: "git commit", input: { command: "git commit" } }, { id: "8", role: "result", tool: "tu2", text: "ok", error: false },
     { id: "9", role: "assistant", text: "Committed." }] };
-  p.d.querySelector('.tband [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const a = [...p.d.querySelectorAll(".tchat .cm.a")];
   assert.strictEqual(a.length, 3);
   assert.ok(!a[0].querySelector(".cmed"), "message followed by an action: no media");
@@ -926,7 +926,7 @@ test("Chat: bare file names under a folder cited apart are shown", async () => {
   p.w.__chat = { session: "s1", next: 120, items: [
     { id: "1", role: "user", text: "a banner" },
     { id: "2", role: "assistant", text: "Files in `/home/x/repo/docs/linkedin/` (Laptop : `/mnt/pc/docs/linkedin/`) :\n- `a-photo.png` : dark\n- `/tmp/b.png` : cream" }] };
-  p.d.querySelector('.tband [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const u = [...p.d.querySelectorAll(".tchat .cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams);
   assert.deepStrictEqual(u.map(q => q.get("p")), ["a-photo.png", "/tmp/b.png"]);
   assert.deepStrictEqual(u[0].getAll("d"), ["/home/x/repo/docs/linkedin/", "/mnt/pc/docs/linkedin/"]);
@@ -953,7 +953,7 @@ test("Chat: Antigravity items", async () => {
     { id: "6", role: "result", tool: "6", text: "ok", error: false },
     { id: "7", role: "assistant", text: "Fixed in [term.py](file:///home/dev/repos/dashboard/term.py#L10-L20), see [doc](https://example.com) and [shot.png](file:///home/dev/scratch/shot.png) (not https://evil.example/x.png)." }
   ] };
-  p.d.querySelector('.tband [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const c = p.d.querySelector(".tchat");
   const uimg = c.querySelector(".cm.u .bimgs img");
   assert.ok(uimg && uimg.getAttribute("src").includes("shot.png"), "user image thumbnail shown");
