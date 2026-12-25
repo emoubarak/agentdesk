@@ -6,3 +6,6 @@ files/
 data.json
 .env
 *.tmp
+
+# your settings and data, never committed to this repository
+/instance/
