@@ -51,7 +51,10 @@ aside{width:264px;flex:none;background:var(--side);backdrop-filter:blur(30px) sa
 .ld{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;flex:none;vertical-align:1px}.ld.clean{background:#34c759}.ld.dirty{background:#0a84ff}
 .nav small.has{background:var(--accent);color:#fff}
 .cnts{display:flex;align-items:center;gap:7px;flex:none}.cnts .tot,.own small.tot{font-size:11px;font-weight:500;color:var(--muted);background:none;padding:0}.own small.tot{padding:0 8px}
-details.fold{margin-bottom:18px}details.fold>summary{cursor:pointer;font-size:17px;font-weight:700;letter-spacing:-.02em;padding:12px 14px;background:var(--zone);border-radius:var(--r);margin-bottom:10px}details.fold>summary small{font-size:13px;font-weight:500;color:var(--muted)}
+details.fold{margin-bottom:16px}
+details.fold>summary{cursor:pointer;font-size:16px;font-weight:700;letter-spacing:-.02em;padding:12px 16px;background:var(--card);border:1px solid var(--line2);border-radius:var(--r);margin-bottom:10px;display:flex;align-items:center;gap:10px;box-shadow:var(--sh1);transition:background-color .15s ease,border-color .15s ease}
+@media(hover:hover) and (pointer:fine){details.fold>summary:hover{background:var(--card2);border-color:color-mix(in srgb,var(--accent) 40%,var(--line2))}}
+details.fold>summary small{font-size:12px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:99px;padding:1px 9px;margin-left:auto}
 .lold>summary{cursor:pointer;font-size:13px;color:var(--accent);padding:11px 2px}
 .box textarea#notes:placeholder-shown{min-height:64px}
 @media(max-width:800px),(max-device-height:500px) and (pointer:coarse){#views .nav.on .cnts .tot{color:inherit;opacity:.8}#views .nav.on .cnts .has{background:#fff;color:var(--accent)}}
@@ -184,25 +187,34 @@ select.sel.s2{background-color:var(--viob);color:var(--vio)}
 .side h3{font-size:20px;font-weight:600;letter-spacing:-.024em;margin:0 0 10px}
 .side h3 small{font-weight:500;font-size:14px;color:var(--muted)}
 .sec{margin-bottom:24px}
-.box{background:var(--zone);border-radius:var(--r);padding:14px;margin-bottom:18px}
+.box{background:var(--zone);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:18px}
 .box h3{margin:0 0 10px;font-size:15px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}
 .box textarea{display:block;min-height:140px;resize:vertical;line-height:1.5;background:var(--cardc)}
 .box.over{box-shadow:inset 0 0 0 2px var(--accent)}
-.ovpr summary{cursor:pointer;color:var(--accent);font-size:13px;padding:8px 2px}.ovpr{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--sh1)}.ovpr p,.ovpr li{font-size:13.5px;line-height:1.5;margin:4px 0;overflow-wrap:anywhere}.ovpr ul{margin:4px 0;padding-left:20px}.ovpr .mt{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);align-items:center}
-.daybox{background:var(--zone);border-radius:var(--r);padding:14px 14px 6px;margin-bottom:20px}
-.daybox h3{margin:0 0 4px;font-size:17px;font-weight:700;letter-spacing:-.02em}
-.daybox h4{margin:12px 2px 8px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:flex;gap:6px;align-items:center}
+.ovpr summary{cursor:pointer;color:var(--accent);font-size:13px;padding:8px 2px}.ovpr{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--sh1)}.ovpr p,.ovpr li{font-size:13.5px;line-height:1.5;margin:4px 0;overflow-wrap:anywhere}.ovpr ul{margin:4px 0;padding-left:20px}.ovpr .mt{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);align-items:center}
+.daybox{background:var(--zone);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 10px;margin-bottom:18px}
+.daybox h3{margin:0 0 6px;font-size:16px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.daybox h4{margin:12px 2px 8px;font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;display:flex;gap:6px;align-items:center}
 .loopsw{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px 0 6px;border:0;border-radius:99px;background:var(--hover);color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer;flex:none}
 .loopsw i{width:28px;height:18px;border-radius:99px;background:var(--line2);position:relative;transition:background .2s var(--ease)}
 .loopsw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .2s var(--ease)}
 .loopsw[aria-checked=true] i{background:var(--ok)}.loopsw[aria-checked=true] i::after{transform:translateX(10px)}
 .loopsw small{color:var(--muted);font-weight:600}.loopsw:disabled{opacity:.5;cursor:not-allowed}.loopsw[aria-busy=true] i::after{opacity:.4}
 .loopsw.s{height:26px;padding:0 4px;background:none}.loopsw.s:hover:not(:disabled){background:var(--hover)}
-.lstat{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
-.lstat span{background:var(--card);box-shadow:var(--sh1);border-radius:10px;padding:6px 12px;font-size:12px;color:var(--muted);min-width:84px}
-.lstat b{display:block;font-size:18px;font-weight:700;color:var(--text);letter-spacing:-.02em}.lstat .run b{color:var(--ok)}
-.lrow{display:flex;align-items:center;gap:10px;padding:5px 4px;border-top:1px solid var(--line)}.lrow a{font-weight:600;color:var(--text);text-decoration:none}.lrow a:hover{text-decoration:underline}
-.lrow small{color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lrow .pill{background:var(--okb);color:var(--ok)}
+.lstat{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.lstat span{background:var(--card);border:1px solid var(--line);box-shadow:var(--sh1);border-radius:12px;padding:8px 13px;font-size:11.5px;color:var(--muted);min-width:92px}
+.lstat b{display:block;font-size:19px;font-weight:700;color:var(--text);letter-spacing:-.025em;line-height:1.2}
+.lstat .run b,.lstat .st-ok b{color:var(--ok)}
+.lstat .st-acc b{color:var(--accent)}
+.lstat .st-warn b{color:var(--warn)}
+.lstat .st-bad b{color:var(--danger)}
+.lrow{display:flex;align-items:center;gap:8px;padding:7px 6px;border-top:1px solid var(--line);border-radius:8px;transition:background-color .15s ease}
+@media(hover:hover) and (pointer:fine){.lrow:hover{background:var(--hover)}}
+.lrow a{font-weight:600;color:var(--text);text-decoration:none}.lrow a:hover{text-decoration:underline}
+.lrow small{color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.lrow .pill{background:var(--okb);color:var(--ok)}
+.lrow .vtag{font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--bg2);color:var(--muted);flex:none}
+.lrow .vtag.pub{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
 details.lgrp>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:10px 2px 6px}
 .daybox .hint{margin:4px 2px 10px}
 .prow{display:flex;gap:8px;align-items:center;padding:7px 10px;background:var(--cardc);border-radius:10px;margin-bottom:6px;font-size:13.5px;box-shadow:var(--sh1)}
@@ -258,13 +270,36 @@ dialog label.ck input{width:auto;margin:0}
 .chainrow .ord{flex:none;width:64px;color:var(--muted);font-size:12px;text-align:right}
 #sDlg{width:min(820px,94vw)}
 .chainrow button:disabled{opacity:.35}
-.lrow select,.lrow input.lbase{height:26px;padding:0 6px;border:1px solid var(--line2);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:12px}
-.lrow input.lbase{width:76px}
-.loopcfg{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.loopcfg .row2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
-.loopcfg .row2 label{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
-.loopcfg .row2 input[type=number],.loopcfg .row2 select{height:30px;padding:0 8px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13px}
-.loopcfg .row2 input[type=number]{width:64px}
+.chainrow .cdot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--muted)}
+.chainrow .cdot.h-local{background:var(--ok)}
+.chainrow .cdot.h-opencode-go{background:var(--accent)}
+.chainrow .cdot.h-openrouter{background:var(--vio)}
+.chainrow .cdot.h-agy{background:var(--warn)}
+.lrow select.lmode{width:auto;height:26px;padding:0 24px 0 10px;border:0;border-radius:99px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;appearance:none;-webkit-appearance:none;background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%238e8e93'/%3E%3C/svg%3E") no-repeat right 8px center;color:var(--muted)}
+.lrow select.lmode.m-auto-merge{background-color:var(--okb);color:var(--ok)}
+.lrow select.lmode.m-pr-only{background-color:var(--warnb);color:var(--warn)}
+.lrow input.lbase{height:26px;width:78px;padding:0 8px;border:1px solid var(--line2);border-radius:7px;background:var(--cardc);color:var(--text);font:inherit;font-size:12px}
+.tag.v-ready_to_merge{background:var(--okb);color:var(--ok);font-weight:600}
+.tag.v-changes_requested{background:var(--warnb);color:var(--warn);font-weight:600}
+.tag.v-security_risk{background:var(--badb);color:var(--danger);font-weight:600}
+.stabs{margin:10px 0 14px}
+.cfgcard{background:var(--zone);border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:12px}
+.cfghead{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.cfghead h4{margin:0;font-size:14px;font-weight:700;letter-spacing:-.015em;color:var(--text)}
+.cfghead .cbadge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px}
+.cbadge.b-acc{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.cbadge.b-vio{background:var(--viob);color:var(--vio)}
+.cbadge.b-warn{background:var(--warnb);color:var(--warn)}
+.cbadge.b-ok{background:var(--okb);color:var(--ok)}
+.cfghead small{color:var(--muted);font-size:12px;margin-left:auto}
+.cfgcard .row2{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.cfgcard .row2 label{margin:0;font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:8px}
+.cfgcard .row2 input[type=number],.cfgcard .row2 select{height:32px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--cardc);color:var(--text);font:inherit;font-size:13px;width:auto}
+.cfgcard .row2 input[type=number]{width:70px}
+.kbdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:8px 14px;margin-top:6px;font-size:13px;color:var(--muted)}
+.kbdgrid div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.kbdgrid kbd{background:var(--cardc);border:1px solid var(--line2);border-radius:6px;padding:2px 7px;font:600 11.5px/1.2 ui-monospace,monospace;color:var(--text)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media (max-width:520px){.chainrow .ord{display:none}.chainrow{flex-wrap:wrap}.chainrow select[data-chain-h],.chainrow select[data-chain-p],.chainrow select[data-chain-m],.chainrow select[data-chain-t]{flex:1 1 42%;width:auto}}
 .sw button{width:26px;height:26px;border-radius:50%;padding:0;border:0;outline:2px solid transparent}
 .sw button.on{outline-color:var(--text);outline-offset:2px}
@@ -983,7 +1018,7 @@ function renderSide(){
     +(editMode?'<p class="hint" style="padding:8px 10px">● visible, ◌ hidden. Forks and archived repos are hidden by default.</p>':"");
   $("#editBtn").classList.toggle("on",editMode);$("#editBtn").innerHTML=editMode?si("check")+"Done":si("eye")+"Show / hide projects";
 }
-$("#setBtn").innerHTML=si("gear")+"Theme, color and agents";$("#menuBtn").innerHTML=si("menu")+"Projects";
+$("#setBtn").innerHTML=si("gear")+"Settings";$("#menuBtn").innerHTML=si("menu")+"Projects";
 $("#repoBtn").innerHTML=si("plus")+"New repository";
 $("#sideBtn").innerHTML=si("left");$("#sideShow").innerHTML=si("menu");
 function setSide(off,persist){
@@ -1136,10 +1171,10 @@ function renderAll(){
   if(gh)loadClosedAll();
   const ttl=oo?`${oo.avatar?`<img class="acv" src="${esc(oo.avatar)}&s=64" alt="" style="width:26px;height:26px;border-radius:7px;vertical-align:-5px;margin-right:8px">`:""}${esc(ownName(oo))}`:ow?esc(ow):"All issues";
   const nr=oo?oo.repos.filter(r=>!hidR(r)).length:0;
-  $("#main").innerHTML=`<div class="head"><h2>${ttl}</h2>${oo?`<a class="ib" href="https://github.com/${esc(oo.login)}" target="_blank" rel="noopener" title="View on GitHub" aria-label="View on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true">${IC.github}</svg></a>`:""}<button class="ghost" data-newrepo title="Create a GitHub repository in one of your accounts or organizations">+ New repository</button><button data-new title="New issue (press n)">+ New issue</button></div>
+  $("#main").innerHTML=`<div class="head"><h2>${ttl}</h2>${oo?`<a class="ib" href="https://github.com/${esc(oo.login)}" target="_blank" rel="noopener" title="View on GitHub" aria-label="View on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true">${IC.github}</svg></a>`:""}<button class="ghost" data-newrepo title="Create a GitHub repository in one of your accounts or organizations">+ New repository</button><button class="pri" data-new title="New issue (press n)">+ New issue</button></div>
   <p class="sub"><span>${oo?`${nr} project${nr!==1?"s":""} · GitHub`:"GitHub"}</span><span id="fresh"></span>${weekStats()}</p>${errBox()}${gh?viewSeg(kb):""}
   <div class="cols all ${kb?"k":""}"><div>${!gh?`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`:focusBlock()+(kb?filters(issues,!ow)+boardAll():ow?filters(issues,false)+`<div id="res">${allList()}</div>`:fullList(issues,true))}${ow?"":loopFold()}</div>
-  ${kb?"":`<div class="side">${agendaSec()}</div>`}</div>`;
+  ${kb?"":`<div class="side"><div class="daybox">${agendaSec()}</div></div>`}</div>`;
   freshLbl();
 }
 function boardAll(){
@@ -1184,7 +1219,7 @@ function loopBody(){
   const rd=visRepos().flatMap(x=>x.r.issues).filter(i=>i.labels.some(l=>l.name.toLowerCase()===READY)).sort((a,b)=>prioRank(a)-prioRank(b)||(dueOf(a)||"9999").localeCompare(dueOf(b)||"9999")||b.updated.localeCompare(a.updated));
   const prs=OV.prs?.filter(p=>vis.has(p.repo));
   const ext=(LOOP.d?.loop?.external_prs||[]);
-  const extBox=ext.length?`<section class="daybox"><h3>External pull requests (pre-review) <small class="pill">${ext.length}</small></h3>${ext.map(p=>`<div class="ovpr"><div class="prow"><span class="tag">${esc(p.verdict)}</span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a><small>${esc(p.repo)} #${p.number} · @${esc(p.author)}</small></div><p class="hint">${esc(p.summary||"")}</p>${(p.findings||[]).length?`<ul>${p.findings.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}${p.draft_reply?`<details><summary>Draft reply</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.draft_reply)}</pre></details>`:""}</div>`).join("")}</section>`:"";
+  const extBox=ext.length?`<section class="daybox"><h3>External pull requests <small class="pill">${ext.length}</small></h3>${ext.map(p=>`<div class="ovpr"><div class="prow"><span class="tag v-${esc(p.verdict)}">${esc(p.verdict.replace(/_/g," "))}</span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a><small>${esc(p.repo)} #${p.number} · @${esc(p.author)}</small></div><p class="hint">${esc(p.summary||"")}</p>${(p.findings||[]).length?`<ul>${p.findings.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}${p.draft_reply?`<details><summary>Draft reply</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.draft_reply)}</pre></details>`:""}</div>`).join("")}</section>`:"";
   return `<section class="daybox"><h3>Pull requests by the agent <small class="pill">${prs?prs.length:"…"}</small></h3>${OV.prErr?`<p class="hint">Could not be read: ${esc(OV.prErr)}</p>`:""}${prs?prs.map(ovPr).join("")||'<p class="hint">None to review.</p>':""}</section>
   ${extBox}
   <section class="daybox" id="loopsec">${loopSec()}</section>
@@ -1230,15 +1265,15 @@ function loopSec(){const d=LOOP.d,b=d?.loop;
   if(!d)return `<h3>Agent loop</h3>${LOOP.err?`<p class="hint">Could not be read: ${esc(LOOP.err)} <button class="ghost" data-loopre>Retry</button></p>`:'<p class="hint">Loading…</p>'}`;
   const rs=visRepos().map(x=>x.r.full).map(f=>[f,loopOf(f)]).filter(([,s])=>s),on=rs.filter(([,s])=>s.on),off=rs.filter(([,s])=>!s.on),p=b.last_run,pr=b.prs||{};
   const t=x=>x?new Date(x).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"}):"–";
-  const row=([f,s])=>`<div class="lrow"><a href="#${esc(f)}">${esc(f)}</a><small>${esc(s.why)}</small>${s.v.candidates?`<span class="pill" title="Issues the agent will try next">${s.v.candidates} next</span>`:""}${s.on&&!s.lock?`<input class="lbase" data-loop-base="${esc(f)}" value="${esc(s.base||"")}" placeholder="default" title="Target base branch (e.g. develop for MEP repos)">`:""}<select data-loop-mode="${esc(f)}" ${s.lock?"disabled":""} aria-label="Loop mode for ${esc(f)}"><option value="off" ${s.mode==="off"?"selected":""}>Off</option><option value="auto-merge" ${s.mode==="auto-merge"?"selected":""}>Auto-merge</option><option value="pr-only" ${s.mode==="pr-only"?"selected":""}>PR only (MEP)</option></select></div>`;
-  return `<h3>Agent loop <small class="pill" title="Visible projects the loop works on">${on.length} projects</small> <button type="button" class="ghost" data-loop-cfg style="margin-left:auto;font-size:12px">Models &amp; fallbacks…</button></h3>
+  const row=([f,s])=>`<div class="lrow"><a href="#${esc(f)}">${esc(f)}</a><span class="vtag ${s.v.private===false?"pub":""}">${s.v.private===false?"Public":"Private"}</span><small title="${esc(s.why)}">${esc(s.why)}</small>${s.v.candidates?`<span class="pill" title="Issues the agent will try next">${s.v.candidates} next</span>`:""}${s.on&&!s.lock?`<input class="lbase" data-loop-base="${esc(f)}" value="${esc(s.base||"")}" placeholder="default" title="Target base branch (e.g. develop for MEP repos)">`:""}<select class="lmode m-${esc(s.mode)}" data-loop-mode="${esc(f)}" ${s.lock?"disabled":""} aria-label="Loop mode for ${esc(f)}"><option value="off" ${s.mode==="off"?"selected":""}>Off</option><option value="auto-merge" ${s.mode==="auto-merge"?"selected":""}>Auto-merge</option><option value="pr-only" ${s.mode==="pr-only"?"selected":""}>PR only (MEP)</option></select></div>`;
+  return `<h3>Agent loop <small class="pill" style="background:var(--okb);color:var(--ok)" title="Visible projects the loop works on">${on.length} active</small> <button type="button" class="ghost" data-loop-cfg style="margin-left:auto;font-size:12.5px">Models &amp; fallbacks…</button></h3>
   <div class="lstat"><span class="${p?.running?"run":""}" title="${p?.running?"Pass running since this time":"Last pass ended "+t(p?.ended)}"><b>${p?.running?"Running":t(p?.ended)}</b>${p?.running?"since "+t(p.started):"last pass"}</span>
-  <span title="${esc((b.candidate_list||[]).join(", ")||"No issue left to try")}"><b>${b.candidates}</b>issues to try</span>
-  <span title="Frontier model attempts used today vs daily cap"><b>${b.frontier_used_today??0}/${b.frontier_daily_limit??5}</b>frontier today</span>
-  <span title="Pull requests by the agent merged in the last 7 days"><b>${pr.merged??"–"}</b>merged · 7 days</span>
-  <span title="Pull requests by the agent closed without merging in the last 7 days"><b>${pr.closed??"–"}</b>closed · 7 days</span>
-  <span title="Attempts the agent made that were refused before any pull request, last 7 days"><b>${b.week?.rejected??"–"}</b>tries refused · 7 days</span>
-  ${pr.needs_approval?`<span title="Pull requests that wait for your GO"><b>${pr.needs_approval}</b>wait for your GO</span>`:""}</div>
+  <span class="${b.candidates?"st-acc":""}" title="${esc((b.candidate_list||[]).join(", ")||"No issue left to try")}"><b>${b.candidates}</b>issues to try</span>
+  <span class="st-acc" title="Frontier model attempts used today vs daily cap"><b>${b.frontier_used_today??0}/${b.frontier_daily_limit??5}</b>frontier today</span>
+  <span class="${pr.merged?"st-ok":""}" title="Pull requests by the agent merged in the last 7 days"><b>${pr.merged??"–"}</b>merged · 7d</span>
+  <span title="Pull requests by the agent closed without merging in the last 7 days"><b>${pr.closed??"–"}</b>closed · 7d</span>
+  <span class="${b.week?.rejected?"st-bad":""}" title="Attempts refused before any pull request, last 7 days"><b>${b.week?.rejected??"–"}</b>refused · 7d</span>
+  ${pr.needs_approval?`<span class="st-warn" title="Pull requests waiting for your GO"><b>${pr.needs_approval}</b>need GO</span>`:""}</div>
   <details class="lgrp" data-ovd="loopOn" ${OV.loopOn?"open":""}><summary>In the loop · ${on.length}</summary>${on.map(row).join("")||'<p class="hint">None.</p>'}</details>
   <details class="lgrp" data-ovd="loopOff" ${OV.loopOff?"open":""}><summary>Left out · ${off.length}</summary>${off.map(row).join("")||'<p class="hint">None.</p>'}</details>`}
 function renderRepo(){
@@ -2685,7 +2720,7 @@ $("#main").onclick=e=>{
   if(t.closest("select"))return;
   if(b?.dataset.edit!==undefined){editMode=true;renderSide();$("aside").classList.add("open");return}
   if(b?.dataset.loop!==undefined)return loopToggle(b.dataset.loop);
-  if(b?.dataset.loopCfg!==undefined)return openSet();
+  if(b?.dataset.loopCfg!==undefined)return openSet("loop");
   if(b?.dataset.loopre!==undefined){b.disabled=true;return loopLoad(true)}
   const row=t.closest(".iss");
   if(b?.dataset.close!==undefined&&row)return closeIssue(row.dataset.repo,+row.dataset.i,"completed");
@@ -2756,16 +2791,17 @@ document.addEventListener("keydown",e=>{
 });
 
 const HUB=CFG.hub,inHub=!!HUB&&window.top!==window;
-if(inHub){document.documentElement.classList.add("in-hub");$("#setBtn").innerHTML=si("gear")+"Color and shortcuts"}
+if(inHub){document.documentElement.classList.add("in-hub");$("#setBtn").innerHTML=si("gear")+"Settings"}
 addEventListener("message",e=>{if(e.origin!==HUB||!e.data||e.data.hub!=="theme")return;hubTheme=e.data.theme??null;applyTheme()});
 if(inHub)parent.postMessage({hub:"ready"},HUB);
-let chainWritable=true, chainRows=[], chainModels={agy:[],opencode:{}};
+let chainWritable=true, chainRows=[], chainModels={agy:[],opencode:{}}, setTab="loop";
 let loopChains={fix:[],r1:[],r2:[]};
-const chainOrd=i=>["1st choice","2nd choice","3rd choice","4th choice","5th choice"][i]||(i+1)+"th choice";
+const chainOrd=i=>["1st","2nd","3rd","4th","5th"][i]||(i+1)+"th";
 const CHAIN_HARNESSES=[["agy","Antigravity"],["opencode","OpenCode"]];
 const LOOP_HARNESSES=[["local","Local LLM"],["agy","Antigravity"],["opencode","OpenCode"]];
 const CHAIN_PROVIDERS=[["opencode-go","OpenCode Go"],["openrouter","OpenRouter"]];
 const CHAIN_THINKING=[["","Default"],["none","None"],["low","Low"],["medium","Medium"],["high","High"],["xhigh","XHigh"],["max","Max"]];
+function dotClass(r){if(r.h==="local")return "h-local";if(r.h==="agy")return "h-agy";return r.p==="openrouter"?"h-openrouter":"h-opencode-go"}
 function suffixThinking(m){const x=/(?:-(low|medium|high|xhigh))$/.exec(m||"");return x?x[1]:""}
 function baseModel(m){return (m||"").replace(/-(low|medium|high|xhigh)$/,"")}
 function agyFamilies(){const out=[];for(const id of chainModels.agy||[]){const f=baseModel(id);if(!out.includes(f))out.push(f)}return out}
@@ -2784,25 +2820,23 @@ function entryStr(r){if(r.h==="local")return "local:"+(r.m||"local-model");
 function renderChainList(boxId,rows,group,allowLocal,writable,emptyText){const box=$("#"+boxId);if(!box)return;
   const H=allowLocal?LOOP_HARNESSES:CHAIN_HARNESSES;
   box.innerHTML=rows.length?rows.map((r,i)=>{const ms=modelsFor(r),knownP=CHAIN_PROVIDERS.some(([k])=>k===r.p),knownT=CHAIN_THINKING.some(([k])=>k===r.t),isLoc=r.h==="local";
-    return `<div class="chainrow" data-cg="${group}"><span class="ord">${chainOrd(i)}</span><select data-chain-h="${i}" aria-label="${chainOrd(i)}: harness" ${writable?"":"disabled"}>${H.map(([k,l])=>`<option value="${k}" ${k===r.h?"selected":""}>${l}</option>`).join("")}${H.some(([k])=>k===r.h)?"":`<option value="${esc(r.h)}" selected>${esc(r.h)}</option>`}</select><select data-chain-p="${i}" aria-label="${chainOrd(i)}: provider" ${r.h==="opencode"?"":"hidden"} ${writable?"":"disabled"}>${CHAIN_PROVIDERS.map(([k,l])=>`<option value="${k}" ${k===r.p?"selected":""}>${l}</option>`).join("")}${knownP?"":`<option value="${esc(r.p)}" selected>${esc(r.p)}</option>`}</select><select data-chain-m="${i}" aria-label="${chainOrd(i)}: model" ${writable?"":"disabled"}>${ms.map(m=>`<option ${m===r.m?"selected":""}>${esc(m)}</option>`).join("")}${r.m&&!ms.includes(r.m)?`<option selected>${esc(r.m)}</option>`:""}${ms.length||r.m?"":'<option value="">—</option>'}</select><select data-chain-t="${i}" aria-label="${chainOrd(i)}: thinking" ${isLoc?"hidden":""} ${writable?"":"disabled"}>${CHAIN_THINKING.map(([k,l])=>`<option value="${k}" ${k===r.t?"selected":""}>${l}</option>`).join("")}${knownT?"":`<option value="${esc(r.t)}" selected>${esc(r.t)}</option>`}</select><button type="button" data-chain-up="${i}" data-cg="${group}" ${i?"":"disabled"} aria-label="Move up">↑</button><button type="button" data-chain-down="${i}" data-cg="${group}" ${i<rows.length-1?"":"disabled"} aria-label="Move down">↓</button><button type="button" data-chain-del="${i}" data-cg="${group}" aria-label="Remove this agent">✕</button></div>`}).join(""):`<p class="hint">${emptyText}</p>`}
-function readGroup(group){return [...document.querySelectorAll(`.chainrow[data-cg="${group}"]`)].map(row=>({h:row.querySelector("[data-chain-h]").value,p:row.querySelector("[data-chain-p]").value,m:row.querySelector("[data-chain-m]").value,t:row.querySelector("[data-chain-t]").value}))}
-function syncRows(){chainRows=readGroup("repair");if(CFG.loop){loopChains.fix=readGroup("fix");loopChains.r1=readGroup("r1");loopChains.r2=readGroup("r2")}}
+    return `<div class="chainrow" data-cg="${group}"><span class="cdot ${dotClass(r)}" title="${esc(r.h==="opencode"?r.p:r.h)}"></span><span class="ord">${chainOrd(i)}</span><select data-chain-h="${i}" aria-label="${chainOrd(i)}: harness" ${writable?"":"disabled"}>${H.map(([k,l])=>`<option value="${k}" ${k===r.h?"selected":""}>${l}</option>`).join("")}${H.some(([k])=>k===r.h)?"":`<option value="${esc(r.h)}" selected>${esc(r.h)}</option>`}</select><select data-chain-p="${i}" aria-label="${chainOrd(i)}: provider" ${r.h==="opencode"?"":"hidden"} ${writable?"":"disabled"}>${CHAIN_PROVIDERS.map(([k,l])=>`<option value="${k}" ${k===r.p?"selected":""}>${l}</option>`).join("")}${knownP?"":`<option value="${esc(r.p)}" selected>${esc(r.p)}</option>`}</select><select data-chain-m="${i}" aria-label="${chainOrd(i)}: model" ${writable?"":"disabled"}>${ms.map(m=>`<option ${m===r.m?"selected":""}>${esc(m)}</option>`).join("")}${r.m&&!ms.includes(r.m)?`<option selected>${esc(r.m)}</option>`:""}${ms.length||r.m?"":'<option value="">—</option>'}</select><select data-chain-t="${i}" aria-label="${chainOrd(i)}: thinking" ${isLoc?"hidden":""} ${writable?"":"disabled"}>${CHAIN_THINKING.map(([k,l])=>`<option value="${k}" ${k===r.t?"selected":""}>${l}</option>`).join("")}${knownT?"":`<option value="${esc(r.t)}" selected>${esc(r.t)}</option>`}</select><button type="button" data-chain-up="${i}" data-cg="${group}" ${i?"":"disabled"} aria-label="Move up">↑</button><button type="button" data-chain-down="${i}" data-cg="${group}" ${i<rows.length-1?"":"disabled"} aria-label="Move down">↓</button><button type="button" data-chain-del="${i}" data-cg="${group}" aria-label="Remove this agent">✕</button></div>`}).join(""):`<p class="hint">${emptyText}</p>`}
+function readGroup(group){const els=[...document.querySelectorAll(`.chainrow[data-cg="${group}"]`)];return els.length?els.map(row=>({h:row.querySelector("[data-chain-h]").value,p:row.querySelector("[data-chain-p]").value,m:row.querySelector("[data-chain-m]").value,t:row.querySelector("[data-chain-t]").value})):null}
+function syncRows(){const r=readGroup("repair");if(r)chainRows=r;const f=readGroup("fix");if(f)loopChains.fix=f;const r1=readGroup("r1");if(r1)loopChains.r1=r1;const r2=readGroup("r2");if(r2)loopChains.r2=r2}
 function chainPaint(){renderChainList("chainRows",chainRows,"repair",false,chainWritable,"No chain: Antigravity alone.");
-  if(CFG.loop){
-    renderChainList("loopFixRows",loopChains.fix,"fix",true,true,"Default: local LLM only.");
-    renderChainList("loopR1Rows",loopChains.r1,"r1",false,true,"Default from config.toml.");
-    renderChainList("loopR2Rows",loopChains.r2,"r2",false,true,"Default from config.toml.");
-  }}
+  renderChainList("loopFixRows",loopChains.fix,"fix",true,true,"Local LLM only.");
+  renderChainList("loopR1Rows",loopChains.r1,"r1",false,true,"From config.toml.");
+  renderChainList("loopR2Rows",loopChains.r2,"r2",false,true,"From config.toml.");}
 async function loadChain(){try{const d=await fetch("/api/agent-chain").then(r=>r.json());chainWritable=d.writable!==false;
   chainModels={agy:d.agyModels||[],opencode:d.opencodeModels||{}};chainRows=d.chain?d.chain.split(",").map(parseEntry):[];
   const lu=db.ui.loop||{},ld=LOOP.d?.loop||{};
   const sFix=lu.fix_chain||ld.fix_chain||"",sR1=lu.review_first_chain||ld.review_first_chain||"",sR2=lu.review_second_chain||ld.review_second_chain||"";
   loopChains={fix:sFix?sFix.split(",").map(parseEntry):[],r1:sR1?sR1.split(",").map(parseEntry):[],r2:sR2?sR2.split(",").map(parseEntry):[]};
   chainPaint();
-  $("#chainMsg").textContent=chainWritable?"":"Settings file is read-only: the chain is shown for information."}catch{$("#chainMsg").textContent="Could not load the agent chain."}}
-async function saveChain(){syncRows();const msg=$("#chainMsg");msg.textContent="Saving…";
+  const cm=$("#chainMsg");if(cm)cm.textContent=chainWritable?"":"Read-only settings file."}catch{const cm=$("#chainMsg");if(cm)cm.textContent="Could not load chains."}}
+async function saveChain(){syncRows();const msg=$("#chainMsg");if(msg)msg.textContent="Saving…";
   try{const r=await fetch("/api/agent-chain",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chain:chainRows.map(entryStr).filter(Boolean).join(",")})});const d=await r.json().catch(()=>({}));
-  msg.textContent=r.ok?"Saved: the next repair terminal uses this order.":(d.message||"Refused (HTTP "+r.status+").")}catch{msg.textContent="Could not save: dashboard unreachable."}}
+  if(msg)msg.textContent=r.ok?"Saved. Next repair uses this order.":(d.message||"Refused (HTTP "+r.status+").")}catch{if(msg)msg.textContent="Dashboard unreachable."}}
 function saveLoopCfg(){syncRows();const l=db.ui.loop;
   l.fix_chain=loopChains.fix.map(entryStr).filter(Boolean).join(",");
   l.review_first_chain=loopChains.r1.map(entryStr).filter(Boolean).join(",");
@@ -2810,23 +2844,36 @@ function saveLoopCfg(){syncRows();const l=db.ui.loop;
   const cap=$("#loopCap"),ext=$("#loopExt");
   if(cap)l.frontier_daily_limit=Math.max(0,parseInt(cap.value||"5",10)||0);
   if(ext)l.external_pr_review=ext.value||"private";
-  save();const m=$("#loopCfgMsg");if(m)m.textContent="Saved: issue-triage reads these chains on the next pass.";loopLoad(true)}
+  save();const m=$("#loopCfgMsg");if(m)m.textContent="Saved. Active on next loop pass.";loopLoad(true)}
 function renderSet(){const u=db.ui,th=u.theme||"auto",lu=u.loop||{};
-  const loopBlock=CFG.loop?`<div class="loopcfg"><h3 style="font-size:15px">Agent loop · Models &amp; fallbacks</h3>
-    <p class="hint">Ordered fallback chains read live by issue-triage. Difficulty 1–2 starts at Local LLM if present; difficulty 3–4 or quota limits automatically fall back to the next entry.</p>
-    <label style="margin-top:8px">Fix chain (coding)</label><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row"><button type="button" data-chain-add="fix" class="ghost">+ Add fix model</button></div>
-    <label style="margin-top:10px">Review chain · 1st pass</label><div id="loopR1Rows"><p class="hint">Loading…</p></div><div class="row"><button type="button" data-chain-add="r1" class="ghost">+ Add 1st reviewer</button></div>
-    <label style="margin-top:10px">Review chain · 2nd pass (escalation)</label><div id="loopR2Rows"><p class="hint">Loading…</p></div><div class="row"><button type="button" data-chain-add="r2" class="ghost">+ Add 2nd reviewer</button></div>
-    <div class="row2"><label>Frontier daily cap <input id="loopCap" type="number" min="0" max="100" value="${lu.frontier_daily_limit??5}" title="0 = unlimited"></label>
-      <label>External PR pre-review <select id="loopExt"><option value="private" ${(lu.external_pr_review||"private")==="private"?"selected":""}>Private (AgentDesk + Telegram)</option><option value="comment" ${lu.external_pr_review==="comment"?"selected":""}>Post GitHub comment</option><option value="off" ${lu.external_pr_review==="off"?"selected":""}>Off</option></select></label></div>
-    <div class="row"><span></span><button type="button" data-loop-save class="pri">Save loop models</button></div><p class="hint" id="loopCfgMsg" role="status"></p></div>`:"";
-  $("#sDlg").innerHTML=`<h3>${inHub?"Color and shortcuts":"Theme, color and agents"}</h3><div class="themerow"><label>Theme</label><div class="seg">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button data-theme="${k}" class="${th===k?"on":""}">${l}</button>`).join("")}</div></div>
-  <label>Accent color</label><div class="sw">${swatches(u.accent||"")}</div><h3 style="margin-top:20px;font-size:15px">Repair agents</h3><p class="hint">When an alert opens a repair terminal outside this page, the first agent that can answer is used, in this order: Antigravity is skipped while its quota is used up, an OpenCode model is probed before its terminal opens. Pick a harness, a provider (OpenCode), a model and a thinking level.</p><div id="chainRows"><p class="hint">Loading…</p></div><div class="row"><button type="button" data-chain-add="repair" class="ghost">+ Add an agent</button><span></span><button type="button" data-chain-save class="pri">Save agents</button></div><p class="hint" id="chainMsg" role="status"></p>${loopBlock}<p class="hint" style="margin-top:16px">Shortcuts: <kbd>/</kbd> search, <kbd>n</kbd> new issue or event, <kbd>Ctrl</kbd>+<kbd>B</kbd> hide the left sidebar, <kbd>F2</kbd> rename a terminal tab, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> or <kbd>→</kbd> move it, <kbd>Esc</kbd> close.</p><div class="row"><span></span><button data-close class="pri">Close</button></div>`;
-  loadChain()}
-const openSet=()=>{renderSet();$("#sDlg").showModal()};
-$("#setBtn").onclick=openSet;
+  if(!CFG.loop&&setTab==="loop")setTab="repair";
+  const tabs=[...(CFG.loop?[["loop","Loop & Models"]]:[]),["repair","Alert Repair"],["appearance","Appearance"]];
+  const body=setTab==="loop"?`
+    <div class="cfgcard"><div class="cfghead"><span class="cbadge b-acc">Fix</span><h4>Coding chain</h4><small>Diff 1–2 local · 3–4 frontier</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">+ Add fallback</button></div></div>
+    <div class="cfgcard"><div class="cfghead"><span class="cbadge b-vio">Review</span><h4>PR review chains</h4><small>1st pass · 2nd pass escalation</small></div>
+      <label style="margin:4px 0 2px;font-size:12px">1st pass (fast)</label><div id="loopR1Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r1" class="ghost">+ Add 1st pass</button></div>
+      <label style="margin:10px 0 2px;font-size:12px">2nd pass (deep)</label><div id="loopR2Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r2" class="ghost">+ Add 2nd pass</button></div></div>
+    <div class="cfgcard"><div class="cfghead"><span class="cbadge b-warn">Limits</span><h4>Guardrails</h4></div>
+      <div class="row2"><label>Frontier cap / day <input id="loopCap" type="number" min="0" max="100" value="${lu.frontier_daily_limit??5}" title="0 = unlimited"></label>
+      <label>External PRs <select id="loopExt"><option value="private" ${(lu.external_pr_review||"private")==="private"?"selected":""}>Private pre-review</option><option value="comment" ${lu.external_pr_review==="comment"?"selected":""}>Post GitHub comment</option><option value="off" ${lu.external_pr_review==="off"?"selected":""}>Off</option></select></label></div></div>
+    <div class="row"><span class="hint" id="loopCfgMsg" role="status"></span><button type="button" data-loop-save class="pri">Save loop models</button></div>`
+  :setTab==="repair"?`
+    <div class="cfgcard"><div class="cfghead"><span class="cbadge b-ok">Alerts</span><h4>Repair agent chain</h4><small>First answering model wins on quota limit</small></div><div id="chainRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:10px"><button type="button" data-chain-add="repair" class="ghost">+ Add fallback</button><button type="button" data-chain-save class="pri">Save repair chain</button></div><p class="hint" id="chainMsg" role="status" style="margin:6px 0 0"></p></div>`
+  :`<div class="cfgcard"><div class="cfghead"><span class="cbadge b-acc">Theme</span><h4>Display</h4></div>
+      <div class="themerow" style="margin-bottom:10px"><label style="margin-top:0">Theme</label><div class="seg">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button data-theme="${k}" class="${th===k?"on":""}">${l}</button>`).join("")}</div></div>
+      <label style="margin-top:4px">Accent color</label><div class="sw">${swatches(u.accent||"")}</div></div>
+    <div class="cfgcard"><div class="cfghead"><h4>Shortcuts</h4></div>
+      <div class="kbdgrid"><div><span>Search</span><kbd>/</kbd></div><div><span>New issue / event</span><kbd>n</kbd></div><div><span>Toggle sidebar</span><kbd>Ctrl+B</kbd></div><div><span>Rename terminal</span><kbd>F2</kbd></div><div><span>Move tab</span><kbd>Ctrl+Shift+←/→</kbd></div><div><span>Close dialog</span><kbd>Esc</kbd></div></div></div>`;
+  $("#sDlg").innerHTML=`<div class="dtop"><h3>Settings</h3><button data-close class="ghost" aria-label="Close">✕</button></div>
+    <div class="seg stabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" data-stab="${k}" class="${setTab===k?"on":""}" role="tab" aria-selected="${setTab===k}">${l}</button>`).join("")}</div>
+    ${body}`;
+  if(chainModels.agy.length||Object.keys(chainModels.opencode).length)chainPaint();
+  else loadChain()}
+const openSet=(tab)=>{if(tab)setTab=tab;else if(!CFG.loop)setTab="appearance";renderSet();$("#sDlg").showModal()};
+$("#setBtn").onclick=()=>openSet();
 $("#sDlg").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.close!==undefined)return $("#sDlg").close();
+  if(d.stab){syncRows();setTab=d.stab;renderSet();return}
   if(d.chainAdd!==undefined){syncRows();const g=d.chainAdd||"repair",list=g==="repair"?chainRows:loopChains[g];
     const fams=agyFamilies(),m=fams.includes("gemini-4-carbon")?"gemini-4-carbon":(fams[0]||"");
     list.push(g==="fix"&&!list.length?{h:"local",p:"",m:"local-model",t:""}:{h:"opencode",p:"opencode-go",m:(chainModels.opencode?.["opencode-go"]||[])[0]||m,t:""});
