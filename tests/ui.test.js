@@ -868,7 +868,7 @@ test("Phone: bottom bar, new-terminal sheet, buttons never take focus", async ()
   const host = $(".termhost"); ta.focus(); w.eval("render()"); assert.equal($(".termhost"), host); assert.equal(w.document.activeElement, ta);
 });
 
-test("#overview goes to All issues; loop, pull requests and ready issues folded at the bottom", async () => {
+test("#overview goes to All issues; #loop is a dedicated tab with PRs and ready issues", async () => {
   const gh = JSON.parse(JSON.stringify(GH)), rs = gh.owners.flatMap(o => o.repos), shown = rs.find(r => r.issues.length);
   const base = shown.issues[0], hid = rs.find(r => r.full === "demo-user/cache");
   shown.issues = Array.from({ length: 12 }, (_, k) => ({ ...base, n: 500 + k, title: "T" + k, labels: [{ name: "ready", color: "fff" }, ...(k === 11 ? [{ name: "prio:high", color: "f00" }] : [])] }));
@@ -881,8 +881,8 @@ test("#overview goes to All issues; loop, pull requests and ready issues folded 
   assert.strictEqual(p.w.location.hash, "");
   assert.strictEqual(p.d.querySelector("#main h2").textContent, "All issues");
   assert.strictEqual(p.d.querySelector("#views [data-go='@over']"), null);
-  assert.ok(!p.calls.some(c => /agent-prs|overview|\/api\/loop/.test(c.path)), "nothing is read while folded");
-  const d = p.d.querySelector("#loopfold"); d.open = true;
+  assert.ok(!p.calls.some(c => /agent-prs|overview|\/api\/loop/.test(c.path)), "nothing is read while on All issues");
+  p.d.querySelector("#views [data-go='@loop']").click();
   await p.settle(); await p.settle(); await p.settle();
   const m = p.d.querySelector("#loopbody"), txt = m.textContent;
   assert.match(txt, /PR locale/); assert.doesNotMatch(txt, /Hidden PR|Hidden/);

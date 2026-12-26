@@ -1020,7 +1020,8 @@ function renderSide(){
   const n=visRepos().reduce((a,x)=>a+x.r.open,0),dr=dirtyRepos().length,ny=gh?needs().n:0;
   setHTML($("#views"),`<div class="nav ${cur==="@all"?"on":""}" data-go="@all" role="link" tabindex="0" ${cur==="@all"?'aria-current="page"':""}><span>${si("list")}<span><span class="long">All issues</span><span class="short">Issues</span></span></span>${gh?`<span class="cnts"><span class="tot" title="${n} open issues">${n}</span>${ny?`<small class="has" title="${ny} need you: overdue or due within 7 days, to review, or failing CI" aria-label="${ny} need you">${ny}</small>`:""}</span>`:""}</div>
   <div class="nav ${cur==="@cal"?"on":""}" data-go="@cal" role="link" tabindex="0" ${cur==="@cal"?'aria-current="page"':""}><span>${si("cal")}Calendar</span></div>
-  ${TS.length||isPhone()&&termOK?(()=>{const w=TS.filter(s=>s.state==="wait").length;return `<div class="nav ${cur==="@term"?"on":""}" data-go="@term" role="link" tabindex="0" ${cur==="@term"?'aria-current="page"':""} title="Terminals open on this PC, all projects" aria-label="Terminals, ${TS.length} open${w?`, an agent is waiting in ${w}`:""}"><span>${si("term")}Terminals</span>${TS.length?`<span class="cnts"><span class="tot" title="${TS.length} open">${TS.length}</span>${w?`<small class="wait">${w}</small>`:""}</span>`:""}</div>`})():""}
+  ${(()=>{const wt=workTerms(),w=wt.filter(s=>s.state==="wait").length;return wt.length||isPhone()&&termOK?`<div class="nav ${cur==="@term"?"on":""}" data-go="@term" role="link" tabindex="0" ${cur==="@term"?'aria-current="page"':""} title="Working terminals open on this PC" aria-label="Terminals, ${wt.length} open${w?`, an agent is waiting in ${w}`:""}"><span>${si("term")}Terminals</span>${wt.length?`<span class="cnts"><span class="tot" title="${wt.length} open">${wt.length}</span>${w?`<small class="wait">${w}</small>`:""}</span>`:""}</div>`:""})()}
+  ${CFG.loop?(()=>{const rp=repairTerms().length;return `<div class="nav ${cur==="@loop"?"on":""}" data-go="@loop" role="link" tabindex="0" ${cur==="@loop"?'aria-current="page"':""} title="Automated issue loop, projects, model chains and alert repairs"><span>${si("gear")}<span><span class="long">Agent loop</span><span class="short">Loop</span></span></span>${rp?`<span class="cnts"><small class="wait" title="${rp} alert repair terminal(s)">${rp}</small></span>`:""}</div>`})():""}
   ${dr?`<div class="nav ${cur==="@push"?"on":""}" data-go="@push" role="link" tabindex="0" title="Repos cloned on this PC with changes or commits not pushed yet"><span>${si("push")}To push</span><small>${dr}</small></div>`:""}${isPhone()?`
   <div class="nav ph ${/^[ro]:/.test(cur)?"on":""}" data-pnav role="button" tabindex="0" aria-expanded="${$("aside").classList.contains("open")}" aria-controls="navMore"><span>${si("menu")}Projects</span></div>`:""}`);
   if(!gh){$("#tree").innerHTML=`<p class="hint" style="padding:10px">${ghErr?"GitHub is not responding.":"Loading GitHub…"}</p>`;return}
@@ -1085,12 +1086,12 @@ function setNav(o){$("aside").classList.toggle("open",o);$("#menuBtn").setAttrib
   else if(isPhone()&&window.CloseWatcher&&!navW){navW=new CloseWatcher();navW.onclose=()=>{navW=null;setNav(false)}}}
 const closeNav=()=>setNav(false);
 $("#menuBtn").onclick=e=>{e.stopPropagation();setNav(!$("aside").classList.contains("open"))};
-function go(v,rep){if(v==="@cal")calJump="";if(MIC.st==="rec"||MIC.st==="start")micStop();const prev=cur;if($("aside").classList.contains("open"))closeNav();cur=v;try{localStorage.cur=v}catch{}const h=v==="@cal"?calHash():v==="@push"?"#to-push":v==="@term"?"#terminals":v.startsWith("o:")?"#org:"+v.slice(2):v.startsWith("r:")?"#"+v.slice(2)+(repoTab[v.slice(2)]==="term"?"/terminal":""):"";if(location.hash!==h)history[isPhone()&&!rep&&prev!==v&&ready?"pushState":"replaceState"](null,"",location.pathname+h);render();$("#main").scrollTop=0;scrollTo(0,0)}
+function go(v,rep){if(v==="@cal")calJump="";if(MIC.st==="rec"||MIC.st==="start")micStop();const prev=cur;if($("aside").classList.contains("open"))closeNav();cur=v;try{localStorage.cur=v}catch{}const h=v==="@cal"?calHash():v==="@push"?"#to-push":v==="@term"?"#terminals":v==="@loop"?"#loop":v.startsWith("o:")?"#org:"+v.slice(2):v.startsWith("r:")?"#"+v.slice(2)+(repoTab[v.slice(2)]==="term"?"/terminal":""):"";if(location.hash!==h)history[isPhone()&&!rep&&prev!==v&&ready?"pushState":"replaceState"](null,"",location.pathname+h);render();$("#main").scrollTop=0;scrollTo(0,0)}
 addEventListener("hashchange",()=>{
   const a=document.activeElement;if(a?.matches?.(".tcomp textarea, .tchat textarea"))a.blur();
-  const v=fromHash();if(v!==cur)go(v,true);else if(v==="@cal"||v==="@term"||v.startsWith("r:"))render()});
+  const v=fromHash();if(v!==cur)go(v,true);else if(v==="@cal"||v==="@term"||v==="@loop"||v.startsWith("r:"))render()});
 const OLDH=h=>{const A=CFG.aliases||{},p=h.split("/");if(A[p[0]])p[0]=A[p[0]];if(p[0]==="calendar"&&A[p[1]])p[1]=A[p[1]];return p.join("/")};
-const fromHash=()=>{let h=decodeURIComponent(location.hash.slice(1));const nh=OLDH(h);if(nh!==h){h=nh;history.replaceState(null,"",location.pathname+"#"+h)}if(/^calendar(\/|$)/.test(h)){calFromHash(h);return "@cal"}if(h==="to-push")return "@push";if(h==="overview"){history.replaceState(null,"",location.pathname);return "@all"}if(h==="terminals"||/^terminals\/t[0-9a-f]{8}$/.test(h)){const t=h.split("/")[1];if(t)termSel[""]=t;return "@term"}
+const fromHash=()=>{let h=decodeURIComponent(location.hash.slice(1));const nh=OLDH(h);if(nh!==h){h=nh;history.replaceState(null,"",location.pathname+"#"+h)}if(/^calendar(\/|$)/.test(h)){calFromHash(h);return "@cal"}if(h==="to-push")return "@push";if(h==="loop")return "@loop";if(h==="overview"){history.replaceState(null,"",location.pathname);return "@all"}if(h==="terminals"||/^terminals\/t[0-9a-f]{8}$/.test(h)){const t=h.split("/")[1];if(t)termSel[""]=t;return "@term"}
   const m=h.match(/^([\w.-]+\/[\w.-]+)\/terminal(?:\/(t[0-9a-f]{8}))?$/);if(m){repoTab[m[1]]="term";if(m[2])termSel[m[1]]=m[2];return "r:"+m[1]}
   if(/^[\w.-]+\/[\w.-]+$/.test(h)){repoTab[h]="tickets";return "r:"+h}const mo=h.match(/^org:([\w.-]+)$/);if(mo)return "o:"+mo[1];return "@all"};
 
@@ -1197,7 +1198,7 @@ function renderAll(){
   const nr=oo?oo.repos.filter(r=>!hidR(r)).length:0;
   $("#main").innerHTML=`<div class="head"><h2>${ttl}</h2>${oo?`<a class="ib" href="https://github.com/${esc(oo.login)}" target="_blank" rel="noopener" title="View on GitHub" aria-label="View on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true">${IC.github}</svg></a>`:""}<button class="ghost" data-newrepo title="Create a GitHub repository in one of your accounts or organizations">+ New repository</button><button class="pri" data-new title="New issue (press n)">+ New issue</button></div>
   <p class="sub"><span>${oo?`${nr} project${nr!==1?"s":""} · GitHub`:"GitHub"}</span><span id="fresh"></span>${weekStats()}</p>${errBox()}${gh?viewSeg(kb):""}
-  <div class="cols all ${kb?"k":""}"><div>${!gh?`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`:focusBlock()+(kb?filters(issues,!ow)+boardAll():ow?filters(issues,false)+`<div id="res">${allList()}</div>`:fullList(issues,true))}${ow?"":loopFold()}</div>
+  <div class="cols all ${kb?"k":""}"><div>${!gh?`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`:focusBlock()+(kb?filters(issues,!ow)+boardAll():ow?filters(issues,false)+`<div id="res">${allList()}</div>`:fullList(issues,true))}</div>
   ${kb?"":`<div class="side"><div class="daybox">${agendaSec()}</div></div>`}</div>`;
   freshLbl();
 }
@@ -1284,7 +1285,69 @@ function loopSw(full,small){if(!CFG.loop)return "";const s=loopOf(full);
   const t=(s.lock&&s.lock!==s.why?s.why+" · "+s.lock:s.why)+(s.on?" · the agent fixes its issues and opens pull requests":"");
   return `<button class="loopsw${small?" s":""}" role="switch" aria-checked="${s.on}" data-loop="${esc(full)}" ${s.lock?"disabled":""} title="${esc(t)}" aria-label="Agent loop for ${esc(full)}">${small?"<i></i>":`<i></i>Agent loop<small>${s.on?(s.mode==="pr-only"?"PR only":"On"):"Off"}</small>`}</button>`}
 function loopToggle(full){const s=loopOf(full);if(!s||s.lock)return;loopModeSet(full,s.on?"off":(s.v.manual_merge?"pr-only":"auto-merge"))}
-function loopPaint(){if(cur.startsWith("r:")){const b=$("#loopsw");if(b)b.innerHTML=loopSw(cur.slice(2))}const e=$("#loopbody");if(e&&OV.open&&!busy())e.innerHTML=loopBody()}
+let loopTab="activity";
+function renderLoop(){
+  prsLoad();loopLoad();
+  const rp=repairTerms();
+  const tabs=[["activity","Activity"],["projects","Projects"],["models","Models & Fallbacks"],["repairs","Alert Repairs"+(rp.length?` (${rp.length})`:"")]];
+  let body="";
+  if(loopTab==="activity"){
+    const vis=new Set(visRepos().map(x=>x.r.full));
+    const rd=visRepos().flatMap(x=>x.r.issues).filter(i=>i.labels.some(l=>l.name.toLowerCase()===READY)).sort((a,b)=>prioRank(a)-prioRank(b)||(dueOf(a)||"9999").localeCompare(dueOf(b)||"9999")||b.updated.localeCompare(a.updated));
+    const prs=OV.prs?.filter(p=>vis.has(p.repo));
+    const ext=(LOOP.d?.loop?.external_prs||[]);
+    const extBox=ext.length?`<section class="daybox"><h3>External pull requests <small class="pill">${ext.length}</small></h3>${ext.map(p=>`<div class="ovpr"><div class="prow"><span class="tag v-${esc(p.verdict)}">${esc(p.verdict.replace(/_/g," "))}</span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a><small>${esc(p.repo)} #${p.number} · @${esc(p.author)}</small></div><p class="hint">${esc(p.summary||"")}</p>${(p.findings||[]).length?`<ul>${p.findings.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}${p.draft_reply?`<details><summary>Draft reply</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.draft_reply)}</pre></details>`:""}</div>`).join("")}</section>`:"";
+    body=`<section class="daybox" id="loopsec">${loopStatsOnly()}</section>
+      <section class="daybox"><h3>Pull requests by the agent <small class="pill">${prs?prs.length:"…"}</small></h3>${OV.prErr?`<p class="hint">Could not be read: ${esc(OV.prErr)}</p>`:""}${prs?prs.map(ovPr).join("")||'<p class="hint">None to review.</p>':""}</section>
+      ${extBox}
+      <section class="daybox"><h3>Top 10 ready issues <small class="pill">${gh?rd.length>10?`10 of ${rd.length}`:rd.length:"…"}</small></h3>${gh?rd.slice(0,10).map(i=>issRow(i,i.repo,true)).join("")||`<p class="hint">No “${READY}” issue yet.</p>`:`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`}</section>`;
+  }else if(loopTab==="projects"){
+    body=`<section class="daybox" id="loopsec">${loopProjectsOnly()}</section>`;
+  }else if(loopTab==="models"){
+    const lu=db.ui.loop||{};
+    body=`<div id="loopModelsBox">
+      <div class="cfgcard"><div class="cfghead"><span class="cbadge b-acc">Fix</span><h4>Coding chain</h4><small>Diff 1–2 local · 3–4 frontier</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">+ Add fallback</button></div></div>
+      <div class="cfgcard"><div class="cfghead"><span class="cbadge b-vio">Review</span><h4>PR review chains</h4><small>1st pass · 2nd pass escalation</small></div>
+        <label style="margin:4px 0 2px;font-size:12px">1st pass (fast)</label><div id="loopR1Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r1" class="ghost">+ Add 1st pass</button></div>
+        <label style="margin:10px 0 2px;font-size:12px">2nd pass (deep)</label><div id="loopR2Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r2" class="ghost">+ Add 2nd pass</button></div></div>
+      <div class="cfgcard"><div class="cfghead"><span class="cbadge b-warn">Limits</span><h4>Guardrails</h4></div>
+        <div class="row2"><label>Frontier cap / day <input id="loopCap" type="number" min="0" max="100" value="${lu.frontier_daily_limit??5}" title="0 = unlimited"></label>
+        <label>External PRs <select id="loopExt"><option value="private" ${(lu.external_pr_review||"private")==="private"?"selected":""}>Private pre-review</option><option value="comment" ${lu.external_pr_review==="comment"?"selected":""}>Post GitHub comment</option><option value="off" ${lu.external_pr_review==="off"?"selected":""}>Off</option></select></label></div></div>
+      <div class="row" style="margin:10px 0 20px"><span class="hint" id="loopCfgMsg" role="status"></span><button type="button" data-loop-save class="pri">Save loop models</button></div>
+      <div class="cfgcard"><div class="cfghead"><span class="cbadge b-ok">Alerts</span><h4>Alert repair chain</h4><small>First answering model wins on quota limit</small></div><div id="chainRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:10px"><button type="button" data-chain-add="repair" class="ghost">+ Add fallback</button><button type="button" data-chain-save class="pri">Save repair chain</button></div><p class="hint" id="chainMsg" role="status" style="margin:6px 0 0"></p></div>
+    </div>`;
+  }else{
+    body=`<section class="daybox"><h3>Alert repair terminals <small class="pill">${rp.length}</small></h3>
+      <p class="hint">Repair agents launched by failed routines stay here so they never clutter your working Terminals tab.</p>
+      ${rp.length?rp.map(s=>`<div class="lrow">${tdot(tstate(s),tWho(s))}<a href="#terminals/${esc(s.id)}">${esc(s.name||s.id)}</a><small>${esc(s.repo||"")}</small><button type="button" class="danger" data-tkill="${esc(s.id)}">Close</button></div>`).join(""):'<p class="hint">No alert repair running right now.</p>'}
+    </section>`;
+  }
+  $("#main").innerHTML=`<div class="head"><h2>Agent loop</h2><button type="button" class="ghost" data-loopre>Refresh</button></div>
+    <div class="seg stabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" data-ltab="${k}" class="${loopTab===k?"on":""}" role="tab" aria-selected="${loopTab===k}">${l}</button>`).join("")}</div>
+    <div id="loopbody">${body}</div>`;
+  if(loopTab==="models"){if(chainModels.agy.length||Object.keys(chainModels.opencode).length)chainPaint();else loadChain()}
+}
+function loopStatsOnly(){const d=LOOP.d,b=d?.loop;
+  if(!d)return `<h3>Status</h3>${LOOP.err?`<p class="hint">Could not be read: ${esc(LOOP.err)} <button class="ghost" data-loopre>Retry</button></p>`:'<p class="hint">Loading…</p>'}`;
+  const rs=visRepos().map(x=>x.r.full).map(f=>[f,loopOf(f)]).filter(([,s])=>s),on=rs.filter(([,s])=>s.on),p=b.last_run,pr=b.prs||{};
+  const t=x=>x?new Date(x).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"}):"–";
+  return `<h3>Status <small class="pill" style="background:var(--okb);color:var(--ok)">${on.length} active</small></h3>
+  <div class="lstat"><span class="${p?.running?"run":""}" title="${p?.running?"Pass running since this time":"Last pass ended "+t(p?.ended)}"><b>${p?.running?"Running":t(p?.ended)}</b>${p?.running?"since "+t(p.started):"last pass"}</span>
+  <span class="${b.candidates?"st-acc":""}" title="${esc((b.candidate_list||[]).join(", ")||"No issue left to try")}"><b>${b.candidates}</b>issues to try</span>
+  <span class="st-acc" title="Frontier model attempts used today vs daily cap"><b>${b.frontier_used_today??0}/${b.frontier_daily_limit??5}</b>frontier today</span>
+  <span class="${pr.merged?"st-ok":""}"><b>${pr.merged??"–"}</b>merged · 7d</span>
+  <span><b>${pr.closed??"–"}</b>closed · 7d</span>
+  <span class="${b.week?.rejected?"st-bad":""}"><b>${b.week?.rejected??"–"}</b>refused · 7d</span>
+  ${pr.needs_approval?`<span class="st-warn"><b>${pr.needs_approval}</b>need GO</span>`:""}</div>`}
+function loopProjectsOnly(){const d=LOOP.d;
+  if(!d)return `<h3>Projects</h3>${LOOP.err?`<p class="hint">Could not be read: ${esc(LOOP.err)}</p>`:'<p class="hint">Loading…</p>'}`;
+  const rs=visRepos().map(x=>x.r.full).map(f=>[f,loopOf(f)]).filter(([,s])=>s),on=rs.filter(([,s])=>s.on),off=rs.filter(([,s])=>!s.on);
+  const caps=s=>{const t=s.v.tools||{};return (t.graphify?'<span class="vtag cap" title="graphify code graph injected into fix brief">Graph</span>':"")+(t.ui_check?'<span class="vtag cap-ok" title="Automated UI / shots check enabled">UI</span>':"")+(t.browser_profile?`<span class="vtag cap" title="browser-agents profile: ${esc(t.browser_profile)}">Jev</span>`:"")};
+  const row=([f,s])=>`<div class="lrow"><a href="#${esc(f)}">${esc(f)}</a><span class="vtag ${s.v.private===false?"pub":""}">${s.v.private===false?"Public":"Private"}</span>${caps(s)}<small title="${esc(s.why)}">${esc(s.why)}</small>${s.v.candidates?`<span class="pill">${s.v.candidates} next</span>`:""}${s.on&&!s.lock?`<input class="lbase" data-loop-base="${esc(f)}" value="${esc(s.base||"")}" placeholder="default" title="Target base branch (e.g. develop for MEP repos)">`:""}<select class="lmode m-${esc(s.mode)}" data-loop-mode="${esc(f)}" ${s.lock?"disabled":""} aria-label="Loop mode for ${esc(f)}"><option value="off" ${s.mode==="off"?"selected":""}>Off</option><option value="auto-merge" ${s.mode==="auto-merge"?"selected":""}>Auto-merge</option><option value="pr-only" ${s.mode==="pr-only"?"selected":""}>PR only (MEP)</option></select></div>`;
+  return `<h3>Projects <small class="pill" style="background:var(--okb);color:var(--ok)">${on.length} active</small></h3>
+  <details class="lgrp" open><summary>In the loop · ${on.length}</summary>${on.map(row).join("")||'<p class="hint">None.</p>'}</details>
+  <details class="lgrp" open><summary>Left out · ${off.length}</summary>${off.map(row).join("")||'<p class="hint">None.</p>'}</details>`}
+function loopPaint(){if(cur.startsWith("r:")){const b=$("#loopsw");if(b)b.innerHTML=loopSw(cur.slice(2))}if(cur==="@loop"&&loopTab!=="models"&&!busy())renderLoop()}
 function loopSec(){const d=LOOP.d,b=d?.loop;
   if(!d)return `<h3>Agent loop</h3>${LOOP.err?`<p class="hint">Could not be read: ${esc(LOOP.err)} <button class="ghost" data-loopre>Retry</button></p>`:'<p class="hint">Loading…</p>'}`;
   const rs=visRepos().map(x=>x.r.full).map(f=>[f,loopOf(f)]).filter(([,s])=>s),on=rs.filter(([,s])=>s.on),off=rs.filter(([,s])=>!s.on),p=b.last_run,pr=b.prs||{};
@@ -1858,7 +1921,10 @@ async function loadHosts(){
 let tDrag=null,tRen=null,tClk={},tOrd=null,tOrdQ=[],tSoft=0;
 const TM=new Map();
 const enc={encode:s=>new TextEncoder().encode(s)};
-const repoTerms=full=>full?TS.filter(s=>s.repo===full):TS;
+const isRepairTerm=s=>/^(repair|réparation)\b/i.test((s?.name||"").trim());
+const workTerms=()=>TS.filter(s=>!isRepairTerm(s));
+const repairTerms=()=>TS.filter(isRepairTerm);
+const repoTerms=full=>full?TS.filter(s=>s.repo===full&&!isRepairTerm(s)):workTerms();
 const TERM_HOME="~/repos";
 const tRepo=full=>full===TERM_HOME?TERM_HOME:rName(full);
 const tProj=s=>s.repo===TERM_HOME||!s.name?"":tRepo(s.repo)+" · ";
@@ -2715,7 +2781,7 @@ function render(){
   if(isPhone()&&termOK&&cur.startsWith("r:")&&repoTab[cur.slice(2)]==="term"&&repoTerms(cur.slice(2)).length){const f=cur.slice(2);repoTab[f]="tickets";
     termSel[""]=repoTerms(f).some(s=>s.id===termSel[f])?termSel[f]:repoTerms(f).at(-1).id;cur="@term";shown=cur;history.replaceState(null,"",location.pathname+"#terminals");renderSide();$("#main").className="tm tmall"}
   if(cur==="@term"&&termOK===false)cur="@all";
-  if(cur==="@cal")renderCal();else if(cur==="@push")renderPush();else if(cur==="@term")renderTerms();else if(cur.startsWith("r:"))renderRepo();else renderAll();
+  if(cur==="@cal")renderCal();else if(cur==="@push")renderPush();else if(cur==="@term")renderTerms();else if(cur==="@loop")renderLoop();else if(cur.startsWith("r:"))renderRepo();else renderAll();
   if(q&&cur===was&&$("#quick")){$("#qTitle").value=q.t;$("#qDue").value=q.d;$("#qAut").value=q.a;$("#qDueB").textContent=dueLabel(q.d);$("#qDueB").classList.toggle("on",!!q.d)}
   back();
 }
@@ -2745,7 +2811,16 @@ $("#main").onclick=e=>{
   if(t.closest("select"))return;
   if(b?.dataset.edit!==undefined){editMode=true;renderSide();$("aside").classList.add("open");return}
   if(b?.dataset.loop!==undefined)return loopToggle(b.dataset.loop);
-  if(b?.dataset.loopCfg!==undefined)return openSet("loop");
+  if(b?.dataset.ltab){syncRows();loopTab=b.dataset.ltab;return renderLoop()}
+  if(b?.dataset.chainAdd!==undefined){syncRows();const g=b.dataset.chainAdd||"repair",list=g==="repair"?chainRows:loopChains[g];
+    const fams=agyFamilies(),m=fams.includes("gemini-4-carbon")?"gemini-4-carbon":(fams[0]||"");
+    list.push(g==="fix"&&!list.length?{h:"local",p:"",m:"local-model",t:""}:{h:"opencode",p:"opencode-go",m:(chainModels.opencode?.["opencode-go"]||[])[0]||m,t:""});
+    chainPaint();return}
+  if(b?.dataset.chainSave!==undefined){saveChain();return}
+  if(b?.dataset.loopSave!==undefined){saveLoopCfg();return}
+  if(b?.dataset.chainDel!==undefined||b?.dataset.chainUp!==undefined||b?.dataset.chainDown!==undefined){syncRows();const g=b.dataset.cg||"repair",list=g==="repair"?chainRows:loopChains[g],i=+(b.dataset.chainDel??b.dataset.chainUp??b.dataset.chainDown);
+    if(b.dataset.chainDel!==undefined)list.splice(i,1);else{const j=i+(b.dataset.chainUp!==undefined?-1:1);[list[i],list[j]]=[list[j],list[i]]}chainPaint();return}
+  if(b?.dataset.loopCfg!==undefined){loopTab="models";return go("@loop")}
   if(b?.dataset.loopre!==undefined){b.disabled=true;return loopLoad(true)}
   const row=t.closest(".iss");
   if(b?.dataset.close!==undefined&&row)return closeIssue(row.dataset.repo,+row.dataset.i,"completed");
@@ -2775,6 +2850,11 @@ $("#main").onchange=e=>{const s=e.target;if(s.id==="qDue"){const b=$("#qDueB");b
   if(s.id==="sortBy"){sortBy=s.value;try{localStorage.sortBy=sortBy}catch{}s.blur();return render()}
   if(s.dataset.loopMode!==undefined){loopModeSet(s.dataset.loopMode,s.value);return}
   if(s.dataset.loopBase!==undefined){loopBaseSet(s.dataset.loopBase,s.value);toast("Base branch saved.");return}
+  if(s.dataset.chainH!==undefined||s.dataset.chainP!==undefined){syncRows();
+    const row=s.closest(".chainrow"),g=row?.dataset.cg||"repair",list=g==="repair"?chainRows:loopChains[g];
+    const i=+(s.dataset.chainH??s.dataset.chainP),r=list[i];if(!r)return;
+    if(s.dataset.chainH!==undefined){r.h=s.value;if(r.h==="opencode"&&!r.p)r.p="opencode-go";if(r.h==="local"){r.p="";r.t=""}}else r.p=s.value;
+    const ms=modelsFor(r);if(!ms.includes(r.m))r.m=ms[0]||"";chainPaint();return}
   if(s.dataset.grp){s.blur();setGroup(s.dataset.repo,+s.dataset.n,s.dataset.grp,s.value)}};
 $("#main").oninput=e=>{const t=e.target;
   if(t.id==="q"){filt.q=t.value;relist()}
@@ -2870,51 +2950,21 @@ function saveLoopCfg(){syncRows();const l=db.ui.loop;
   if(cap)l.frontier_daily_limit=Math.max(0,parseInt(cap.value||"5",10)||0);
   if(ext)l.external_pr_review=ext.value||"private";
   save();const m=$("#loopCfgMsg");if(m)m.textContent="Saved. Active on next loop pass.";loopLoad(true)}
-function renderSet(){const u=db.ui,th=u.theme||"auto",lu=u.loop||{};
-  if(!CFG.loop&&setTab==="loop")setTab="repair";
-  const tabs=[...(CFG.loop?[["loop","Loop & Models"]]:[]),["repair","Alert Repair"],["appearance","Appearance"]];
-  const body=setTab==="loop"?`
-    <div class="cfgcard"><div class="cfghead"><span class="cbadge b-acc">Fix</span><h4>Coding chain</h4><small>Diff 1–2 local · 3–4 frontier</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">+ Add fallback</button></div></div>
-    <div class="cfgcard"><div class="cfghead"><span class="cbadge b-vio">Review</span><h4>PR review chains</h4><small>1st pass · 2nd pass escalation</small></div>
-      <label style="margin:4px 0 2px;font-size:12px">1st pass (fast)</label><div id="loopR1Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r1" class="ghost">+ Add 1st pass</button></div>
-      <label style="margin:10px 0 2px;font-size:12px">2nd pass (deep)</label><div id="loopR2Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r2" class="ghost">+ Add 2nd pass</button></div></div>
-    <div class="cfgcard"><div class="cfghead"><span class="cbadge b-warn">Limits</span><h4>Guardrails</h4></div>
-      <div class="row2"><label>Frontier cap / day <input id="loopCap" type="number" min="0" max="100" value="${lu.frontier_daily_limit??5}" title="0 = unlimited"></label>
-      <label>External PRs <select id="loopExt"><option value="private" ${(lu.external_pr_review||"private")==="private"?"selected":""}>Private pre-review</option><option value="comment" ${lu.external_pr_review==="comment"?"selected":""}>Post GitHub comment</option><option value="off" ${lu.external_pr_review==="off"?"selected":""}>Off</option></select></label></div></div>
-    <div class="sfoot"><span class="hint" id="loopCfgMsg" role="status"></span><button type="button" data-loop-save class="pri">Save loop models</button></div>`
-  :setTab==="repair"?`
-    <div class="cfgcard"><div class="cfghead"><span class="cbadge b-ok">Alerts</span><h4>Repair agent chain</h4><small>First answering model wins on quota limit</small></div><div id="chainRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:10px"><button type="button" data-chain-add="repair" class="ghost">+ Add fallback</button><button type="button" data-chain-save class="pri">Save repair chain</button></div><p class="hint" id="chainMsg" role="status" style="margin:6px 0 0"></p></div>`
-  :`<div class="cfgcard"><div class="cfghead"><span class="cbadge b-acc">Theme</span><h4>Display</h4></div>
+function renderSet(){const u=db.ui,th=u.theme||"auto";
+  $("#sDlg").innerHTML=`<div class="dtop"><h3>Settings</h3><button data-close class="ghost" aria-label="Close">✕</button></div>
+    <div class="cfgcard" style="margin-top:10px"><div class="cfghead"><span class="cbadge b-acc">Theme</span><h4>Display</h4></div>
       <div class="themerow" style="margin-bottom:10px"><label style="margin-top:0">Theme</label><div class="seg">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button data-theme="${k}" class="${th===k?"on":""}">${l}</button>`).join("")}</div></div>
       <label style="margin-top:4px">Accent color</label><div class="sw">${swatches(u.accent||"")}</div></div>
     <div class="cfgcard"><div class="cfghead"><h4>Shortcuts</h4></div>
       <div class="kbdgrid"><div><span>Search</span><kbd>/</kbd></div><div><span>New issue / event</span><kbd>n</kbd></div><div><span>Toggle sidebar</span><kbd>Ctrl+B</kbd></div><div><span>Rename terminal</span><kbd>F2</kbd></div><div><span>Move tab</span><kbd>Ctrl+Shift+←/→</kbd></div><div><span>Close dialog</span><kbd>Esc</kbd></div></div></div>`;
-  $("#sDlg").innerHTML=`<div class="dtop"><h3>Settings</h3><button data-close class="ghost" aria-label="Close">✕</button></div>
-    <div class="seg stabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" data-stab="${k}" class="${setTab===k?"on":""}" role="tab" aria-selected="${setTab===k}">${l}</button>`).join("")}</div>
-    ${body}`;
-  if(chainModels.agy.length||Object.keys(chainModels.opencode).length)chainPaint();
-  else loadChain()}
-const openSet=(tab)=>{if(tab)setTab=tab;else if(!CFG.loop)setTab="appearance";renderSet();$("#sDlg").showModal()};
+}
+const openSet=()=>{renderSet();$("#sDlg").showModal()};
 $("#setBtn").onclick=()=>openSet();
 $("#sDlg").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.close!==undefined)return $("#sDlg").close();
-  if(d.stab){syncRows();setTab=d.stab;renderSet();return}
-  if(d.chainAdd!==undefined){syncRows();const g=d.chainAdd||"repair",list=g==="repair"?chainRows:loopChains[g];
-    const fams=agyFamilies(),m=fams.includes("gemini-4-carbon")?"gemini-4-carbon":(fams[0]||"");
-    list.push(g==="fix"&&!list.length?{h:"local",p:"",m:"local-model",t:""}:{h:"opencode",p:"opencode-go",m:(chainModels.opencode?.["opencode-go"]||[])[0]||m,t:""});
-    chainPaint();return}
-  if(d.chainSave!==undefined){saveChain();return}
-  if(d.loopSave!==undefined){saveLoopCfg();return}
-  if(d.chainDel!==undefined||d.chainUp!==undefined||d.chainDown!==undefined){syncRows();const g=d.cg||"repair",list=g==="repair"?chainRows:loopChains[g],i=+(d.chainDel??d.chainUp??d.chainDown);
-    if(d.chainDel!==undefined)list.splice(i,1);else{const j=i+(d.chainUp!==undefined?-1:1);[list[i],list[j]]=[list[j],list[i]]}chainPaint();return}
   if(d.theme){db.ui.theme=d.theme;$("#sDlg").querySelectorAll("[data-theme]").forEach(x=>x.classList.toggle("on",x.dataset.theme===d.theme))}
   else if(d.c!==undefined){db.ui.accent=d.c;$("#sDlg").querySelectorAll(".sw [data-c]").forEach(x=>x.classList.toggle("on",x.dataset.c===d.c))}
   else return;save();applyUI()};
-$("#sDlg").addEventListener("change",e=>{const hs=e.target.closest("[data-chain-h]"),ps=e.target.closest("[data-chain-p]");if(!hs&&!ps)return;syncRows();
-  const row=e.target.closest(".chainrow"),g=row?.dataset.cg||"repair",list=g==="repair"?chainRows:loopChains[g];
-  const sel=hs||ps,i=+(sel.dataset.chainH??sel.dataset.chainP),r=list[i];if(!r)return;
-  if(hs){r.h=hs.value;if(r.h==="opencode"&&!r.p)r.p="opencode-go";if(r.h==="local"){r.p="";r.t=""}}else r.p=ps.value;
-  const ms=modelsFor(r);if(!ms.includes(r.m))r.m=ms[0]||"";chainPaint()});
 
 const CU={d:null};
 function cuPaint(){const el=$("#cu");if(!el)return;const d=CU.d,fmt=n=>Math.round(n)+"%";
