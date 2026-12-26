@@ -163,7 +163,7 @@ button.tag.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:
 .cols>.side{position:sticky;top:16px}
 @container main (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.cols>.side{position:static}}
 .lgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
-.lgridm{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:18px;align-items:start}
+.lgridm{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:18px;align-items:start}
 .lgridm>.lcolr{position:sticky;top:16px}
 @container main (max-width:960px){.lgrid2,.lgridm{grid-template-columns:minmax(0,1fr)}.lgridm>.lcolr{position:static}}
 .fside{display:flex;flex-direction:column;gap:10px}
@@ -1349,13 +1349,13 @@ function renderLoop(){
         <div class="cfgcard"><div class="cfghead"><span class="cbadge b-vio">Review</span><h4>PR review chains</h4><small>1st pass · 2nd pass escalation</small></div>
           <label style="margin:4px 0 2px;font-size:12px">1st pass (fast)</label><div id="loopR1Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r1" class="ghost">+ Add 1st pass</button></div>
           <label style="margin:10px 0 2px;font-size:12px">2nd pass (deep)</label><div id="loopR2Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r2" class="ghost">+ Add 2nd pass</button></div></div>
+        <div class="cfgcard"><div class="cfghead"><span class="cbadge b-ok">Alerts</span><h4>Alert repair chain</h4><small>Headless + Hermes Telegram</small></div><div id="chainRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:10px"><button type="button" data-chain-add="repair" class="ghost">+ Add fallback</button><button type="button" data-chain-save class="pri">Save repair chain</button></div><p class="hint" id="chainMsg" role="status" style="margin:6px 0 0"></p></div>
       </div>
       <div class="lcolr">
         <div class="cfgcard"><div class="cfghead"><span class="cbadge b-warn">Limits</span><h4>Guardrails</h4></div>
-          <div class="row2"><label>Frontier cap / day <input id="loopCap" type="number" min="0" max="100" value="${lu.frontier_daily_limit??5}" title="0 = unlimited"></label>
-          <label>External PRs <select id="loopExt"><option value="private" ${(lu.external_pr_review||"private")==="private"?"selected":""}>Private pre-review</option><option value="comment" ${lu.external_pr_review==="comment"?"selected":""}>Post GitHub comment</option><option value="off" ${lu.external_pr_review==="off"?"selected":""}>Off</option></select></label></div>
-          <div class="row" style="margin-top:12px"><span class="hint" id="loopCfgMsg" role="status"></span><button type="button" data-loop-save class="pri">Save loop models</button></div></div>
-        <div class="cfgcard"><div class="cfghead"><span class="cbadge b-ok">Alerts</span><h4>Alert repair chain</h4><small>Headless + Hermes Telegram</small></div><div id="chainRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:10px"><button type="button" data-chain-add="repair" class="ghost">+ Add fallback</button><button type="button" data-chain-save class="pri">Save repair chain</button></div><p class="hint" id="chainMsg" role="status" style="margin:6px 0 0"></p></div>
+          <div class="fside" style="gap:10px"><label style="margin:0;font-size:12.5px;color:var(--muted)">Frontier cap / day <input id="loopCap" type="number" min="0" max="100" value="${lu.frontier_daily_limit??5}" title="0 = unlimited" style="margin-top:4px"></label>
+          <label style="margin:0;font-size:12.5px;color:var(--muted)">External PRs <select id="loopExt" style="margin-top:4px"><option value="private" ${(lu.external_pr_review||"private")==="private"?"selected":""}>Private pre-review</option><option value="comment" ${lu.external_pr_review==="comment"?"selected":""}>Post GitHub comment</option><option value="off" ${lu.external_pr_review==="off"?"selected":""}>Off</option></select></label></div>
+          <div class="row" style="margin-top:14px"><button type="button" data-loop-save class="pri" style="width:100%">Save loop models</button></div><p class="hint" id="loopCfgMsg" role="status" style="margin:6px 0 0"></p></div>
       </div>
     </div>`;
   }else{
