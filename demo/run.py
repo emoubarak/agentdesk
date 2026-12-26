@@ -54,8 +54,22 @@ REPOS = [
 ]
 TREE = {"viewer": "demo", "owners": [{"login": "demo", "name": "demo", "me": True, "avatar": "", "canCreate": True, "repos": REPOS}],
         "prs": [], "at": int(time.time() * 1000)}
+NOW = int(time.time())
+DEMO_TERMS = [
+    {"id": "tdemo0001", "repo": "demo/web-shop", "kind": "opencode", "agent": "opencode", "name": "web-shop #12",
+     "created": NOW - 900, "state": "busy", "t": NOW - 30, "msg": "Running checkout tests", "unseen": False, "host": ""},
+    {"id": "tdemo0002", "repo": "demo/mobile-app", "kind": "agy", "agent": "Antigravity", "name": "mobile-app #31",
+     "created": NOW - 2400, "state": "wait", "t": NOW - 120, "msg": "Ready for review before push", "unseen": True, "host": ""},
+]
+DEMO_EVENTS = [
+    {"uid": "demo-1", "title": "Release review: web-shop v2.4", "start": day(0) + "T10:00:00", "end": day(0) + "T10:45:00", "allDay": False, "cal": "Projects"},
+    {"uid": "demo-2", "title": "Staging backup drill", "start": day(1) + "T14:00:00", "end": day(1) + "T15:00:00", "allDay": False, "cal": "Projects"},
+    {"uid": "demo-3", "title": "Mobile QA checkpoint", "start": day(2) + "T11:00:00", "end": day(2) + "T11:30:00", "allDay": False, "cal": "Projects"},
+]
 server.GH.tree = lambda *a, **k: json.loads(json.dumps(TREE))
 server.GH.closed_recent = lambda *a, **k: {"since": day(-7), "issues": []}
+server.term.sessions = lambda *a, **k: json.loads(json.dumps(DEMO_TERMS))
+server.SYNC.events = lambda a, b: {"enabled": True, "events": json.loads(json.dumps(DEMO_EVENTS)), "calendars": [{"id": "Projects", "name": "Projects", "color": "#0a84ff"}]}
 
 if __name__ == "__main__":
     print(f"Demo: http://127.0.0.1:{os.environ['PORT']}  (Ctrl+C stops it)")

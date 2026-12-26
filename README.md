@@ -17,7 +17,7 @@
   <a href="#architecture">Architecture</a>
 </p>
 
-<img src="docs/demo.png" alt="AgentDesk: multi-org GitHub issues, filters, calendar, and persistent coding-agent terminals" width="100%">
+<img src="docs/demo.gif" alt="AgentDesk walkthrough: multi-org GitHub issues, project view, calendar, and persistent coding-agent terminals" width="100%">
 
 </div>
 
