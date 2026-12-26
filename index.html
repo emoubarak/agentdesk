@@ -159,7 +159,18 @@ button.tag{cursor:pointer;padding:2px 11px;font-size:12px}
 button.tag.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:600}
 .chips .sep{width:1px;height:16px;background:var(--line2);margin:0 2px}
 .cnt{font-size:13px;color:var(--muted);font-weight:500}
-.cols{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(240px,310px);gap:20px;align-items:start}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,340px);gap:22px;align-items:start}
+.cols>.side{position:sticky;top:16px}
+@container main (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.cols>.side{position:static}}
+.lgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.lgridm{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:18px;align-items:start}
+.lgridm>.lcolr{position:sticky;top:16px}
+@container main (max-width:960px){.lgrid2,.lgridm{grid-template-columns:minmax(0,1fr)}.lgridm>.lcolr{position:static}}
+.fside{display:flex;flex-direction:column;gap:10px}
+.fside .fgrp{display:flex;flex-direction:column;gap:6px}
+.fside .flbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.fside #q{max-width:none;width:100%;background:var(--cardc)}
+.fside select{width:100%;background:var(--cardc);border:1px solid var(--line2);padding:6px 10px;font-size:13px}
 .fbar{background:var(--zone);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
 .fbar .tools{margin-bottom:0}
 .fbar #q{max-width:none;flex:1;min-width:180px;background:var(--cardc)}
@@ -1133,13 +1144,20 @@ const flat=()=>sortBy==="due"||sortBy==="prio";
 function sortL(l){const c=[...l],up=(a,b)=>b.updated.localeCompare(a.updated),du=(a,b)=>(dueOf(a)||"9999").localeCompare(dueOf(b)||"9999");
   if(sortBy==="due")c.sort((a,b)=>du(a,b)||up(a,b));else if(sortBy==="prio")c.sort((a,b)=>prioRank(a)-prioRank(b)||du(a,b)||up(a,b));
   else if(sortBy==="created")c.sort((a,b)=>b.created.localeCompare(a.created));else c.sort(up);return c}
-function filters(issues,withOwners){
+function filters(issues,withOwners,side){
   const chip=(attr,k,l,n,on,cls="",tip="")=>n||on?`<button class="tag ${cls} ${on?"on":""}" data-${attr}="${k}" ${tip?`title="${tip}"`:""}>${l} · ${n}</button>`:"";
   const st=[["todo","To do",""],["doing","In progress","t-doing"],["review","To review","t-review"]].map(([k,l,c])=>chip("fst",k,l,issues.filter(i=>stKey(i)===k).length,filt.st.has(k),c)).join("");
   const au=AUT.map(([k,l])=>{const kk=k||"none",c=k===L.ai?"t-ai":k===L.ai_me?"t-tri":k===L.me?"t-doing":"";return chip("faut",kk,k?l:"Undecided",issues.filter(i=>(autOf(i)||"none")===kk).length,filt.aut.has(kk),c)}).join("");
   const tr=chip("ftri","1","To triage",issues.filter(isTriage).length,filt.triage,"t-tri","No one set to handle it, or not updated for 30 days");
   const oc=withOwners?visOwners().filter(o=>o.repos.some(r=>!hidR(r)&&r.open)).map(o=>{const cnt=o.repos.filter(r=>!hidR(r)).reduce((s,r)=>s+r.open,0);return `<button class="tag ${filt.own.has(o.login)?"on":""}" data-fown="${esc(o.login)}">${esc(ownName(o))} · ${cnt}</button>`}).join(""):"";
   const on=filt.q||filt.aut.size||filt.own.size||filt.st.size||filt.triage;
+  if(side)return `<section class="daybox fside"><h3>Filters${on?'<button class="tag t-clear" data-clear style="margin-left:auto">Clear</button>':""}</h3>
+    <input id="q" type="search" placeholder="Search issues… (press /)" value="${esc(filt.q)}" autocomplete="off" aria-label="Search issues">
+    <select id="sortBy" title="Sort" aria-label="Sort">${SORTS.map(([k,l])=>`<option value="${k}" ${k===sortBy?"selected":""}>Sort: ${l}</option>`).join("")}</select>
+    ${st?`<div class="fgrp"><span class="flbl">Status</span><div class="chips">${st}</div></div>`:""}
+    ${tr||au?`<div class="fgrp"><span class="flbl">Triage &amp; Owner</span><div class="chips">${tr}${au}</div></div>`:""}
+    ${oc?`<div class="fgrp"><span class="flbl">Accounts</span><div class="chips">${oc}</div></div>`:""}
+  </section>`;
   return `<div class="fbar"><div class="tools"><input id="q" type="search" placeholder="Search issues… (press /)" value="${esc(filt.q)}" autocomplete="off" aria-label="Search issues">
     <select id="sortBy" title="Sort" aria-label="Sort">${SORTS.map(([k,l])=>`<option value="${k}" ${k===sortBy?"selected":""}>Sort: ${l}</option>`).join("")}</select>${on?'<button class="tag t-clear" data-clear>Clear</button>':""}</div>
     <div class="tools"><div class="chips">${st}<span class="sep"></span>${tr}${au}${oc?`<span class="sep"></span>${oc}`:""}</div></div></div>`;
@@ -1171,7 +1189,7 @@ function focusBlock(){
   ${doing.length?`<details class="lgrp" data-ovd="doing" ${OV.doing?"open":""}><summary>In progress · ${doing.length}</summary>${rows(doing)}</details>`:""}</section>`;
 }
 const filtering=()=>!!(filt.q||filt.aut.size||filt.own.size||filt.st.size||filt.triage);
-const fullList=(issues,withOwners)=>`<details id="allfold" class="fold" ${db.ui.allOpen||filtering()?"open":""}><summary>All open issues <small>${issues.length}</small></summary>${filters(issues,withOwners)}<div id="res">${allList()}</div></details>`;
+const fullList=(issues)=>`<details id="allfold" class="fold" ${db.ui.allOpen||filtering()?"open":""}><summary>All open issues <small>${issues.length}</small></summary><div id="res">${allList()}</div></details>`;
 const CI={success:"CI passed",failure:"CI failed",error:"CI error",pending:"CI running",expected:"CI waiting"};
 const prRow=p=>`<div class="prow"><span class="tag ci-${esc(p.ci||"none")}">${CI[p.ci]||"no CI"}</span><a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.title)}">${esc(p.title)}</a><small>${esc(p.repo.split("/")[1])} #${p.n}${p.draft?" · draft":""}</small></div>`;
 function weekStats(){
@@ -1214,8 +1232,8 @@ function renderAll(){
   const nr=oo?oo.repos.filter(r=>!hidR(r)).length:0;
   $("#main").innerHTML=`<div class="head"><h2>${ttl}</h2>${oo?`<a class="ib" href="https://github.com/${esc(oo.login)}" target="_blank" rel="noopener" title="View on GitHub" aria-label="View on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true">${IC.github}</svg></a>`:""}<button class="ghost" data-newrepo title="Create a GitHub repository in one of your accounts or organizations">+ New repository</button><button class="pri" data-new title="New issue (press n)">+ New issue</button></div>
   <p class="sub"><span>${oo?`${nr} project${nr!==1?"s":""} · GitHub`:"GitHub"}</span><span id="fresh"></span>${weekStats()}</p>${errBox()}${gh?viewSeg(kb):""}
-  <div class="cols all ${kb?"k":""}"><div>${!gh?`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`:focusBlock()+(kb?filters(issues,!ow)+boardAll():ow?filters(issues,false)+`<div id="res">${allList()}</div>`:fullList(issues,true))}</div>
-  ${kb?"":`<div class="side"><div class="daybox">${agendaSec()}</div></div>`}</div>`;
+  <div class="cols all ${kb?"k":""}"><div>${!gh?`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`:focusBlock()+(kb?filters(issues,!ow)+boardAll():ow?`<div id="res">${allList()}</div>`:fullList(issues))}</div>
+  ${kb?"":`<div class="side">${gh?filters(issues,!ow,true):""}<div class="daybox">${agendaSec()}</div></div>`}</div>`;
   freshLbl();
 }
 function boardAll(){
@@ -1314,23 +1332,31 @@ function renderLoop(){
     const ext=(LOOP.d?.loop?.external_prs||[]);
     const extBox=ext.length?`<section class="daybox"><h3>External pull requests <small class="pill">${ext.length}</small></h3>${ext.map(p=>`<div class="ovpr"><div class="prow"><span class="tag v-${esc(p.verdict)}">${esc(p.verdict.replace(/_/g," "))}</span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a><small>${esc(p.repo)} #${p.number} · @${esc(p.author)}</small></div><p class="hint">${esc(p.summary||"")}</p>${(p.findings||[]).length?`<ul>${p.findings.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}${p.draft_reply?`<details><summary>Draft reply</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.draft_reply)}</pre></details>`:""}</div>`).join("")}</section>`:"";
     body=`<section class="daybox" id="loopsec">${loopStatsOnly()}</section>
-      <section class="daybox"><h3>Pull requests by the agent <small class="pill">${prs?prs.length:"…"}</small></h3>${OV.prErr?`<p class="hint">Could not be read: ${esc(OV.prErr)}</p>`:""}${prs?prs.map(ovPr).join("")||'<p class="hint">None to review.</p>':""}</section>
-      ${extBox}
-      <section class="daybox"><h3>Top 10 ready issues <small class="pill">${gh?rd.length>10?`10 of ${rd.length}`:rd.length:"…"}</small></h3>${gh?rd.slice(0,10).map(i=>issRow(i,i.repo,true)).join("")||`<p class="hint">No “${READY}” issue yet.</p>`:`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`}</section>`;
+      <div class="lgrid2">
+        <div>
+          <section class="daybox"><h3>Pull requests by the agent <small class="pill">${prs?prs.length:"…"}</small></h3>${OV.prErr?`<p class="hint">Could not be read: ${esc(OV.prErr)}</p>`:""}${prs?prs.map(ovPr).join("")||'<p class="hint">None to review.</p>':""}</section>
+          ${extBox}
+        </div>
+        <section class="daybox"><h3>Top 10 ready issues <small class="pill">${gh?rd.length>10?`10 of ${rd.length}`:rd.length:"…"}</small></h3>${gh?rd.slice(0,10).map(i=>issRow(i,i.repo,true)).join("")||`<p class="hint">No “${READY}” issue yet.</p>`:`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`}</section>
+      </div>`;
   }else if(loopTab==="projects"){
-    body=`<section class="daybox" id="loopsec">${loopProjectsOnly()}</section>`;
+    body=`<div id="loopsec">${loopProjectsOnly()}</div>`;
   }else if(loopTab==="models"){
     const lu=db.ui.loop||{};
-    body=`<div id="loopModelsBox">
-      <div class="cfgcard"><div class="cfghead"><span class="cbadge b-acc">Fix</span><h4>Coding chain</h4><small>Diff 1–2 local · 3–4 frontier</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">+ Add fallback</button></div></div>
-      <div class="cfgcard"><div class="cfghead"><span class="cbadge b-vio">Review</span><h4>PR review chains</h4><small>1st pass · 2nd pass escalation</small></div>
-        <label style="margin:4px 0 2px;font-size:12px">1st pass (fast)</label><div id="loopR1Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r1" class="ghost">+ Add 1st pass</button></div>
-        <label style="margin:10px 0 2px;font-size:12px">2nd pass (deep)</label><div id="loopR2Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r2" class="ghost">+ Add 2nd pass</button></div></div>
-      <div class="cfgcard"><div class="cfghead"><span class="cbadge b-warn">Limits</span><h4>Guardrails</h4></div>
-        <div class="row2"><label>Frontier cap / day <input id="loopCap" type="number" min="0" max="100" value="${lu.frontier_daily_limit??5}" title="0 = unlimited"></label>
-        <label>External PRs <select id="loopExt"><option value="private" ${(lu.external_pr_review||"private")==="private"?"selected":""}>Private pre-review</option><option value="comment" ${lu.external_pr_review==="comment"?"selected":""}>Post GitHub comment</option><option value="off" ${lu.external_pr_review==="off"?"selected":""}>Off</option></select></label></div></div>
-      <div class="row" style="margin:10px 0 20px"><span class="hint" id="loopCfgMsg" role="status"></span><button type="button" data-loop-save class="pri">Save loop models</button></div>
-      <div class="cfgcard"><div class="cfghead"><span class="cbadge b-ok">Alerts</span><h4>Alert repair chain</h4><small>First answering model wins on quota limit</small></div><div id="chainRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:10px"><button type="button" data-chain-add="repair" class="ghost">+ Add fallback</button><button type="button" data-chain-save class="pri">Save repair chain</button></div><p class="hint" id="chainMsg" role="status" style="margin:6px 0 0"></p></div>
+    body=`<div id="loopModelsBox" class="lgridm">
+      <div>
+        <div class="cfgcard"><div class="cfghead"><span class="cbadge b-acc">Fix</span><h4>Coding chain</h4><small>Diff 1–2 local · 3–4 frontier</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">+ Add fallback</button></div></div>
+        <div class="cfgcard"><div class="cfghead"><span class="cbadge b-vio">Review</span><h4>PR review chains</h4><small>1st pass · 2nd pass escalation</small></div>
+          <label style="margin:4px 0 2px;font-size:12px">1st pass (fast)</label><div id="loopR1Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r1" class="ghost">+ Add 1st pass</button></div>
+          <label style="margin:10px 0 2px;font-size:12px">2nd pass (deep)</label><div id="loopR2Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r2" class="ghost">+ Add 2nd pass</button></div></div>
+      </div>
+      <div class="lcolr">
+        <div class="cfgcard"><div class="cfghead"><span class="cbadge b-warn">Limits</span><h4>Guardrails</h4></div>
+          <div class="row2"><label>Frontier cap / day <input id="loopCap" type="number" min="0" max="100" value="${lu.frontier_daily_limit??5}" title="0 = unlimited"></label>
+          <label>External PRs <select id="loopExt"><option value="private" ${(lu.external_pr_review||"private")==="private"?"selected":""}>Private pre-review</option><option value="comment" ${lu.external_pr_review==="comment"?"selected":""}>Post GitHub comment</option><option value="off" ${lu.external_pr_review==="off"?"selected":""}>Off</option></select></label></div>
+          <div class="row" style="margin-top:12px"><span class="hint" id="loopCfgMsg" role="status"></span><button type="button" data-loop-save class="pri">Save loop models</button></div></div>
+        <div class="cfgcard"><div class="cfghead"><span class="cbadge b-ok">Alerts</span><h4>Alert repair chain</h4><small>Headless + Hermes Telegram</small></div><div id="chainRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:10px"><button type="button" data-chain-add="repair" class="ghost">+ Add fallback</button><button type="button" data-chain-save class="pri">Save repair chain</button></div><p class="hint" id="chainMsg" role="status" style="margin:6px 0 0"></p></div>
+      </div>
     </div>`;
   }else{
     body=`<section class="daybox"><h3>Alert repair terminals <small class="pill">${rp.length}</small></h3>
@@ -1360,9 +1386,10 @@ function loopProjectsOnly(){const d=LOOP.d;
   const rs=visRepos().map(x=>x.r.full).map(f=>[f,loopOf(f)]).filter(([,s])=>s),on=rs.filter(([,s])=>s.on),off=rs.filter(([,s])=>!s.on);
   const caps=s=>{const t=s.v.tools||{};return (t.graphify?'<span class="vtag cap" title="graphify code graph injected into fix brief">Graph</span>':"")+(t.ui_check?'<span class="vtag cap-ok" title="Automated UI / shots check enabled">UI</span>':"")+(t.browser_profile?`<span class="vtag cap" title="browser-agents profile: ${esc(t.browser_profile)}">Jev</span>`:"")};
   const row=([f,s])=>`<div class="lrow"><a href="#${esc(f)}">${esc(f)}</a><span class="vtag ${s.v.private===false?"pub":""}">${s.v.private===false?"Public":"Private"}</span>${caps(s)}<small title="${esc(s.why)}">${esc(s.why)}</small>${s.v.candidates?`<span class="pill">${s.v.candidates} next</span>`:""}${s.on&&!s.lock?`<input class="lbase" data-loop-base="${esc(f)}" value="${esc(s.base||"")}" placeholder="default" title="Target base branch (e.g. develop for MEP repos)">`:""}<select class="lmode m-${esc(s.mode)}" data-loop-mode="${esc(f)}" ${s.lock?"disabled":""} aria-label="Loop mode for ${esc(f)}"><option value="off" ${s.mode==="off"?"selected":""}>Off</option><option value="auto-merge" ${s.mode==="auto-merge"?"selected":""}>Auto-merge</option><option value="pr-only" ${s.mode==="pr-only"?"selected":""}>PR only (MEP)</option></select></div>`;
-  return `<h3>Projects <small class="pill" style="background:var(--okb);color:var(--ok)">${on.length} active</small></h3>
-  <details class="lgrp" open><summary>In the loop · ${on.length}</summary>${on.map(row).join("")||'<p class="hint">None.</p>'}</details>
-  <details class="lgrp" open><summary>Left out · ${off.length}</summary>${off.map(row).join("")||'<p class="hint">None.</p>'}</details>`}
+  return `<div class="lgrid2">
+    <section class="daybox"><h3>In the loop <small class="pill" style="background:var(--okb);color:var(--ok)">${on.length}</small></h3>${on.map(row).join("")||'<p class="hint">None.</p>'}</section>
+    <section class="daybox"><h3>Left out <small class="pill">${off.length}</small></h3>${off.map(row).join("")||'<p class="hint">None.</p>'}</section>
+  </div>`}
 function loopPaint(){if(cur.startsWith("r:")){const b=$("#loopsw");if(b)b.innerHTML=loopSw(cur.slice(2))}if(cur==="@loop"&&loopTab!=="models"&&!busy())renderLoop()}
 function loopSec(){const d=LOOP.d,b=d?.loop;
   if(!d)return `<h3>Agent loop</h3>${LOOP.err?`<p class="hint">Could not be read: ${esc(LOOP.err)} <button class="ghost" data-loopre>Retry</button></p>`:'<p class="hint">Loading…</p>'}`;
@@ -1394,10 +1421,11 @@ function renderRepo(){
   ${tm?termView(r):`${viewSeg(kb)}
   <div class="cols ${kb?"k":""}"><div>
     ${r.issuesOn&&r.write===false?'<p class="hint">Read-only: your GitHub token cannot create issues in this repo.</p>':r.issuesOn?`<form class="add" id="quick"><input id="qTitle" placeholder="+ New issue: title, then Enter" autocomplete="off" aria-label="New issue title"><span class="duepick"><button type="button" class="ghost" id="qDueB" title="Due date (optional), shown in the calendar">⏰ Due date</button><input type="date" id="qDue" tabindex="-1" aria-label="Due date"></span><select id="qAut" title="Who handles it?" aria-label="Who handles it?">${AUT.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select><button class="pri">Add</button><button type="button" data-new="${esc(full)}" class="ghost">With description…</button></form>`:'<p class="hint">Issues are turned off in this repo (GitHub settings).</p>'}
-    ${r.issues.length?filters(r.issues,false):""}
+    ${kb&&r.issues.length?filters(r.issues,false):""}
     ${kb?board(r.issues.filter(match),closedC[full]?.l||null,closedC[full]?.err||(closedC[full]?"":"Loading…"),false,"Done"):`<div id="res">${repoList(r)}</div>
     <details class="closed" id="closedBox" ${closedC.open===full?"open":""}><summary>Recently closed</summary><div id="closedL">${closedHTML(full)}</div></details>`}
   </div><div class="side">
+    ${!kb&&r.issues.length?filters(r.issues,false,true):""}
     ${r.prs.length?`<div class="box"><h3>Pull requests <small class="pill">${r.prs.length}</small></h3>${r.prs.map(prRow).join("")}</div>`:""}
     ${repoAgenda(full)}
     ${agentsBox(full)}
