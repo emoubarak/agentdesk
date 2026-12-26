@@ -382,7 +382,7 @@ body.side-off main.tmall{padding:0}
 .tctlr{display:flex;align-items:center;gap:4px}
 .termhost{position:relative}
 
-.tband{display:flex;align-items:center;gap:6px;padding:4px 8px;background:#2c2c2e;flex:none;min-height:36px;position:relative}
+.tband{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;background:#2c2c2e;flex:none;min-height:36px;position:relative}
 .tview button{background:transparent;color:#a1a1a6;width:32px;height:30px;padding:0;border-radius:7px;display:grid;place-items:center;flex:none}
 .tview button[aria-pressed=true]{background:#48484a;color:#fff}.tview svg.i{width:16px;height:16px}
 .tmic{margin-left:auto;display:flex;align-items:center;gap:6px;background:transparent;color:#a1a1a6;font-size:13px;font-weight:600;padding:3px 10px;border-radius:8px;touch-action:manipulation;flex:none}
@@ -489,6 +489,9 @@ body.side-off main.tmall{padding:0}
 .tchat .cqu{display:flex;align-items:center;gap:10px;margin:0 auto 8px;padding:7px 8px 7px 14px;border-radius:12px;background:rgba(10,132,255,.12);box-shadow:inset 0 0 0 .5px rgba(10,132,255,.35);color:#98989d;font-size:13px;max-width:var(--cw);width:calc(100% - 40px)}.tchat .cqu:empty{display:none}
 .tchat .cqu span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tchat .cqu b{color:#f5f5f7;font-weight:600}
 button.snow{background:#0a84ff;color:#fff;font-size:12.5px;padding:5px 11px;border-radius:8px;font-weight:650;flex:none}button.snow:disabled{opacity:.5}
+.tlaunch{display:none;gap:6px;flex-wrap:wrap}.tlaunch button{background:#3a3a3c;color:#f5f5f7;font-size:13px;font-weight:600;min-height:40px;padding:0 14px;border-radius:99px;flex:none;touch-action:manipulation}
+.tchat .claunch{display:none;max-width:var(--cw);width:calc(100% - 40px);margin:0 auto 8px}.tlaunchslot{display:none;flex:1 1 100%}
+@media(pointer:coarse){.tlaunch{display:flex}.tchat .claunch{display:block}.tlaunchslot{display:block}}
 .termhost.chatmode .tband .snow{display:none}
 
 .tchat .cin{display:flex;align-items:flex-end;gap:8px;margin:0 auto 14px;padding:7px 7px 7px 16px;background:#2c2c2e;border-radius:22px;max-width:var(--cw);width:calc(100% - 40px);box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 8px 24px rgba(0,0,0,.35);transition:box-shadow .2s var(--ease)}
@@ -512,7 +515,7 @@ button.snow{background:#0a84ff;color:#fff;font-size:12.5px;padding:5px 11px;bord
 .cpop .cpe{color:#8e8e93;font-size:13px;padding:8px 10px}
 .cskel{display:grid;gap:14px;padding:18px 0;opacity:0;animation:ckin .3s .45s forwards}.cskel i{height:46px;border-radius:16px;background:#2c2c2e;width:78%}.cskel i:nth-child(odd){justify-self:end;width:46%;height:36px}@keyframes ckin{to{opacity:.7}}
 .tchat .cempty{margin:18vh auto 0;color:#8e8e93;text-align:center;font-size:14px;max-width:420px}
-@media(max-width:700px){.tchat .cl{padding:16px 12px 12px}.tchat .cin,.tchat .cst,.tchat .cqu,.tchat .cpop{width:calc(100% - 20px)}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14.5px}}
+@media(max-width:700px){.tchat .cl{padding:16px 12px 12px}.tchat .cin,.tchat .cst,.tchat .cqu,.tchat .cpop,.tchat .claunch{width:calc(100% - 20px)}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14.5px}}
 @media(prefers-reduced-motion:reduce){.spin,.typing i b{animation:none}}
 .tscreens{flex:1;position:relative;min-height:0}.tscr{position:absolute;inset:8px 4px 4px 10px}.tscr[hidden]{display:none}
 .tscr,.tscr .xterm,.tscr .xterm-viewport,.tscr .xterm-screen{background-color:#1c1c1e!important}
@@ -571,7 +574,7 @@ button.snow{background:#0a84ff;color:#fff;font-size:12.5px;padding:5px 11px;bord
   #views .nav small.wait,body:has(main.tmall) #views .nav small.wait{background:var(--warn);color:#fff}
   #views .nav.ph{display:flex}
 
-  aside.open .more{position:fixed;inset:0 0 calc(58px + env(safe-area-inset-bottom)) 0;background:var(--card);padding:calc(12px + env(safe-area-inset-top)) 14px 16px;overflow-y:auto;overscroll-behavior:contain;z-index:41}
+  aside.open .more{position:fixed;inset:0 0 calc(58px + env(safe-area-inset-bottom) + var(--kblift,0px)) 0;background:var(--card);padding:calc(12px + env(safe-area-inset-top)) 14px 16px;overflow-y:auto;overscroll-behavior:contain;z-index:41}
   aside.open{backdrop-filter:none}#rq{min-height:44px;font-size:16px;margin:6px 0 8px}
   #tree .nav{min-height:46px;font-size:15.5px}#tree .own{min-height:44px}#tree .rowact{display:inline-flex}#tree .rowact .ib:not([data-loc=terminal]){display:none}#tree .rowact .ib{min-width:44px;min-height:44px;color:var(--text)}
   .own .ch{min-width:40px;min-height:40px;display:grid;place-items:center}
@@ -600,7 +603,7 @@ button.snow{background:#0a84ff;color:#fff;font-size:12.5px;padding:5px 11px;bord
 .tchat .cin .tmic{display:flex;margin:0;width:34px;height:34px;padding:0;border-radius:50%;justify-content:center;background:#3a3a3c;color:#f5f5f7;flex:none}.tchat .cin .tmic .lb,.tchat .cin .tmic .tm{display:none}.tchat .cin .tmic svg.i{width:16px;height:16px}.tchat .cin .tmic.rec .dot{width:9px;height:9px}.termhost.chatmode .tband .tmic{display:none}
 @media(max-device-height:500px) and (pointer:coarse){body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
   #views{padding-top:0;padding-bottom:env(safe-area-inset-bottom)}#views .nav{flex-direction:row;gap:7px;min-height:44px}#views .nav>span:first-child{flex-direction:row;gap:7px}#views .nav small,#views .nav.on small{position:static}
-  aside.open .more{bottom:calc(44px + env(safe-area-inset-bottom))}.tbar{padding:0 8px}.tchat .cin{margin-bottom:4px}.tband{padding:3px 8px}.tkeys{padding:3px 8px}main{padding-top:8px}#toast{bottom:56px}}
+  aside.open .more{bottom:calc(44px + env(safe-area-inset-bottom) + var(--kblift,0px))}.tbar{padding:0 8px}.tchat .cin{margin-bottom:4px}.tband{padding:3px 8px}.tkeys{padding:3px 8px}main{padding-top:8px}#toast{bottom:56px}}
 .tchat .cin{flex-wrap:wrap}.tchat .cin textarea{min-width:0;scrollbar-width:none}.cimgs{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 4px}.cimgs[hidden]{display:none}
 .cimgs span{position:relative;width:64px;height:64px}.cimgs img{width:100%;height:100%;object-fit:cover;border-radius:12px}.cimgs .up img{opacity:.45}
 .cimgs button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:50%;background:#48484a;color:#fff;font:600 14px/1 var(--font)}
@@ -610,7 +613,7 @@ button.snow{background:#0a84ff;color:#fff;font-size:12.5px;padding:5px 11px;bord
 .tchat.drop .cin{box-shadow:0 0 0 2px var(--accent)}.bimgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.bimgs img{max-width:160px;max-height:120px;border-radius:10px;display:block}
 @media(max-width:800px) and (pointer:coarse),(max-device-height:500px) and (pointer:coarse){.tchat .cin .tmic{display:flex;width:44px;height:44px}}
 
-#tSheet{flex-direction:column;position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:100%;max-height:calc(100dvh - 40px - env(safe-area-inset-top));border-radius:20px 20px 0 0;padding:0;background:#2c2c2e;color:#f5f5f7;color-scheme:dark;overflow:hidden;animation:shIn .24s var(--ease)}
+#tSheet{flex-direction:column;position:fixed;inset:auto 0 var(--kblift,0px) 0;margin:0;width:100%;max-width:100%;max-height:calc(100dvh - var(--kblift,0px) - 40px - env(safe-area-inset-top));border-radius:20px 20px 0 0;padding:0;background:#2c2c2e;color:#f5f5f7;color-scheme:dark;overflow:hidden;animation:shIn .24s var(--ease)}
 #tSheet:not([open]){display:none}@keyframes shIn{from{transform:translateY(40px);opacity:.4}}
 @media(prefers-reduced-motion:reduce){#tSheet{animation:none}}
 #tSheet .sh{display:flex;align-items:center;gap:8px;padding:14px 12px 10px 18px;flex:none}#tSheet .sh h3{flex:1;margin:0;font-size:19px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1773,6 +1776,8 @@ const tProj=s=>s.repo===TERM_HOME||!s.name?"":tRepo(s.repo)+" · ";
 const TKINDS=[["shell","Terminal"],["claude-ask","Claude"],["claude","Claude (bypass)"],["opencode","opencode"],["opencode-auto","opencode (bypass)"],["agy","Antigravity"],["agy-auto","Antigravity (bypass)"],["pi","pi"]].filter(([k])=>CFG.bypass||!["claude","opencode-auto","agy-auto"].includes(k));
 const kindName=k=>TKINDS.find(([x])=>x===k)?.[1]||"Terminal";// full name (menu, tooltip)
 const AGENTN={claude:"Claude","claude-ask":"Claude",opencode:"opencode","opencode-auto":"opencode",pi:"Pi",agy:"Antigravity","agy-auto":"Antigravity"};
+const LAUNCH=[["claude-ask","Claude"],["opencode","OpenCode"],["agy","Antigravity"],["pi","Pi"]];
+const launchHtml=s=>{if(!s)return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Open an agent in this folder">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Open ${l} in this folder" title="Open ${l} in this folder">${l}</button>`).join("")}</div>`:""};
 $("#iClaude").textContent="✦ Assign to "+(AGENTN[CFG.agent]||"agent");
 const tWho=s=>s.agent||AGENTN[s.kind]||({pi:"Pi",opencode:"opencode",agy:"Antigravity"})[s.chat]||"Claude";
 const termAuto=(s,l)=>{const n=tRepo(s.repo),same=l.filter(x=>!x.name||x.id===s.id).sort((a,b)=>a.created-b.created||(a.id<b.id?-1:1));
@@ -1946,6 +1951,7 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     <button type="button" class="cdown" hidden aria-label="Go to the latest message" title="Go to the latest message">${si("send")}</button>
     <div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
     <div class="cpop" id="cpop-${id}" role="listbox" aria-label="Commands" hidden></div>
+    <div class="claunch">${launchHtml(TS.find(s=>s.id===id))}</div>
     <form class="cin"><div class="cimgs" hidden></div><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden><button type="button" class="cadd" aria-label="Add an image" title="Add an image (or paste it, or drop it here)">${si("image")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form>`;
   tScreens.append(el);
   c={id,el,list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
@@ -2297,9 +2303,10 @@ const tDraft=(()=>{try{return JSON.parse(sessionStorage.tdraft||"{}")}catch{retu
 const saveDraft=()=>{try{sessionStorage.tdraft=J(tDraft)}catch{}};
 const tcompTa=()=>$(".tcomp textarea");
 function tbandHtml(full){const id=selOf(full);
-  return `<div class="tband"><div class="tmicp" aria-live="polite" hidden></div><div class="tcomp"><textarea rows="1" data-id="${esc(id||"")}" enterkeyhint="send" autocapitalize="off" autocomplete="off" spellcheck="true" placeholder="Write to the terminal" aria-label="Text to send to the terminal (Enter sends it)">${esc(tDraft[id]||"")}</textarea><button type="button" class="tsend" data-tsend aria-label="Send to the terminal" title="Send the text, then Enter">${si("enter")}</button></div>`
+  return `<div class="tband"><span class="tlaunchslot">${(()=>{const s=TS.find(x=>x.id===id);return s?.kind==="shell"?launchHtml(s):""})()}</span><div class="tmicp" aria-live="polite" hidden></div><div class="tcomp"><textarea rows="1" data-id="${esc(id||"")}" enterkeyhint="send" autocapitalize="off" autocomplete="off" spellcheck="true" placeholder="Write to the terminal" aria-label="Text to send to the terminal (Enter sends it)">${esc(tDraft[id]||"")}</textarea><button type="button" class="tsend" data-tsend aria-label="Send to the terminal" title="Send the text, then Enter">${si("enter")}</button></div>`
     +`<span class="tqslot"></span>${micBtn()}</div>`}
-function tbandPaint(k){{const s=TS.find(x=>x.id===selOf(k)),q=$(".tband .tqslot"),h=s?.queue?.length&&!s.ask?snowBtn(s):"";if(q&&q._h!==h)q.innerHTML=q._h=h}
+function tbandPaint(k){const s=TS.find(x=>x.id===selOf(k)),q=$(".tband .tqslot"),h=s?.queue?.length&&!s.ask?snowBtn(s):"";if(q&&q._h!==h)q.innerHTML=q._h=h;
+  {const ls=$(".tband .tlaunchslot");if(ls){const lh=s?.kind==="shell"?launchHtml(s):"";if(ls._h!==lh)ls.innerHTML=ls._h=lh}}
   const ta=tcompTa(),id=selOf(k);if(ta&&ta.dataset.id!==id){ta.value=tDraft[id]||"";ta.dataset.id=id;tcompFit(ta)}micPaint()}
 function tcompFit(ta){ta.style.height="";ta.style.height=Math.min(ta.scrollHeight+2,120)+"px"}
 function tcompFlush(t,ta){const v=ta.value;if(!v)return false;
@@ -2383,8 +2390,7 @@ async function newTerm(kind,b,to,host=""){const full=!to&&!isPhone()&&cur.starts
   if(b)b.disabled=true;askNotif();
   const repo=to||(cur.startsWith("r:")?cur.slice(2):"")||TERM_HOME;
   try{const r=await tpost("new",{repo,kind,...(host?{host}:{})});tClaimNew.add(r.id);termSel[full]=r.id;if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind,host:host||"",created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false}];
-    if(isPhone()){if(AGENTN[kind]){tView[r.id]="chat";tViewSave()}
-      if(cur!=="@term"){go("@term");return true}}
+    if(isPhone()&&cur!=="@term"){go("@term");return true}
     paintTerm(true);setTimeout(()=>tfocus(r.id),200);return true}catch(err){toast("Terminal not opened: "+err.message);if(host===RID)loadHosts()}
   if(b)b.disabled=false;return false}
 const TMENU=[["shell","term","Terminal","Command line in the folder"],0,
@@ -2497,7 +2503,8 @@ $("#tSheet").addEventListener("close",()=>{armKill=null;setHTML($("#tSheet"),"")
 document.addEventListener("click",e=>{if(e.target.closest?.("[data-tlist]"))shList();
   if(e.target.closest?.("[data-pnav]")){e.stopPropagation();setNav(!$("aside").classList.contains("open"))}},true);
 const KB={w:0,h:0,on:false};
-function kbCheck(){const ph=isPhone();if(innerWidth!==KB.w){KB.w=innerWidth;KB.h=0}KB.h=Math.max(KB.h,innerHeight);
+function kbCheck(){const vv=window.visualViewport;document.documentElement.style.setProperty("--kblift",vv?Math.max(0,innerHeight-vv.height-vv.offsetTop)+"px":"0px");
+  const ph=isPhone();if(innerWidth!==KB.w){KB.w=innerWidth;KB.h=0}KB.h=Math.max(KB.h,innerHeight);
   const on=ph&&KB.h-innerHeight>120&&!!document.activeElement?.matches?.("input,textarea");if(on===KB.on)return;KB.on=on;document.body.classList.toggle("tkbd",on);const tk=TM.get(curTid());if(tk)requestAnimationFrame(()=>tfit(tk));
   if(!on){const a=document.activeElement;if(a?.matches?.(".tcomp textarea, .tchat textarea, #rq, #tSheet input"))a.blur()}}
 addEventListener("resize",kbCheck);window.visualViewport?.addEventListener("resize",kbCheck);document.addEventListener("focusout",()=>setTimeout(kbCheck,500));kbCheck();
@@ -2510,6 +2517,7 @@ async function termClick(b,e){const d=b.dataset,full=cur.startsWith("r:")?cur.sl
   if(d.tsel){const now=Date.now();
     if(e.detail&&tClk.id===d.tsel&&now-tClk.t<450){tClk={};return tRename(d.tsel,false)}tClk=e.detail?{id:d.tsel,t:now}:{};
     termSel[k]=d.tsel;paintTerm();tfocus(d.tsel);return}
+  if(d.launch){const s=TS.find(x=>x.id===d.term);if(s)return newTerm(d.launch,b,s.repo,s.host||"");return}
   if(d.tnew)return newTerm(d.tnew,b);
   if(d.tview||d.cgo!==undefined){const id=termSel[k];tView[id]=d.tview||"term";tViewSave();paintTerm();
     return matchMedia("(pointer:fine)").matches&&requestAnimationFrame(()=>tView[id]==="chat"?CM.get(id)?.ta.focus():TM.get(id)?.term.focus())}
@@ -2615,7 +2623,7 @@ function render(){
 }
 const relist=()=>{const x=cur.startsWith("r:")&&findRepo(cur.slice(2));if(x&&db.ui.view[x.r.full]!=="kanban"&&$("#res"))$("#res").innerHTML=repoList(x.r);else if((cur==="@all"||curOwn())&&db.ui.view[cur==="@all"?"@all":cur]!=="kanban"&&$("#res"))$("#res").innerHTML=allList();else render()};
 $("#main").onclick=e=>{
-  const tb=e.target.closest("[data-tkill],[data-tsel],[data-tnew],[data-rtab],[data-tnotif],[data-tkey],[data-tview],[data-cint],[data-cgo],[data-snow]");if(tb)return termClick(tb,e);
+  const tb=e.target.closest("[data-tkill],[data-tsel],[data-tnew],[data-rtab],[data-tnotif],[data-tkey],[data-tview],[data-cint],[data-cgo],[data-snow],[data-launch]");if(tb)return termClick(tb,e);
   if(e.target.closest("#allfold>summary")){e.preventDefault();const d=$("#allfold");d.open=!d.open;db.ui.allOpen=d.open;return save()}
   const t=e.target,x=t.closest("[data-x]");if(x)return openEvent(shownEvs[+x.dataset.x]);
   const af=t.closest("[data-afold]"),aa=t.closest("[data-afall]");
