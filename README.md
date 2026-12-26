@@ -1,99 +1,101 @@
+<div align="center">
+
 # agentdesk
 
-<p align="center"><img src="docs/demo.png" alt="Issues of three demo projects, the ones due soon first" width="100%"></p>
+**Self-hosted cockpit for GitHub issues, coding-agent terminals, automated PR loops, and CalDAV calendars.**
 
-**See which GitHub issues need you, and follow your coding agents from a computer or a phone.** A self-hosted page for
-one developer: the issues of all your accounts, a CalDAV calendar, per-project notes, and terminals running Claude
-Code, opencode, pi or Antigravity.
+[![License: MIT](https://img.shields.io/badge/license-MIT-3a9bff)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3a9bff)
+![Zero Dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-30d158)
+![Agents](https://img.shields.io/badge/agents-any%20CLI%20agent-7c5cff)
 
-- **One list of issues.** Every account and organisation; overdue and due-this-week issues come first.
-- **Terminals that stay.** Backed by tmux: they survive a closed tab or a server restart and reopen after a reboot.
-- **No need to watch them.** With the [status hooks](docs/instance.md#agent-status-hooks), a dot and a notification
-  say when an agent finishes or asks something.
+<p>
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#agent-loop">Agent Loop</a> ·
+  <a href="#security">Security</a> ·
+  <a href="#architecture">Architecture</a>
+</p>
 
-## Install
+<img src="docs/demo.png" alt="AgentDesk: multi-org GitHub issues, filters, calendar, and persistent coding-agent terminals" width="100%">
 
-Look first, on synthetic data in a temporary folder:
+</div>
+
+---
+
+## Why AgentDesk?
+
+Running multiple coding agents across dozens of repositories means juggling browser tabs, lost SSH terminals, scattered GitHub notifications, and forgotten PRs. **AgentDesk** puts everything on one fast, zero-dependency, self-hosted page that works on desktop and mobile:
+
+- **One unified issue tracker** across all your GitHub accounts and organisations, with overdue/due-soon triage, filters, and Kanban boards.
+- **Persistent terminals backed by `tmux`** for any CLI agent (OpenCode, Antigravity, Pi, Codex, Claude Code, or plain shells). Sessions survive closed tabs, server restarts, and reboots.
+- **Agent-agnostic status & Chat view**: hook-driven status dots and notifications tell you when an agent finishes or needs input, without babysitting terminals.
+- **Built-in Agent Loop control plane**: monitor automated issue-to-PR runs, configure multi-model fallback chains, set per-repo `auto-merge` / `pr-only` modes, retry blocked tickets, and inspect headless alert repairs.
+
+## Quick Start
+
+Try the live demo on synthetic data in 10 seconds (no token required):
 
 ```sh
 git clone https://github.com/emoubarak/agentdesk && cd agentdesk
 python3 demo/run.py
+# Demo: http://127.0.0.1:8765  (Ctrl+C stops it)
 ```
 
-```
-Demo: http://127.0.0.1:8765  (Ctrl+C stops it)
-```
-
-Then on your own issues:
+Run on your own GitHub accounts:
 
 ```sh
 mkdir -p ~/.local/share/agentdesk/secrets
-# put a GitHub token in ~/.local/share/agentdesk/secrets/github-token (chmod 600)
+# Save a GitHub token to ~/.local/share/agentdesk/secrets/github-token (chmod 600)
 DASH_LOCAL_TERMINALS=1 python3 server.py    # http://127.0.0.1:8420
 ```
 
-`DASH_LOCAL_TERMINALS=1` opens terminals to anything that can reach that port: read [Security](#security) first.
-
-## Requirements
-
-Linux, Python 3.10+ (standard library only), git. tmux for terminals; a GitHub token for issues; a CalDAV server
-(tested with Radicale) for the calendar. Node is needed only for the tests.
+> **Note:** `DASH_LOCAL_TERMINALS=1` allows shell access from localhost. Read [Security](#security) before exposing it.
 
 ## Features
 
-- Open issues of your account and organisations, as lists or boards, with due dates, priority and who handles each one.
-- A calendar (day, week, month, 6 months) from any CalDAV server, with issue due dates on it.
-- Terminals in the page, backed by tmux: they survive a closed tab or a server restart and reopen after a reboot.
-- Status dots and notifications when an agent finishes or asks something, and a Chat view of its conversation.
-- A phone layout with a key bar, image paste and optional dictation.
-- Optional integrations, off by default: [browser-agents](https://github.com/emoubarak/browser-agents), a second
-  machine over ssh, a calendar feed, a coding-agent loop. See [docs/instance.md](docs/instance.md).
+| Area | What you get |
+| :--- | :--- |
+| **Multi-org Issues** | All open issues across accounts and orgs in list or board views, with priority, due dates, sticky filter sidebar, and fast keyboard search (`/`). |
+| **Persistent Terminals** | WebSocket-relayed `xterm.js` sessions backed by `tmux` in their own systemd scope, plus optional remote machine terminals over SSH. |
+| **Chat View & Hooks** | Live conversation view and status dots (`working`, `waiting`, `done`) for any CLI agent via simple hook scripts ([docs/instance.md](docs/instance.md#agent-status-hooks)). |
+| **Agent Loop (`#loop`)** | Dedicated tab for [issue-triage](https://github.com/emoubarak/issue-triage): active PRs with cloud review verdicts, blocked-ticket retry, per-repo `auto-merge` / `pr-only` / `off` modes, model fallback chains, and headless repair logs. |
+| **CalDAV Calendar** | Day, week, month, and 6-month views synced with any CalDAV server (tested with Radicale), showing issue due dates alongside events. |
+| **Mobile-First Controls** | Responsive layout with a virtual key bar, image paste, and optional speech-to-text dictation (`DASH_STT`). |
+
+## Agent Loop
+
+When paired with [issue-triage](https://github.com/emoubarak/issue-triage) (optional), the `#loop` tab becomes your autonomous PR dashboard:
+
+- **Activity**: open agent PRs with CI state and review verdict, external PR security reviews, ready queue, and one-click `Retry` on blocked tickets.
+- **Projects**: toggle repos on/off, choose `auto-merge`, `pr-only` (staging/manual release), or `off`, set target base branches, and see detected capabilities (`Graph`, `UI`, `Browser`).
+- **Models & Guardrails**: configure ordered fallback chains for fixing and reviewing (local GPU + cloud providers) and daily limits.
+- **Repairs**: inspect headless alert repair runs without cluttering your working terminals.
 
 ## Security
 
-A terminal is a shell on the machine. By default the server listens on loopback and refuses terminals there; access
-from other devices goes through Tailscale, limited to untagged devices of your own account, and requests arriving
-through Tailscale Funnel are refused. `DASH_LOCAL_TERMINALS=1` lets any local process, and anything that can reach
-the loopback port, open a shell. There is no password: do not expose the port any other way.
+A terminal is a shell on the host. By default, AgentDesk binds to loopback and refuses terminal access there. Remote access is designed for **Tailscale**, restricted to untagged devices on your own tailnet, and requests arriving through Tailscale Funnel are rejected. There is no built-in password; do not expose the port on a public network.
 
-## Scope
+## Requirements
 
-- Owns the page for your issues, calendar, notes and agent terminals.
-- Does not include a coding agent, a CalDAV server or a scheduler, and does not merge pull requests.
-- Writes to GitHub when you act in the page: issues (including deletion), comments, labels and new repositories.
-- For issues assigned to browser-agents, it also writes by itself: result comments, status labels, and closing after a finished one-time task.
-- Works with [browser-agents](https://github.com/emoubarak/browser-agents), a scheduler page, a transcription server and a second machine over `ssh`, if configured. Without them those features are off.
+- Linux, Python 3.10+ (standard library only), `git`, `tmux`
+- A GitHub token for issues/PRs; optional CalDAV server for the calendar
+- Node.js is only needed to run the frontend test suite
 
-## Data sources
+## Architecture
 
-Links checked 2026-12-24.
-
-- Issues and pull requests: official GitHub [GraphQL](https://docs.github.com/en/graphql) and REST APIs, with your token.
-- Calendar: your server over [CalDAV](https://www.rfc-editor.org/rfc/rfc4791).
-- Terminals: local `tmux`, or `tmux` on the second machine.
-- Agent status, chat and API spend estimate: local hook files and transcripts.
-- Clones: local `git`, and `gh repo clone`.
-- Dictation: audio from the viewing device's microphone, relayed to the server set in `DASH_STT`.
+- **One Python process** (zero pip dependencies) and **one HTML file** (zero build step).
+- **Hand-written WebSocket relay** so terminals share the page's origin and access checks.
+- **SWR caching** for GitHub GraphQL and loop status so switching tabs stays instant.
+- **Optional integrations** (off by default): [issue-triage](https://github.com/emoubarak/issue-triage), [browser-agents](https://github.com/emoubarak/browser-agents), [routines](https://github.com/emoubarak/routines), remote SSH host, and local STT. See [docs/instance.md](docs/instance.md).
 
 ## Tests
 
-    python3 -m unittest discover -s tests    # HTTP, iCal, terminals (needs tmux)
-    npm ci && node --test tests/*.test.js    # the page in jsdom
+```sh
+python3 -m unittest discover -s tests    # HTTP, iCal, terminals (needs tmux)
+npm ci && node --test tests/*.test.js    # UI tests in jsdom
+```
 
-## Design choices
+## License
 
-- One Python process without dependencies and one HTML file without a build step.
-- The WebSocket relay is written by hand so terminals share the page's origin and access check.
-- tmux sessions run in their own systemd scope, outside the server's unit.
-- GitHub is read with one search instead of nested per-repository queries, served from cache and refreshed behind.
-- The size of a shared terminal belongs to the device that types; other devices show a scaled copy.
-
-## Known limits
-
-- One user. GitHub only.
-- Linux only (`/proc`, systemd scopes when present).
-- Agent screens are partly read from the terminal (drafts, Antigravity prompts), so a CLI update can break that.
-
-Vendored: xterm.js, marked, DOMPurify, Inter, each with its license under `vendor/`.
-
-MIT, El Mahdi Moubarak.
+MIT, El Mahdi Moubarak. Vendored frontend libraries (`xterm.js`, `marked`, `DOMPurify`, `Inter`) carry their own licenses under `vendor/`.
