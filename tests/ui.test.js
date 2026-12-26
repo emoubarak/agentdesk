@@ -888,7 +888,7 @@ test("#overview goes to All issues; #loop is a dedicated tab with PRs and ready 
   assert.match(txt, /PR locale/); assert.doesNotMatch(txt, /Hidden PR|Hidden/);
   assert.match(txt, /Fixes issue #35/); assert.match(txt, /2 points to check/);
   assert.strictEqual(m.querySelector(".ovpr .tag.mdl").textContent, "Qwen4 Heretic");
-  assert.match(m.querySelector(".ovpr summary").textContent, /Local reviewer · qwen4-35b-heretic · 2 points to check/);
+  assert.match(m.querySelector(".ovpr summary").textContent, /Pre-review · qwen4-35b-heretic · 2 points to check/);
   assert.strictEqual(m.querySelectorAll(".iss").length, 10);
   assert.match(m.querySelector(".iss .t").textContent, /^T11/);
 });
