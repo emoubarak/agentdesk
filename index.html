@@ -159,7 +159,17 @@ button.tag{cursor:pointer;padding:2px 11px;font-size:12px}
 button.tag.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:600}
 .chips .sep{width:1px;height:16px;background:var(--line2);margin:0 2px}
 .cnt{font-size:13px;color:var(--muted);font-weight:500}
-.cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:28px;align-items:start}
+.cols{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(240px,310px);gap:20px;align-items:start}
+.fbar{background:var(--zone);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
+.fbar .tools{margin-bottom:0}
+.fbar #q{max-width:none;flex:1;min-width:180px;background:var(--cardc)}
+.fbar select{background:var(--cardc);border:1px solid var(--line2)}
+button.tag.t-doing{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+button.tag.t-review{background:var(--viob);color:var(--vio)}
+button.tag.t-tri{background:var(--warnb);color:var(--warn)}
+button.tag.t-ai{background:var(--okb);color:var(--ok)}
+button.tag.t-clear{background:var(--badb);color:var(--danger);font-weight:600}
+button.tag.on{box-shadow:inset 0 0 0 1.5px currentColor;font-weight:700}
 .grp{background:var(--zone);border-radius:var(--r);padding:12px 12px 6px;margin-bottom:16px}
 .grp h3{margin:0 4px 10px;font-size:16px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;cursor:pointer}
 .grp h3 .rn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -172,12 +182,16 @@ button.tag.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:
 .fch{display:inline-flex;align-items:center;justify-content:center;width:18px;height:22px;padding:0;margin:0 -4px 0 0;background:none;border:0;border-radius:5px;font:inherit;font-size:12px;flex:none;color:var(--faint);cursor:pointer;user-select:none}.fch:hover{color:var(--text)}
 .grp.fold{padding-bottom:2px}.grp.fold h3{margin-bottom:10px}
 .lnk{background:none;border:0;padding:0;margin-left:6px;font:inherit;color:var(--accent);cursor:pointer}.lnk:hover{text-decoration:underline}
-.iss{display:flex;gap:10px;align-items:flex-start;background:var(--cardc);border-radius:14px;padding:11px 13px;margin-bottom:8px;cursor:pointer;box-shadow:var(--sh1);transition:box-shadow .25s var(--ease),opacity .2s}
+.iss{display:flex;gap:10px;align-items:flex-start;background:var(--cardc);border-radius:12px;border-left:3px solid transparent;padding:8px 12px;margin-bottom:6px;cursor:pointer;box-shadow:var(--sh1);transition:box-shadow .2s var(--ease),opacity .2s}
+.iss.is-hi{border-left-color:var(--danger)}
+.iss.is-doing{border-left-color:var(--accent)}
+.iss.is-rev{border-left-color:var(--vio)}
+.iss.is-ok{border-left-color:var(--ok)}
 @media(hover:hover) and (pointer:fine){.iss:hover{box-shadow:var(--sh2)}}
 .iss .tt{flex:1;min-width:0;word-break:break-word}
-.iss .t{font-weight:600}
+.iss .t{font-weight:600;font-size:14.5px;line-height:1.35}
 .iss .t small,.kc .t small{font-weight:500;color:var(--faint);margin-left:4px}
-.iss .mt,.kc .mt{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;color:var(--muted);font-size:12.5px}
+.iss .mt,.kc .mt{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:4px;color:var(--muted);font-size:12px}
 .chk{width:20px;height:20px;border-radius:50%;padding:0;flex:none;margin-top:2px;background:transparent;box-shadow:inset 0 0 0 2px var(--line2)}
 .chk:hover{background:var(--okb)!important;box-shadow:inset 0 0 0 2px var(--ok)}
 select.sel{width:auto;padding:1px 22px 1px 9px;font-size:11.5px;font-weight:600;border-radius:99px;line-height:19px;height:auto;cursor:pointer;background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%238e8e93'/%3E%3C/svg%3E") no-repeat right 8px center;appearance:none;-webkit-appearance:none;color:var(--muted);border:0}
@@ -1102,7 +1116,9 @@ const prioTag=i=>{const p=prioOf(i);return p?`<span class="tag ${p===L.high?"ph"
 const byTag=i=>i.author?`<span title="Created by ${esc(i.author)}">by ${esc(i.author)}</span>`:"";
 const otherTags=i=>i.labels.filter(l=>!OURS.includes(l.name)).map(l=>`<span class="tag"><i style="background:#${esc(l.color||"8e8e93")}"></i>${esc(l.name)}</span>`).join("");
 function issRow(i,repo,showRepo){
-  return `<div class="iss" data-i="${i.n}" data-repo="${esc(repo)}"><button class="chk" data-close title="Close as done" aria-label="Close as done"></button><div class="tt">
+  const st=stKey(i),pr=prioOf(i),due=dueOf(i),late=due&&due<today(),a=autOf(i);
+  const cls=pr===L.high||late?" is-hi":st==="doing"?" is-doing":st==="review"?" is-rev":(a===L.ai||i.labels.some(l=>l.name.toLowerCase()===READY))?" is-ok":"";
+  return `<div class="iss${cls}" data-i="${i.n}" data-repo="${esc(repo)}"><button class="chk" data-close title="Close as done" aria-label="Close as done"></button><div class="tt">
     <div class="t" role="button" tabindex="0">${esc(i.title)}<small>#${i.n}</small></div>
     <div class="mt">${stSel(i,repo)}${autSel(i,repo)}${prioTag(i)}${dueTag(i)}${agentsTag(i,repo)}${showRepo?`<span class="tag" title="${esc(repo)}">${esc(repo.split("/")[1])}</span>`:""}${otherTags(i)}
     ${byTag(i)}<span>updated ${ago(i.updated)}</span>${i.comments?`<span title="Comments">💬 ${i.comments}</span>`:""}</div></div></div>`;
@@ -1118,15 +1134,15 @@ function sortL(l){const c=[...l],up=(a,b)=>b.updated.localeCompare(a.updated),du
   if(sortBy==="due")c.sort((a,b)=>du(a,b)||up(a,b));else if(sortBy==="prio")c.sort((a,b)=>prioRank(a)-prioRank(b)||du(a,b)||up(a,b));
   else if(sortBy==="created")c.sort((a,b)=>b.created.localeCompare(a.created));else c.sort(up);return c}
 function filters(issues,withOwners){
-  const chip=(attr,k,l,n,on,tip="")=>n||on?`<button class="tag ${on?"on":""}" data-${attr}="${k}" ${tip?`title="${tip}"`:""}>${l} · ${n}</button>`:"";
-  const st=[["todo","To do"],["doing","In progress"],["review","To review"]].map(([k,l])=>chip("fst",k,l,issues.filter(i=>stKey(i)===k).length,filt.st.has(k))).join("");
-  const au=AUT.map(([k,l])=>{const kk=k||"none";return chip("faut",kk,k?l:"Who: to be decided",issues.filter(i=>(autOf(i)||"none")===kk).length,filt.aut.has(kk))}).join("");
-  const tr=chip("ftri","1","To triage",issues.filter(isTriage).length,filt.triage,"No one set to handle it, or not updated for 30 days");
-  const oc=withOwners?visOwners().filter(o=>o.repos.some(r=>!hidR(r)&&r.open)).map(o=>`<button class="tag ${filt.own.has(o.login)?"on":""}" data-fown="${esc(o.login)}">${esc(ownName(o))}</button>`).join(""):"";
+  const chip=(attr,k,l,n,on,cls="",tip="")=>n||on?`<button class="tag ${cls} ${on?"on":""}" data-${attr}="${k}" ${tip?`title="${tip}"`:""}>${l} · ${n}</button>`:"";
+  const st=[["todo","To do",""],["doing","In progress","t-doing"],["review","To review","t-review"]].map(([k,l,c])=>chip("fst",k,l,issues.filter(i=>stKey(i)===k).length,filt.st.has(k),c)).join("");
+  const au=AUT.map(([k,l])=>{const kk=k||"none",c=k===L.ai?"t-ai":k===L.ai_me?"t-tri":k===L.me?"t-doing":"";return chip("faut",kk,k?l:"Undecided",issues.filter(i=>(autOf(i)||"none")===kk).length,filt.aut.has(kk),c)}).join("");
+  const tr=chip("ftri","1","To triage",issues.filter(isTriage).length,filt.triage,"t-tri","No one set to handle it, or not updated for 30 days");
+  const oc=withOwners?visOwners().filter(o=>o.repos.some(r=>!hidR(r)&&r.open)).map(o=>{const cnt=o.repos.filter(r=>!hidR(r)).reduce((s,r)=>s+r.open,0);return `<button class="tag ${filt.own.has(o.login)?"on":""}" data-fown="${esc(o.login)}">${esc(ownName(o))} · ${cnt}</button>`}).join(""):"";
   const on=filt.q||filt.aut.size||filt.own.size||filt.st.size||filt.triage;
-  return `<div class="tools"><input id="q" type="search" placeholder="Search issues… (press /)" value="${esc(filt.q)}" autocomplete="off" aria-label="Search issues">
-    <select id="sortBy" title="Sort" aria-label="Sort">${SORTS.map(([k,l])=>`<option value="${k}" ${k===sortBy?"selected":""}>Sort: ${l}</option>`).join("")}</select></div>
-    <div class="tools"><div class="chips">${st}<span class="sep"></span>${tr}${au}${oc?`<span class="sep"></span>${oc}`:""}${on?'<button class="tag" data-clear>Clear all</button>':""}</div></div>`;
+  return `<div class="fbar"><div class="tools"><input id="q" type="search" placeholder="Search issues… (press /)" value="${esc(filt.q)}" autocomplete="off" aria-label="Search issues">
+    <select id="sortBy" title="Sort" aria-label="Sort">${SORTS.map(([k,l])=>`<option value="${k}" ${k===sortBy?"selected":""}>Sort: ${l}</option>`).join("")}</select>${on?'<button class="tag t-clear" data-clear>Clear</button>':""}</div>
+    <div class="tools"><div class="chips">${st}<span class="sep"></span>${tr}${au}${oc?`<span class="sep"></span>${oc}`:""}</div></div></div>`;
 }
 function errBox(){
   const w=[...owners().filter(o=>o.error&&!hidO(o)).map(o=>`${esc(o.login)}: could not be read (${esc(o.error)}), issues may be incomplete.`),
@@ -1257,7 +1273,7 @@ document.addEventListener("toggle",e=>{const k=e.target.dataset?.ovd;if(k)OV[k]=
 const LOOP={d:null,at:0,err:"",busy:false};
 const LOOPWHY={never:"Never handled by the loop",off:"Turned off by you",org:"Organisation left out by default",excluded:"Left out by default",hidden:"Hidden from the dashboard"};
 function loopLoad(force){if(!CFG.loop||LOOP.busy||!force&&Date.now()-LOOP.at<60000)return;LOOP.busy=true;
-  fetch("/api/loop",{signal:AbortSignal.timeout?.(60000)}).then(async r=>r.ok?r.json():Promise.reject(new Error((await r.json().catch(()=>({}))).message||"error "+r.status)))
+  fetch("/api/loop"+(force?"?fresh=1":""),{signal:AbortSignal.timeout?.(60000)}).then(async r=>r.ok?r.json():Promise.reject(new Error((await r.json().catch(()=>({}))).message||"error "+r.status)))
     .then(d=>{LOOP.d=d;LOOP.err=""},e=>{LOOP.err=e.message}).finally(()=>{LOOP.busy=false;LOOP.at=Date.now();loopPaint()})}
 function loopOf(full){const v=LOOP.d?.repos?.[full],l=db.ui.loop;if(!v)return null;
   const ov=(l.repos||{})[full]||{};

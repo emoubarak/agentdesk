@@ -369,12 +369,43 @@ def etag(body):
 # text in an event note that marks it as a check an agent can run
 CHECK_MARKER = os.environ.get("DASH_CHECK_MARKER") or "In Claude Code"
 LOOP_CMD = shlex.split(os.environ.get("DASH_LOOP_CMD", ""))  # optional coding-agent loop, see docs/instance.md
+_LOOP_CACHE = {"data": None, "at": 0.0, "busy": False}
+_LOOP_LOCK = threading.Lock()
 
 
-def loop_state():
-    """State of the optional agent loop for every repo, plus pull request figures from GitHub."""
+def _refresh_loop():
+    try:
+        repos = [r["full"] for o in GH.tree()["owners"] for r in o["repos"]]
+        p = subprocess.run(LOOP_CMD, input=json.dumps(repos), capture_output=True, text=True, errors="replace", timeout=60)
+        if p.returncode:
+            return
+        d = json.loads(p.stdout)
+        try:
+            d["loop"]["prs"] = GH.agent_stats()
+        except github.GitHubError as e:
+            d["loop"]["prs_err"] = str(e)
+        with _LOOP_LOCK:
+            _LOOP_CACHE["data"] = d
+            _LOOP_CACHE["at"] = time.time()
+    except Exception:
+        pass
+    finally:
+        with _LOOP_LOCK:
+            _LOOP_CACHE["busy"] = False
+
+
+def loop_state(fresh=False):
+    """State of the optional agent loop for every repo, with stale-while-revalidate cache so the tab opens instantly."""
     if not LOOP_CMD:
         raise github.GitHubError(404, "No agent loop is configured (DASH_LOOP_CMD).")
+    now = time.time()
+    with _LOOP_LOCK:
+        cached, age, busy = _LOOP_CACHE["data"], now - _LOOP_CACHE["at"], _LOOP_CACHE["busy"]
+        if cached is not None and not fresh:
+            if age > 45 and not busy:
+                _LOOP_CACHE["busy"] = True
+                threading.Thread(target=_refresh_loop, daemon=True).start()
+            return cached
     repos = [r["full"] for o in GH.tree()["owners"] for r in o["repos"]]
     p = subprocess.run(LOOP_CMD, input=json.dumps(repos), capture_output=True, text=True, errors="replace", timeout=60)
     if p.returncode:
@@ -384,6 +415,9 @@ def loop_state():
         d["loop"]["prs"] = GH.agent_stats()
     except github.GitHubError as e:
         d["loop"]["prs_err"] = str(e)
+    with _LOOP_LOCK:
+        _LOOP_CACHE["data"] = d
+        _LOOP_CACHE["at"] = time.time()
     return d
 
 
@@ -889,7 +923,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps({"chain": value, "writable": target != "/dev/null" and os.path.isfile(target) and os.access(target, os.W_OK),
                                                "agyModels": agy_models, "opencodeModels": oc_models}).encode())
         if path == "/api/loop":
-            return self._gh(lambda: loop_state())
+            return self._gh(lambda: loop_state(fresh=q.get("fresh") == ["1"]))
         if path == "/api/gh/agent-prs":
             return self._gh(lambda: GH.agent_prs())
         if path == "/api/agents":
