@@ -2026,12 +2026,12 @@ const chatKept=c=>!window.caches?Promise.resolve():Promise.race([caches.open(CKE
 function chatKeep(c){if(!window.caches||!c.session||c.next==null||!c.dirty)return;c.dirty=false;c.keptAt=Date.now();
   const b=J({session:c.session,next:c.next,items:c.items,prev:c.kprev??null});caches.open(CKEY).then(k=>k.put(ckUrl(c.id),new Response(b,{headers:{"Content-Type":"application/json"}}))).catch(()=>{})}
 function chatPrune(){if(window.caches&&TS.length)caches.open(CKEY).then(async k=>{for(const q of await k.keys())if(!TS.some(s=>q.url.endsWith("/"+s.id)))k.delete(q)}).catch(()=>{})}
-function chatPoll(c){clearTimeout(c.timer);c.timer=0;if(!chatLive(c)||c.loading)return;c.loading=true;const ac=c.ac=new AbortController(),to=setTimeout(()=>ac.abort(),15000);c.asked=Date.now();
+function chatPoll(c){clearTimeout(c.timer);c.timer=0;if(!chatLive(c)||c.loading)return;c.loading=true;const ac=c.ac=new AbortController(),to=setTimeout(()=>ac.abort(),c.next==null?25000:15000);c.asked=Date.now();
   c.kept.then(()=>Promise.all([fetch(`/api/term/chat?id=${c.id}${c.next!=null?"&from="+c.next:""}`,{cache:"no-store",signal:ac.signal}).then(r=>r.ok?r.json():null),loadMd().catch(()=>{})]))
     .then(([d])=>{if(d){const had=c.session;chatAdd(c,d);if(had&&!c.session)c.again=true;if(!c.keptAt||Date.now()-c.keptAt>20000)chatKeep(c)}}).catch(()=>{})
-    .finally(()=>{clearTimeout(to);c.loading=false;if(!c.cmdsP&&c.session)cmdsLoad(c);const w=c.again?0:document.hidden?6000:c.dtxt?500:1200;c.again=false;if(chatLive(c))c.timer=setTimeout(()=>chatPoll(c),w)})}
+    .finally(()=>{clearTimeout(to);c.loading=false;if(!c.cmdsP&&c.session)cmdsLoad(c);const base=c.again?0:document.hidden?6000:c.dtxt?500:1200,w=c.again?0:Math.min(5000,Math.max(base,Date.now()-c.asked));c.again=false;if(chatLive(c))c.timer=setTimeout(()=>chatPoll(c),w)})}
 function chatWake(){if(document.hidden){for(const c of CM.values())chatKeep(c);return}
-  for(const c of CM.values())if(chatLive(c)){if(!c.loading)chatPoll(c);else if(Date.now()-c.asked>1500){c.again=true;c.ac?.abort()}}}
+  for(const c of CM.values())if(chatLive(c)){if(!c.loading)chatPoll(c);else if(Date.now()-c.asked>10000){c.again=true;c.ac?.abort()}}}
 document.addEventListener("visibilitychange",chatWake);addEventListener("online",chatWake);addEventListener("pageshow",e=>{if(e.persisted)chatWake()});
 addEventListener("pagehide",()=>{for(const c of CM.values())chatKeep(c)});navigator.connection?.addEventListener?.("change",chatWake);
 function chatTool(it){const i=it.input||{};
@@ -2570,13 +2570,20 @@ function renderTerms(){
   $("#main").innerHTML=termView(null);
   mountTerm("")}
 function termInit(){
-  fetch("/api/term",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{termOK=!!d;if(!d)return render();sttOK=d.stt!==false;termHttps=d.https||"";TS=d.sessions;paintTerm();loadHosts();
-    chatPrune();let es,gone=0;const esOpen=()=>{es?.close();es=new EventSource(`/api/term/events?page=${PAGE}&notif=${canNotif()?1:0}`);es.onopen=()=>{hereT=0;here(true)};es.onmessage=esMsg};
-    document.addEventListener("visibilitychange",()=>{if(document.hidden)gone=Date.now();else if(gone&&Date.now()-gone>15000&&matchMedia("(pointer:coarse)").matches)esOpen()});
-    const esMsg=e=>{const prev=new Map(TS.map(s=>[s.id,s]));TS=JSON.parse(e.data);if(tOrd)TS=tSort(TS,tOrd);
-      if(!termFirst)for(const s of TS){const p=prev.get(s.id);if((s.state==="wait"||s.state==="done")&&(!p||p.state!==s.state||p.t!==s.t))tnotify(s)}
-      termFirst=false;for(const id of [...TM.keys()])if(!TS.some(s=>s.id===id))tdrop(id);paintTerm()};esOpen()})
-  .catch(()=>{termOK=false;render()});
+  let es,gone=0,esRetry=0;
+  const esMsg=e=>{const prev=new Map(TS.map(s=>[s.id,s]));TS=JSON.parse(e.data);if(tOrd)TS=tSort(TS,tOrd);
+    if(!termFirst)for(const s of TS){const p=prev.get(s.id);if((s.state==="wait"||s.state==="done")&&(!p||p.state!==s.state||p.t!==s.t))tnotify(s)}
+    termFirst=false;for(const id of [...TM.keys()])if(!TS.some(s=>s.id===id))tdrop(id);paintTerm()};
+  const esOpen=()=>{clearTimeout(esRetry);esRetry=0;es?.close();es=new EventSource(`/api/term/events?page=${PAGE}&notif=${canNotif()?1:0}`);
+    es.onopen=()=>{hereT=0;here(true)};es.onmessage=esMsg;
+    es.onerror=()=>{if(!esRetry&&!document.hidden)esRetry=setTimeout(()=>{esRetry=0;if(!document.hidden&&es?.readyState!==1)esOpen()},5000)}};
+  const startTerm=()=>fetch("/api/term",{cache:"no-store",signal:AbortSignal.timeout?.(15000)}).then(r=>r.status===403?{denied:true}:r.ok?r.json():Promise.reject(new Error("http "+r.status))).then(d=>{
+    if(d?.denied){termOK=false;return render()}
+    termOK=true;sttOK=d.stt!==false;termHttps=d.https||"";TS=d.sessions;paintTerm();loadHosts();chatPrune();esOpen();
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)gone=Date.now();else if(gone&&Date.now()-gone>15000)esOpen()});
+    addEventListener("online",esOpen)})
+  .catch(()=>{setTimeout(()=>{if(termOK===null)startTerm()},5000)});
+  startTerm();
   const ce=new EventSource(`/api/term/clip?page=${PAGE}`);
   ce.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return};if(typeof d?.text!=="string"||!d.text)return;
     if(document.hasFocus())browserClip(d.text);else clipPend=d.text};
