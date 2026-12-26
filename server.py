@@ -1161,6 +1161,17 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/agent-chain":
             err = set_agent_chain((self._json() or {}).get("chain", ""))
             return self._msg(400 if err else 200, err or "saved")
+        if self.path == "/api/loop/retry":
+            key = str((self._json() or {}).get("key") or "").strip()
+            if not LOOP_CMD or not re.fullmatch(r"[\w.-]+/[\w.-]+#\d+", key):
+                return self._msg(400, "Invalid ticket key")
+            r = subprocess.run([LOOP_CMD[0], "retry", key], capture_output=True, text=True, timeout=30)
+            if r.returncode:
+                return self._msg(502, (r.stderr or r.stdout or "retry failed")[-200:])
+            with _LOOP_LOCK:
+                _LOOP_CACHE["data"] = None
+                _LOOP_CACHE["at"] = 0.0
+            return self._send(200, json.dumps({"ok": True, "message": r.stdout.strip()}).encode())
         if self.path in ("/api/term/new", "/api/term/kill", "/api/term/seen", "/api/term/here", "/api/term/clip", "/api/term/say", "/api/term/interrupt", "/api/term/sendnow",
                          "/api/term/rename", "/api/term/order"):
             return self._term_post()

@@ -1331,11 +1331,14 @@ function renderLoop(){
     const prs=OV.prs?.filter(p=>vis.has(p.repo));
     const ext=(LOOP.d?.loop?.external_prs||[]);
     const extBox=ext.length?`<section class="daybox"><h3>External pull requests <small class="pill">${ext.length}</small></h3>${ext.map(p=>`<div class="ovpr"><div class="prow"><span class="tag v-${esc(p.verdict)}">${esc(p.verdict.replace(/_/g," "))}</span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a><small>${esc(p.repo)} #${p.number} · @${esc(p.author)}</small></div><p class="hint">${esc(p.summary||"")}</p>${(p.findings||[]).length?`<ul>${p.findings.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}${p.draft_reply?`<details><summary>Draft reply</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.draft_reply)}</pre></details>`:""}</div>`).join("")}</section>`:"";
+    const blk=(LOOP.d?.loop?.blocked||[]);
+    const blkBox=blk.length?`<section class="daybox"><h3>Blocked / Failed <small class="pill" style="background:var(--badb);color:var(--danger)">${blk.length}</small></h3>${blk.map(x=>`<div class="lrow"><span class="tag v-security_risk">${esc(x.status)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.key)}</a><small title="${esc(x.reason||"")}">${esc(x.reason||"No detail")}</small><button type="button" class="ghost" data-loop-retry="${esc(x.key)}" style="font-size:12px;padding:3px 9px">Retry</button></div>`).join("")}</section>`:"";
     body=`<section class="daybox" id="loopsec">${loopStatsOnly()}</section>
       <div class="lgrid2">
         <div>
           <section class="daybox"><h3>Pull requests by the agent <small class="pill">${prs?prs.length:"…"}</small></h3>${OV.prErr?`<p class="hint">Could not be read: ${esc(OV.prErr)}</p>`:""}${prs?prs.map(ovPr).join("")||'<p class="hint">None to review.</p>':""}</section>
           ${extBox}
+          ${blkBox}
         </div>
         <section class="daybox"><h3>Top 10 ready issues <small class="pill">${gh?rd.length>10?`10 of ${rd.length}`:rd.length:"…"}</small></h3>${gh?rd.slice(0,10).map(i=>issRow(i,i.repo,true)).join("")||`<p class="hint">No “${READY}” issue yet.</p>`:`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`}</section>
       </div>`;
@@ -2865,6 +2868,10 @@ $("#main").onclick=e=>{
   if(b?.dataset.chainDel!==undefined||b?.dataset.chainUp!==undefined||b?.dataset.chainDown!==undefined){syncRows();const g=b.dataset.cg||"repair",list=g==="repair"?chainRows:loopChains[g],i=+(b.dataset.chainDel??b.dataset.chainUp??b.dataset.chainDown);
     if(b.dataset.chainDel!==undefined)list.splice(i,1);else{const j=i+(b.dataset.chainUp!==undefined?-1:1);[list[i],list[j]]=[list[j],list[i]]}chainPaint();return}
   if(b?.dataset.loopCfg!==undefined){loopTab="models";return go("@loop")}
+  if(b?.dataset.loopRetry){const k=b.dataset.loopRetry;b.disabled=true;
+    fetch("/api/loop/retry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:k})})
+      .then(async r=>r.ok?r.json():Promise.reject(new Error((await r.json().catch(()=>({}))).message||"HTTP "+r.status)))
+      .then(()=>{toast(`Queued ${k} for retry.`);loopLoad(true)},e=>{b.disabled=false;toast("Retry failed: "+e.message)});return}
   if(b?.dataset.loopre!==undefined){b.disabled=true;return loopLoad(true)}
   const row=t.closest(".iss");
   if(b?.dataset.close!==undefined&&row)return closeIssue(row.dataset.repo,+row.dataset.i,"completed");
