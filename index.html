@@ -1376,7 +1376,7 @@ function loopStatsOnly(){const d=LOOP.d,b=d?.loop;
   return `<h3>Status <small class="pill" style="background:var(--okb);color:var(--ok)">${on.length} active</small></h3>
   <div class="lstat"><span class="${p?.running?"run":""}" title="${p?.running?"Pass running since this time":"Last pass ended "+t(p?.ended)}"><b>${p?.running?"Running":t(p?.ended)}</b>${p?.running?"since "+t(p.started):"last pass"}</span>
   <span class="${b.candidates?"st-acc":""}" title="${esc((b.candidate_list||[]).join(", ")||"No issue left to try")}"><b>${b.candidates}</b>issues to try</span>
-  <span class="st-acc" title="Frontier model attempts used today vs daily cap"><b>${b.frontier_used_today??0}/${b.frontier_daily_limit??5}</b>frontier today</span>
+  <span class="st-acc" title="Frontier model attempts used today (0 cap = unlimited)"><b>${b.frontier_used_today??0}/${b.frontier_daily_limit?b.frontier_daily_limit:"∞"}</b>frontier today</span>
   <span class="${pr.merged?"st-ok":""}"><b>${pr.merged??"–"}</b>merged · 7d</span>
   <span><b>${pr.closed??"–"}</b>closed · 7d</span>
   <span class="${b.week?.rejected?"st-bad":""}"><b>${b.week?.rejected??"–"}</b>refused · 7d</span>
@@ -1400,7 +1400,7 @@ function loopSec(){const d=LOOP.d,b=d?.loop;
   return `<h3>Agent loop <small class="pill" style="background:var(--okb);color:var(--ok)" title="Visible projects the loop works on">${on.length} active</small> <button type="button" class="ghost" data-loop-cfg style="margin-left:auto;font-size:12.5px">Models &amp; fallbacks…</button></h3>
   <div class="lstat"><span class="${p?.running?"run":""}" title="${p?.running?"Pass running since this time":"Last pass ended "+t(p?.ended)}"><b>${p?.running?"Running":t(p?.ended)}</b>${p?.running?"since "+t(p.started):"last pass"}</span>
   <span class="${b.candidates?"st-acc":""}" title="${esc((b.candidate_list||[]).join(", ")||"No issue left to try")}"><b>${b.candidates}</b>issues to try</span>
-  <span class="st-acc" title="Frontier model attempts used today vs daily cap"><b>${b.frontier_used_today??0}/${b.frontier_daily_limit??5}</b>frontier today</span>
+  <span class="st-acc" title="Frontier model attempts used today (0 cap = unlimited)"><b>${b.frontier_used_today??0}/${b.frontier_daily_limit?b.frontier_daily_limit:"∞"}</b>frontier today</span>
   <span class="${pr.merged?"st-ok":""}" title="Pull requests by the agent merged in the last 7 days"><b>${pr.merged??"–"}</b>merged · 7d</span>
   <span title="Pull requests by the agent closed without merging in the last 7 days"><b>${pr.closed??"–"}</b>closed · 7d</span>
   <span class="${b.week?.rejected?"st-bad":""}" title="Attempts refused before any pull request, last 7 days"><b>${b.week?.rejected??"–"}</b>refused · 7d</span>
