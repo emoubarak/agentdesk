@@ -372,6 +372,21 @@ class HTTP(unittest.TestCase):
         self.assertEqual(op({"pid": "a__b", "op": "rename", "name": "page.html", "to": "../evil"})[0], 200)
         self.assertTrue(os.path.exists(os.path.join(os.environ["DASH_FILES"], "a__b", "evil")))
 
+    def test_head_then_get_keepalive(self):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_port, timeout=5)
+        try:
+            c.request("HEAD", "/api/data")
+            r1 = c.getresponse()
+            self.assertEqual(r1.status, 200)
+            self.assertEqual(r1.read(), b"")
+            c.request("GET", "/api/data")
+            r2 = c.getresponse()
+            self.assertEqual(r2.status, 200)
+            self.assertTrue(r2.read().startswith(b"{"))
+        finally:
+            c.close()
+
 
 class Claude(unittest.TestCase):
     def test_issue_command(self):

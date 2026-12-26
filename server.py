@@ -844,7 +844,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         self.head = True
-        self.do_GET()
+        try:
+            self.do_GET()
+        finally:
+            self.head = False
 
     def do_GET(self):
         if self._bad_host():

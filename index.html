@@ -898,18 +898,19 @@ async function setDue(repo,n,d){
   loadGH(true);
 }
 const dueLabel=d=>d?"⏰ "+fdate(d)+" ×":"⏰ Due date";
-let ghSeq=0,ghShown=0;
+let ghSeq=0,ghShown=0,ghRetry=0;
 async function loadGH(fresh){
   const seq=++ghSeq;let unchanged=false;
-  try{const r=await fetch("/api/gh"+(fresh?"?fresh=1":"")),d=await r.json();
+  try{const r=await fetch("/api/gh"+(fresh?"?fresh=1":""),{signal:AbortSignal.timeout?.(fresh?45000:15000)}),d=await r.json();
     if(!r.ok){if(seq<ghShown)return;ghShown=seq;throw Object.assign(new Error(d.message||"error"),{code:r.status})}
     if(gh?.at&&d.at&&Date.parse(d.at)<Date.parse(gh.at))return;ghShown=seq;
     for(const k in justClosed)if(Date.now()-justClosed[k]>120000)delete justClosed[k];
     for(const o of d.owners)for(const r of o.repos){const n=r.issues.length;r.issues=r.issues.filter(i=>!justClosed[r.full+"#"+i.n]);r.open-=n-r.issues.length;r.prs||=[]}
     unchanged=!!(gh?.at&&d.at===gh.at&&!ghErr&&!Object.keys(justAdded).length&&!Object.keys(justClosed).length);
     gh=d;
-    for(const k in justAdded){const a=justAdded[k];if(Date.now()-a.t>180000||justClosed[k])delete justAdded[k];else addLocal(a.repo,a.i,true)}ghErr=null}
-  catch(e){ghErr={msg:e.message,code:e.code||0}}
+    for(const k in justAdded){const a=justAdded[k];if(Date.now()-a.t>180000||justClosed[k])delete justAdded[k];else addLocal(a.repo,a.i,true)}ghErr=null;clearTimeout(ghRetry);ghRetry=0}
+  catch(e){ghErr={msg:e.name==="TimeoutError"?"Dashboard timed out":e.message,code:e.code||0};
+    if(!gh&&!ghRetry)ghRetry=setTimeout(()=>{ghRetry=0;if(!document.hidden&&!gh)loadGH()},5000)}
   if(!unchanged)render();
 }
 const justAdded={};
@@ -1123,7 +1124,7 @@ function renderAll(){
   const nr=oo?oo.repos.filter(r=>!hidR(r)).length:0;
   $("#main").innerHTML=`<div class="head"><h2>${ttl}</h2>${oo?`<a class="ib" href="https://github.com/${esc(oo.login)}" target="_blank" rel="noopener" title="View on GitHub" aria-label="View on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true">${IC.github}</svg></a>`:""}<button class="ghost" data-newrepo title="Create a GitHub repository in one of your accounts or organizations">+ New repository</button><button data-new title="New issue (press n)">+ New issue</button></div>
   <p class="sub"><span>${oo?`${nr} project${nr!==1?"s":""} · GitHub`:"GitHub"}</span><span id="fresh"></span>${weekStats()}</p>${errBox()}${gh?viewSeg(kb):""}
-  <div class="cols all ${kb?"k":""}"><div>${!gh?'<p class="hint">Loading GitHub…</p>':focusBlock()+(kb?filters(issues,!ow)+boardAll():ow?filters(issues,false)+`<div id="res">${allList()}</div>`:fullList(issues,true))}${ow?"":loopFold()}</div>
+  <div class="cols all ${kb?"k":""}"><div>${!gh?`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`:focusBlock()+(kb?filters(issues,!ow)+boardAll():ow?filters(issues,false)+`<div id="res">${allList()}</div>`:fullList(issues,true))}${ow?"":loopFold()}</div>
   ${kb?"":`<div class="side">${agendaSec()}</div>`}</div>`;
   freshLbl();
 }
@@ -1170,7 +1171,7 @@ function loopBody(){
   const prs=OV.prs?.filter(p=>vis.has(p.repo));
   return `<section class="daybox"><h3>Pull requests by the agent <small class="pill">${prs?prs.length:"…"}</small></h3>${OV.prErr?`<p class="hint">Could not be read: ${esc(OV.prErr)}</p>`:""}${prs?prs.map(ovPr).join("")||'<p class="hint">None to review.</p>':""}</section>
   <section class="daybox" id="loopsec">${loopSec()}</section>
-  <section class="daybox"><h3>Top 10 ready issues <small class="pill">${gh?rd.length>10?`10 of ${rd.length}`:rd.length:"…"}</small></h3>${gh?rd.slice(0,10).map(i=>issRow(i,i.repo,true)).join("")||`<p class="hint" title="No issue has the label “${READY}” yet. Put it on the issues to handle first: they show up here, highest priority first.">No “${READY}” issue yet.</p>`:'<p class="hint">Loading GitHub…</p>'}</section>`;
+  <section class="daybox"><h3>Top 10 ready issues <small class="pill">${gh?rd.length>10?`10 of ${rd.length}`:rd.length:"…"}</small></h3>${gh?rd.slice(0,10).map(i=>issRow(i,i.repo,true)).join("")||`<p class="hint" title="No issue has the label “${READY}” yet. Put it on the issues to handle first: they show up here, highest priority first.">No “${READY}” issue yet.</p>`:`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`}</section>`;
 }
 function loopFold(){if(!gh||!CFG.loop)return "";if(OV.open){prsLoad();loopLoad()}
   return `<details id="loopfold" class="fold" ${OV.open?"open":""}><summary title="Pull requests by the agent, projects it works on, issues labelled ready">Agent loop</summary><div id="loopbody">${OV.open?loopBody():""}</div></details>`}
@@ -1210,7 +1211,7 @@ function loopSec(){const d=LOOP.d,b=d?.loop;
   <details class="lgrp" data-ovd="loopOff" ${OV.loopOff?"open":""}><summary>Left out · ${off.length}</summary>${off.map(row).join("")||'<p class="hint">None.</p>'}</details>`}
 function renderRepo(){
   const full=cur.slice(2),x=findRepo(full);
-  if(!x){$("#main").innerHTML=gh?`<div class="empty">Project not found on GitHub: ${esc(full)}</div>`:'<p class="hint">Loading GitHub…</p>';return}
+  if(!x){$("#main").innerHTML=gh?`<div class="empty">Project not found on GitHub: ${esc(full)}</div>`:`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`;return}
   const {o,r}=x,k=keyOf(full),kb=db.ui.view[full]==="kanban",tm=termTab();
   loopLoad();
   if(kb&&!closedC[full])loadClosed(full);
