@@ -601,7 +601,7 @@ test("Phone: machine choice in the new-terminal sheet", async () => {
   assert.ok(chips.includes("claude") && !chips.includes("pi"), "Laptop programs only");
   const b = $('#tSheet [data-shgo]:not([data-shgo="~/repos"])');
   b.click(); await wait();
-  assert.deepStrictEqual(JSON.parse(calls.filter(x => x.path === "/api/term/new").pop().body), { repo: b.dataset.shgo, kind: "agy-auto", host: "laptop" });
+  assert.deepStrictEqual(JSON.parse(calls.filter(x => x.path === "/api/term/new").pop().body), { repo: b.dataset.shgo, kind: "shell", host: "laptop" });
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -852,11 +852,11 @@ test("Phone: bottom bar, new-terminal sheet, buttons never take focus", async ()
   w.eval('go("@term")'); await wait();
   $("[data-tmenu]").dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
   assert.ok($("#tSheet").open, "\"+\" opens the sheet");
-  assert.equal($('#tSheet [aria-checked="true"]').dataset.shk, "agy-auto", "Antigravity (bypass) chosen at start");
+  assert.equal($('#tSheet [aria-checked="true"]').dataset.shk, "shell", "Terminal chosen at start: tapping a project opens a terminal, not the last agent");
   const b = $('#tSheet [data-shgo]:not([data-shgo="~/repos"])'); assert.ok(b, "a cloned project offered"); const full = b.dataset.shgo;
   b.click(); await wait();
   const c = calls.filter(x => x.path === "/api/term/new").pop();
-  assert.deepEqual(JSON.parse(c.body), { repo: full, kind: "agy-auto" });
+  assert.deepEqual(JSON.parse(c.body), { repo: full, kind: "shell" });
   assert.ok(!$("#tSheet").open, "the sheet closes"); assert.equal(w.eval("cur"), "@term");
   const ev = new w.MouseEvent("pointerdown", { bubbles: true, cancelable: true });
   $(".tbar .tcur").dispatchEvent(ev); assert.ok(ev.defaultPrevented, "a button of the window does not close the keyboard");

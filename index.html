@@ -2452,7 +2452,7 @@ addEventListener("resize",()=>tmenuClose());
 const SH={mode:"",q:"",repo:"",host:""};
 const shKinds=TMENU.filter(x=>x&&(CFG.bypass||!x[4])).map(x=>({k:x[0],ic:x[1],l:x[2],d:x[0]==="claude"?"Acts without asking":x[0]==="agy-auto"?"Acts without asking":x[3],b:x[4]}));
 const shAllowed=()=>shKinds.filter(x=>hostKindOK(x.k,SH.host));
-const shKind=()=>{let k;try{k=localStorage.tkind2}catch{}const l=shAllowed();return l.some(x=>x.k===k)?k:(l.find(x=>x.k===CFG.agent)||l[0]||{k:"shell"}).k};
+const shKind=()=>{const l=shAllowed();return l.some(x=>x.k==="shell")?"shell":(l[0]||{k:"shell"}).k};
 const shName=x=>x.l+(x.b?" bypass":"");
 function shOpen(){const d=$("#tSheet");document.activeElement?.blur?.();if(!d.open)d.showModal();shPaint()}
 function shClose(){const d=$("#tSheet");if(d.open)d.close()}
