@@ -1902,6 +1902,7 @@ function tshow(full){if(!tScreens.isConnected)return;const id=selOf(full);
   return t}
 const tView=(()=>{try{return JSON.parse(localStorage.tview||"{}")}catch{return {}}})();
 function tViewSave(){for(const k of Object.keys(tView))if(TS.length&&!TS.some(s=>s.id===k))delete tView[k];try{localStorage.tview=J(tView)}catch{}}
+try{if(!localStorage.tviewMigrated){for(const k of Object.keys(tView))delete tView[k];localStorage.tviewMigrated="1";tViewSave()}}catch{}
 const CAG={claude:"Claude",pi:"Pi",opencode:"opencode",agy:"Antigravity"},cWho=s=>CAG[s.chat]||tWho(s);
 const chatOn=id=>tView[id]==="chat"&&!!TS.find(s=>s.id===id)?.chat;
 function tviewSeg(id){const s=TS.find(x=>x.id===id);if(!s?.chat)return "";const c=chatOn(id);
@@ -2275,6 +2276,10 @@ async function updTag(){try{const r=await fetch(location.pathname,{method:"HEAD"
 function updIdle(){const a=document.activeElement,typing=a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.value&&!a.classList.contains("xterm-helper-textarea");
   return Date.now()-UPD.act>90000&&!document.querySelector("dialog[open]")&&!typing&&![...document.querySelectorAll(".tcomp textarea, .tchat textarea")].some(x=>x.value.trim())&&![...CM.values()].some(c=>c.imgs.length)&&!MIC.st&&!tHold()}
 updTag().then(t=>UPD.tag=t);
+document.addEventListener("visibilitychange",()=>{if(document.hidden||!UPD.tag)return;
+  updTag().then(t=>{if(!t||t===UPD.tag)return;
+    if(document.querySelector("dialog[open]")||MIC.st||tHold()||[...document.querySelectorAll(".tcomp textarea, .tchat textarea")].some(x=>x.value.trim())||[...CM.values()].some(c=>c.imgs.length))return;
+    location.reload()}).catch(()=>{})});
 setInterval(async()=>{if(!UPD.tag)return void(UPD.tag=await updTag());
   if(!UPD.want){const t=await updTag();if(t&&t!==UPD.tag)UPD.want=true}
   if(UPD.want&&updIdle())location.reload()},60000);
@@ -2303,10 +2308,10 @@ const tDraft=(()=>{try{return JSON.parse(sessionStorage.tdraft||"{}")}catch{retu
 const saveDraft=()=>{try{sessionStorage.tdraft=J(tDraft)}catch{}};
 const tcompTa=()=>$(".tcomp textarea");
 function tbandHtml(full){const id=selOf(full);
-  return `<div class="tband"><span class="tlaunchslot">${(()=>{const s=TS.find(x=>x.id===id);return s?.kind==="shell"?launchHtml(s):""})()}</span><div class="tmicp" aria-live="polite" hidden></div><div class="tcomp"><textarea rows="1" data-id="${esc(id||"")}" enterkeyhint="send" autocapitalize="off" autocomplete="off" spellcheck="true" placeholder="Write to the terminal" aria-label="Text to send to the terminal (Enter sends it)">${esc(tDraft[id]||"")}</textarea><button type="button" class="tsend" data-tsend aria-label="Send to the terminal" title="Send the text, then Enter">${si("enter")}</button></div>`
+  return `<div class="tband"><span class="tlaunchslot">${(()=>{const s=TS.find(x=>x.id===id);return launchHtml(s)})()}</span><div class="tmicp" aria-live="polite" hidden></div><div class="tcomp"><textarea rows="1" data-id="${esc(id||"")}" enterkeyhint="send" autocapitalize="off" autocomplete="off" spellcheck="true" placeholder="Write to the terminal" aria-label="Text to send to the terminal (Enter sends it)">${esc(tDraft[id]||"")}</textarea><button type="button" class="tsend" data-tsend aria-label="Send to the terminal" title="Send the text, then Enter">${si("enter")}</button></div>`
     +`<span class="tqslot"></span>${micBtn()}</div>`}
 function tbandPaint(k){const s=TS.find(x=>x.id===selOf(k)),q=$(".tband .tqslot"),h=s?.queue?.length&&!s.ask?snowBtn(s):"";if(q&&q._h!==h)q.innerHTML=q._h=h;
-  {const ls=$(".tband .tlaunchslot");if(ls){const lh=s?.kind==="shell"?launchHtml(s):"";if(ls._h!==lh)ls.innerHTML=ls._h=lh}}
+  {const ls=$(".tband .tlaunchslot");if(ls){const lh=launchHtml(s);if(ls._h!==lh)ls.innerHTML=ls._h=lh}}
   const ta=tcompTa(),id=selOf(k);if(ta&&ta.dataset.id!==id){ta.value=tDraft[id]||"";ta.dataset.id=id;tcompFit(ta)}micPaint()}
 function tcompFit(ta){ta.style.height="";ta.style.height=Math.min(ta.scrollHeight+2,120)+"px"}
 function tcompFlush(t,ta){const v=ta.value;if(!v)return false;
