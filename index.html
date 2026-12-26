@@ -1270,9 +1270,21 @@ async function prsLoad(force){
   await fetch("/api/gh/agent-prs",{signal:AbortSignal.timeout?.(20000)}).then(async r=>r.ok?r.json():Promise.reject(new Error((await r.json().catch(()=>({}))).message||"error "+r.status))).then(d=>{OV.prs=d.prs;OV.prErr=""},e=>{OV.prErr=e.message});
   OV.at=Date.now();OV.busy=false;loopPaint()}
 function ovPr(p){const F="ov:"+p.url;
-  return `<div class="ovpr"><div class="prow"><span class="tag ci-${esc(p.ci||"none")}">${CI[p.ci]||"no CI"}</span><a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.title)}">${esc(p.title)}</a>${p.model?`<span class="tag mdl" title="Local model that wrote this pull request">${esc(p.model)}</span>`:""}<small>${esc(p.repo.split("/")[1])} #${p.n}</small></div>
+  const rev=LOOP.d?.loop?.pr_reviews?.[p.url];
+  const skipped=/^local pre-review (skipped|unavailable)/i.test(p.verdict||"");
+  let revHtml="";
+  if(rev&&(rev.verdict||rev.reviewer)){
+    revHtml=`<details data-ovd="${esc(F)}" ${OV[F]?"open":""}><summary>PR review${rev.reviewer?` · ${esc(rev.reviewer)}`:""}${rev.verdict?` · ${esc(rev.verdict)}`:""}</summary>${rev.summary?`<p>${esc(rev.summary)}</p>`:""}${rev.action?`<p class="hint">${esc(rev.action)}</p>`:""}</details>`;
+  }else if(skipped){
+    revHtml=`<p class="hint">Pre-review skipped (GPU busy) · ${rev?.measured_green?"tests green, cloud review in progress":"judged by PR review chain"}</p>`;
+  }else if(p.verdict){
+    revHtml=`<details data-ovd="${esc(F)}" ${OV[F]?"open":""}><summary>Pre-review${p.reviewModel?` · ${esc(p.reviewModel)}`:""}${p.checks.length?` · ${p.checks.length} point${p.checks.length>1?"s":""} to check`:""}</summary><p>${esc(p.verdict)}</p>${p.checks.length?`<ul>${p.checks.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:""}</details>`;
+  }else{
+    revHtml='<p class="hint">Awaiting PR review chain.</p>';
+  }
+  return `<div class="ovpr"><div class="prow"><span class="tag ci-${esc(p.ci||"none")}">${CI[p.ci]||"no CI"}</span><a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.title)}">${esc(p.title)}</a>${p.model?`<span class="tag mdl" title="Model that wrote this pull request">${esc(p.model)}</span>`:""}<small>${esc(p.repo.split("/")[1])} #${p.n}</small></div>
     <div class="mt">${p.fixes?`<a class="lnk" href="https://github.com/${esc(p.repo)}/issues/${p.fixes}" target="_blank" rel="noopener">Fixes issue #${p.fixes}</a>`:"<span>No linked issue</span>"}<span>opened ${ago(p.created)}</span></div>
-    ${p.verdict?`<details data-ovd="${esc(F)}" ${OV[F]?"open":""}><summary>Local reviewer${p.reviewModel?` · ${esc(p.reviewModel)}`:""}${p.checks.length?` · ${p.checks.length} point${p.checks.length>1?"s":""} to check`:""}</summary><p>${esc(p.verdict)}</p>${p.checks.length?`<ul>${p.checks.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:""}</details>`:'<p class="hint">No local review in this pull request.</p>'}</div>`}
+    ${revHtml}</div>`}
 function loopBody(){
   const vis=new Set(visRepos().map(x=>x.r.full));
   const rd=visRepos().flatMap(x=>x.r.issues).filter(i=>i.labels.some(l=>l.name.toLowerCase()===READY)).sort((a,b)=>prioRank(a)-prioRank(b)||(dueOf(a)||"9999").localeCompare(dueOf(b)||"9999")||b.updated.localeCompare(a.updated));
@@ -1331,7 +1343,8 @@ function renderLoop(){
     const prs=OV.prs?.filter(p=>vis.has(p.repo));
     const ext=(LOOP.d?.loop?.external_prs||[]);
     const extBox=ext.length?`<section class="daybox"><h3>External pull requests <small class="pill">${ext.length}</small></h3>${ext.map(p=>`<div class="ovpr"><div class="prow"><span class="tag v-${esc(p.verdict)}">${esc(p.verdict.replace(/_/g," "))}</span><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a><small>${esc(p.repo)} #${p.number} · @${esc(p.author)}</small></div><p class="hint">${esc(p.summary||"")}</p>${(p.findings||[]).length?`<ul>${p.findings.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}${p.draft_reply?`<details><summary>Draft reply</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.draft_reply)}</pre></details>`:""}</div>`).join("")}</section>`:"";
-    const blk=(LOOP.d?.loop?.blocked||[]);
+    const openKeys=gh?new Set(allRepos().flatMap(x=>x.r.issues.map(i=>x.r.full.toLowerCase()+"#"+i.n))):null;
+    const blk=(LOOP.d?.loop?.blocked||[]).filter(x=>!openKeys||openKeys.has(x.key.toLowerCase()));
     const blkBox=blk.length?`<section class="daybox"><h3>Blocked / Failed <small class="pill" style="background:var(--badb);color:var(--danger)">${blk.length}</small></h3>${blk.map(x=>`<div class="lrow"><span class="tag v-security_risk">${esc(x.status)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.key)}</a><small title="${esc(x.reason||"")}">${esc(x.reason||"No detail")}</small><button type="button" class="ghost" data-loop-retry="${esc(x.key)}" style="font-size:12px;padding:3px 9px">Retry</button></div>`).join("")}</section>`:"";
     body=`<section class="daybox" id="loopsec">${loopStatsOnly()}</section>
       <div class="lgrid2">
