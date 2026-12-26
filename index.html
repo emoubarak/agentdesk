@@ -306,7 +306,7 @@ dialog label.ck input{width:auto;margin:0}
 .tag.v-ready_to_merge{background:var(--okb);color:var(--ok);font-weight:600}
 .tag.v-changes_requested{background:var(--warnb);color:var(--warn);font-weight:600}
 .tag.v-security_risk{background:var(--badb);color:var(--danger);font-weight:600}
-.stabs{margin:10px 0 14px}
+.stabs{margin:10px 0 14px;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .cfgcard{background:var(--zone);border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:12px}
 .cfghead{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
 .cfghead h4{margin:0;font-size:14px;font-weight:700;letter-spacing:-.015em;color:var(--text)}
@@ -1289,7 +1289,7 @@ let loopTab="activity";
 function renderLoop(){
   prsLoad();loopLoad();
   const rp=repairTerms();
-  const tabs=[["activity","Activity"],["projects","Projects"],["models","Models & Fallbacks"],["repairs","Alert Repairs"+(rp.length?` (${rp.length})`:"")]];
+  const tabs=[["activity","Activity"],["projects","Projects"],["models","Models"],["repairs","Repairs"+(rp.length?` (${rp.length})`:"")]];
   let body="";
   if(loopTab==="activity"){
     const vis=new Set(visRepos().map(x=>x.r.full));
