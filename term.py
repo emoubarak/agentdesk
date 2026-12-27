@@ -1160,6 +1160,8 @@ def _agy_draft(screen, asked=""):
     elif body and body[-1].startswith(">"):
         flat = lambda x: re.sub(r"\s+", "", x)
         asked, seen = flat(asked), flat(body[-1][1:])
+        if asked and not asked.startswith(seen):
+            return ""  # the prompt above the block is an earlier turn's: the block is its answer, still on screen
         while block and asked.startswith(seen + flat(block[-1])):
             seen += flat(block.pop())
     return _unwrap(block)
@@ -1457,12 +1459,15 @@ def _tool_open(items):
     return bool(wait)
 
 
+def _same_start(text, said):
+    a = re.sub(r"[\W_]+", "", re.sub(r"\]\([^)\s]*\)", "", said))[:60]
+    return bool(a) and re.sub(r"[\W_]+", "", text).startswith(a)
+
+
 def _written(text, items):
     """The text read on screen starts with the last message of this turn already in the file."""
     last = next((x for x in reversed(items) if x.get("role") in ("assistant", "user")), None)
-    said = last["text"] if last and last["role"] == "assistant" else ""
-    a = re.sub(r"[\W_]+", "", re.sub(r"\]\([^)\s]*\)", "", said))[:60]
-    return bool(a) and re.sub(r"[\W_]+", "", text).startswith(a)
+    return _same_start(text, last["text"] if last and last["role"] == "assistant" else "")
 
 
 _SPIN = re.compile(r"^\s*[✻✽✶✳✢·*∗] ")
@@ -1545,6 +1550,12 @@ def draft_read(tid, who, session):
     items = _tail_items(p, conv)
     if items and items[-1].get("role") == "assistant":
         return ""
+    if who == "agy":
+        # The new user message is already in the file but agy has not redrawn the prompt yet: the block above the
+        # spinner is still the previous turn's answer. It must not be shown again as the new draft.
+        said = next((x.get("text", "") for x in reversed(items) if x.get("role") == "assistant"), "")
+        if _same_start(text, said):
+            return ""
     if who != "pi" and (_tool_open(items) or _written(text, items)):
         return ""
     return _cut(text, 60000)

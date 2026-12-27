@@ -1220,6 +1220,32 @@ class Antigravity(unittest.TestCase):
         self.assertEqual(term._agy_draft(self.screen("● Ran (cat)", "  ⎿  line 1", "     line 2", "", "  Here is the answer.", "⣽  Generating...", footer="esc to cancel"), "x"), "Here is the answer.")
         self.assertEqual(term._agy_draft(self.screen("> look", "  ▸ 📎 1 image(s) (65 KB)", "     more", "⣽  Working...", footer="esc to cancel"), "look"), "")
         self.assertEqual(term._agy_draft(self.screen("● Running (long command", "  continued)", "⣽  Working...", footer="esc to cancel"), "x"), "")
+        # New message sent, agy has not redrawn its prompt yet: the indented block above the spinner is still the
+        # previous turn's answer, preceded by that turn's prompt.
+        prev = [self.M, "> ancienne question", "", "  Une refonte complète :", "     le tri d'abord.", "⣽  Generating..."]
+        self.assertEqual(term._agy_draft(self.screen(*prev, footer="esc to cancel"), "Oui"), "")
+
+    def test_draft_not_previous_answer(self):
+        """New user message already in the file, screen not redrawn yet: the previous answer still above the spinner
+        is not shown again as the draft; a genuine new draft still is."""
+        rows = [{"step_index": 0, "type": "USER_INPUT", "content": "<USER_REQUEST>\nancienne question\n</USER_REQUEST>"},
+                {"step_index": 1, "type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE",
+                 "content": "Une refonte complète : le tri d'abord, ensuite le reste du chantier."},
+                {"step_index": 2, "type": "USER_INPUT", "content": "<USER_REQUEST>\nOui\n</USER_REQUEST>"}]
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl") as f:
+            f.write("".join(json.dumps(x) + "\n" for x in rows))
+            f.flush()
+
+            def draft(scr):
+                with mock.patch.object(term, "read_state", return_value={"state": "busy"}), \
+                        mock.patch.object(term, "host_of", return_value=""), \
+                        mock.patch.object(term, "agy_file", return_value=f.name), \
+                        mock.patch.object(term, "_screen", lambda t, back=0: scr):
+                    return term.draft_read("t1", "agy", "s")
+            stale = self.screen("● Ran (grep)", "  Une refonte complète : le tri d'abord,", "  ensuite le reste du chantier.", "⣽  Generating...", footer="esc to cancel")
+            self.assertEqual(draft(stale), "")
+            fresh = self.screen(self.M, "> Oui", "", "  Voici la nouvelle réponse,", "  qui commence autrement.", "⣽  Generating...", footer="esc to cancel")
+            self.assertIn("nouvelle réponse", draft(fresh))
 
     def test_conversation(self):
         steps_log = [{"type": "USER_INPUT", "content": "<USER_REQUEST>\nHi\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>", "media": [{}]},
