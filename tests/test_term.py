@@ -1224,6 +1224,10 @@ class Antigravity(unittest.TestCase):
         # previous turn's answer, preceded by that turn's prompt.
         prev = [self.M, "> ancienne question", "", "  Une refonte complète :", "     le tri d'abord.", "⣽  Generating..."]
         self.assertEqual(term._agy_draft(self.screen(*prev, footer="esc to cancel"), "Oui"), "")
+        # Message queued while the previous answer is still being generated: the block is that answer, not a draft
+        # of the queued turn.
+        queued = [self.M, "> question", "", "  Réponse en cours,", "  suite du texte.", "⣽  Generating...", "▸ Oui (alt+m to send immediately)"]
+        self.assertEqual(term._agy_draft(self.screen(*queued, footer="Press up to edit queued messages"), "question"), "")
 
     def test_draft_not_previous_answer(self):
         """New user message already in the file, screen not redrawn yet: the previous answer still above the spinner
@@ -1246,6 +1250,24 @@ class Antigravity(unittest.TestCase):
             self.assertEqual(draft(stale), "")
             fresh = self.screen(self.M, "> Oui", "", "  Voici la nouvelle réponse,", "  qui commence autrement.", "⣽  Generating...", footer="esc to cancel")
             self.assertIn("nouvelle réponse", draft(fresh))
+        # Previous turn written as two assistant blocks (214 then 216 in the real transcript): while the second is
+        # generated, the screen block starts mid-first-block, so its start matches no assistant item's start.
+        rows2 = [{"step_index": 0, "type": "USER_INPUT", "content": "<USER_REQUEST>\nla refonte complète elle implique quoi\n</USER_REQUEST>"},
+                 {"step_index": 1, "type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE",
+                  "content": "Mesuré sur ton depot : quarante-quatre skills et vingt-sept hooks. Une refonte complète vers un espace agnostique implique cinq chantiers principaux à mener dans le bon ordre."},
+                 {"step_index": 2, "type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE", "thinking": "suite"}]
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl") as f:
+            f.write("".join(json.dumps(x) + "\n" for x in rows2))
+            f.flush()
+            scr = self.screen(self.M, "> la refonte complète elle implique quoi", "", "▸ Thought for 21s, 1.3k tokens",
+                              "  Mesuré sur ton depot : quarante-quatre skills", "  et vingt-sept hooks.", "",
+                              "  Une refonte complète vers un espace agnostique implique cinq chantiers principaux",
+                              "  à mener dans le bon ordre et voici la suite nouvelle.", "⣽  Generating...", footer="esc to cancel")
+            with mock.patch.object(term, "read_state", return_value={"state": "busy"}), \
+                    mock.patch.object(term, "host_of", return_value=""), \
+                    mock.patch.object(term, "agy_file", return_value=f.name), \
+                    mock.patch.object(term, "_screen", lambda t, back=0: scr):
+                self.assertEqual(term.draft_read("t1", "agy", "s"), "")
 
     def test_conversation(self):
         steps_log = [{"type": "USER_INPUT", "content": "<USER_REQUEST>\nHi\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>", "media": [{}]},

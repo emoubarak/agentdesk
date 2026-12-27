@@ -1136,7 +1136,10 @@ def _agy_tail_spin(body):
 def _agy_draft(screen, asked=""):
     """agy answer being written: the indented block above the "Generating" spinner. asked: the last user message, whose
     continuation is indented the same way."""
-    body, block = agy_screen(screen)["body"], []
+    scr = agy_screen(screen)
+    if scr["queue"]:
+        return ""  # a message is queued: the block being generated is still the previous turn's answer
+    body, block = scr["body"], []
     spin = _agy_tail_spin(body)
     if spin is not None:
         body = body[:spin]
@@ -1555,6 +1558,12 @@ def draft_read(tid, who, session):
         # spinner is still the previous turn's answer. It must not be shown again as the new draft.
         said = next((x.get("text", "") for x in reversed(items) if x.get("role") == "assistant"), "")
         if _same_start(text, said):
+            return ""
+        # The screen block can also start mid-answer (its first paragraph already written, a later assistant block
+        # being generated): suppress the draft when its start already appears in a written assistant text.
+        norm = lambda s: re.sub(r"[\W_]+", "", re.sub(r"\]\([^)\s]*\)", "", s))
+        probe = norm(text)[:60]
+        if len(probe) >= 20 and probe in norm("\n".join(x.get("text", "") for x in items if x.get("role") == "assistant")):
             return ""
     if who != "pi" and (_tool_open(items) or _written(text, items)):
         return ""
