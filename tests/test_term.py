@@ -1146,6 +1146,15 @@ class Antigravity(unittest.TestCase):
     def test_screens(self):
         x = term.agy_screen(self.screen(self.M, "> Hi", "", "  Hello", "", input_line="> half\n  typed"))
         self.assertEqual((x["dialog"], x["box"], x["idle"], x["queue"]), (False, "half\ntyped", True, []))
+        ctx_r = "─" * (len(self.R) - 11) + " ctx 38% ──"
+        ctx_scr = "\n".join([self.M, "> Hi", "", "  Hello", "", self.R, ">", ctx_r,
+                             "  ● [21:06:27] gh run watch running", self.R, f"? for shortcuts     {self.STATUS_LINE}"])
+        cx = term.agy_screen(ctx_scr)
+        self.assertEqual((cx["dialog"], cx["box"], cx["idle"], cx["bg"]), (False, "", True, True),
+                         "ctx % embedded in bottom input rule must still bound the input and detect bg tasks")
+        ctx_only = "\n".join([self.M, "> Hi", "⣽  Working...", self.R, ">", ctx_r, f"esc to cancel     {self.STATUS_LINE}"])
+        co = term.agy_screen(ctx_only)
+        self.assertEqual((co["box"], co["idle"], bool(co["body"])), ("", False, True))
         x = term.agy_screen(self.screen(self.M, "> Hi", "⣽  Generating...", "└ Tip: x", "▸ one", "▸ two (alt+m to send immediately)",
                                        footer="  Press up to edit queued messages"))
         self.assertEqual((x["idle"], x["queue"]), (False, ["one", "two"]))

@@ -1012,6 +1012,9 @@ def _screen(tid, back=0):
     return r.stdout if r.returncode == 0 else ""
 
 
+_AGY_RULE = re.compile(r"^─{10,}(?: [^─\n]+ ─{2,})?$")
+
+
 def agy_screen(text):
     """agy screen. dialog: a window waits for an answer; need: what it asks; bg: background commands and sub-agents; box:
     text of its input (None: no input on screen); idle: not working; queue: queued messages; body: lines above the
@@ -1020,12 +1023,12 @@ def agy_screen(text):
     foot = "\n".join([l for l in lines if l][-4:])
     out = {"dialog": False, "need": "", "bg": False, "box": None, "idle": False, "queue": [], "body": []}
     if re.search(r"^\s*↑/↓ Navigate", foot, re.M) and "tab Complete" not in foot:
-        rules = [i for i, l in enumerate(lines) if re.match(r"^─{10,}$", l)]
+        rules = [i for i, l in enumerate(lines) if _AGY_RULE.match(l)]
         ask = [l.strip() for l in lines[rules[-1] + 1 if rules else 0:] if l.strip()]
         want = next((ask[i + 1] for i, l in enumerate(ask[:-1]) if l.startswith("Requesting permission")), "")
         q = next((m[1] for l in ask if (m := re.match(r"Question \d+/\d+: (.+)", l))), "")
         return {**out, "dialog": True, "need": f"Antigravity asks permission: {want}" if want else q}
-    rules = [i for i, l in enumerate(lines) if re.match(r"^─{10,}$", l)]
+    rules = [i for i, l in enumerate(lines) if _AGY_RULE.match(l)]
     wide = max((len(lines[i]) for i in rules), default=0)
     rules = [i for i in rules if len(lines[i]) == wide]
     top = next((a for a, b in reversed(list(zip(rules, rules[1:]))) if re.match(r"^[>!]( |$)", lines[a + 1])), None)
