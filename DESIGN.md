@@ -40,7 +40,7 @@ A calm workbench: neutral chrome, dense but scannable rows, one place where colo
 
 ## Chrome vs Moments
 - **Chrome (95 %)**: one neutral ramp per theme (light canvas `#f5f5f6`, surface `#ffffff`; dark canvas `#141414`, surface `#1a1a1a`), borders 6.5–13 % opacity, zero shadows on cards, primary action solid neutral (light: black/white, dark: light/black).
-- **Moment signature**: the dark terminal island (live xterm output, chat view, status dots for working / waiting / done) and real GitHub avatars; calendar event dots keep their category color.
+- **Moment signature**: the terminal and chat view (theme-following panel with its own accent, link, code and strong colors; live xterm output stays dark) and real GitHub avatars; calendar event dots keep their category color.
 
 ## Token Intent (when to use / never)
 - `action-primary`: one solid neutral action per view (New issue, New event, Save, Send). Secondary and ghost actions stay quiet.
