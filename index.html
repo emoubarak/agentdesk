@@ -1156,6 +1156,8 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .lck{width:44px;height:44px;min-height:44px}
   .ext.more{min-height:44px}
 }
+
+@media(pointer:coarse){.sw button{width:40px;height:40px;min-width:40px}}
 </style>
 </head>
 <body>
@@ -1678,13 +1680,13 @@ function filters(issues,withOwners,side){
   const on=filt.q||filt.aut.size||filt.own.size||filt.st.size||filt.triage;
   const sortP=pkHTML(SORTS.map(([k,l])=>[k,"Sort: "+l]),sortBy,{id:"sortBy",cls:side?"block":"",title:"Sort",label:"Sort",cb:v=>{sortBy=v;try{localStorage.sortBy=sortBy}catch{}render()}});
   if(side)return `<section class="daybox fside"><h3>Filters${on?'<button class="tag t-clear clr" data-clear>Clear</button>':""}</h3>
-    <input id="q" type="search" placeholder="Search issues… (press /)" value="${esc(filt.q)}" autocomplete="off" aria-label="Search issues">
+    <input id="q" type="search" placeholder="${mobile()?"Search issues…":"Search issues… (press /)"}" value="${esc(filt.q)}" autocomplete="off" aria-label="Search issues">
     ${sortP}
     ${st?`<div class="fgrp"><span class="flbl">Status</span><div class="chips">${st}</div></div>`:""}
     ${tr||au?`<div class="fgrp"><span class="flbl">Owner</span><div class="chips">${tr}${au}</div></div>`:""}
     ${oc?`<div class="fgrp"><span class="flbl">Accounts</span><div class="chips">${oc}</div></div>`:""}
   </section>`;
-  return `<div class="fbar"><div class="tools"><input id="q" type="search" placeholder="Search issues… (press /)" value="${esc(filt.q)}" autocomplete="off" aria-label="Search issues">
+  return `<div class="fbar"><div class="tools"><input id="q" type="search" placeholder="${mobile()?"Search issues…":"Search issues… (press /)"}" value="${esc(filt.q)}" autocomplete="off" aria-label="Search issues">
     ${sortP}${on?'<button class="tag t-clear clr" data-clear>Clear</button>':""}</div>
     <div class="tools"><div class="chips">${st}<span class="sep"></span>${tr}${au}${oc?`<span class="sep"></span>${oc}`:""}</div></div></div>`;
 }
