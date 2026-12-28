@@ -1409,16 +1409,40 @@ MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": 
          "flac": "audio/flac", "aac": "audio/aac"}
 
 
-def media_path(tid, p, dirs=()):
-    """Image, sound or video cited in this terminal's conversation: (real path, type) or None. A relative path starts
-    from the agent's folder, else the terminal's, else folders cited in the same message. Never SVG or HTML."""
+DOCS = {"pdf": "application/pdf", "md": "text/plain", "markdown": "text/plain", "txt": "text/plain", "log": "text/plain",
+        "csv": "text/csv", "tsv": "text/tab-separated-values", "json": "application/json",
+        "yaml": "text/plain", "yml": "text/plain", "toml": "text/plain", "ini": "text/plain", "cfg": "text/plain", "conf": "text/plain",
+        "xml": "text/plain", "html": "text/plain", "htm": "text/plain", "svg": "text/plain",
+        "py": "text/plain", "js": "text/plain", "mjs": "text/plain", "cjs": "text/plain", "ts": "text/plain", "tsx": "text/plain", "jsx": "text/plain",
+        "rs": "text/plain", "go": "text/plain", "java": "text/plain", "c": "text/plain", "h": "text/plain", "cpp": "text/plain",
+        "sh": "text/plain", "sql": "text/plain", "css": "text/plain",
+        "docx": "application/octet-stream", "xlsx": "application/octet-stream", "pptx": "application/octet-stream",
+        "odt": "application/octet-stream", "ods": "application/octet-stream", "odp": "application/octet-stream",
+        "zip": "application/zip", "gz": "application/gzip", "tar": "application/x-tar"}
+
+_FKINDS = (("image", ("png", "jpg", "jpeg", "webp", "gif", "avif", "bmp")), ("video", ("mp4", "m4v", "webm", "mov")),
+           ("audio", ("mp3", "wav", "ogg", "oga", "opus", "m4a", "flac", "aac")), ("pdf", ("pdf",)),
+           ("markdown", ("md", "markdown")))
+
+
+def file_kind(path):
+    """Short kind of a file for the page: image, video, audio, pdf, markdown, text or file."""
+    raw = str(path or "")
+    ext = raw.rsplit(".", 1)[-1].lower() if "." in raw.rsplit("/", 1)[-1] else ""
+    for k, exts in _FKINDS:
+        if ext in exts:
+            return k
+    return "text" if DOCS.get(ext, "").startswith("text/") or DOCS.get(ext) == "application/json" else "file"
+
+
+def _chat_file(tid, p, dirs, table):
     host = host_of(tid)
     raw = str(p or "").strip()
     if host == REMOTE_ID and raw.startswith("~/"):
         raw = LOCAL_HOME + raw[1:]
     else:
         raw = os.path.expanduser(raw)
-    ct = MEDIA.get(raw.rsplit(".", 1)[-1].lower()) if "." in raw else None
+    ct = table.get(raw.rsplit(".", 1)[-1].lower()) if "." in raw else None
     if not ct or "\0" in raw or len(raw) > 1024:
         return None
     if os.path.isabs(raw):
@@ -1446,9 +1470,21 @@ def media_path(tid, p, dirs=()):
         if host == REMOTE_ID and c.startswith(REMOTE_MOUNT) and not remote_ok():
             continue
         c = os.path.realpath(c)
-        if os.path.isfile(c) and MEDIA.get(c.rsplit(".", 1)[-1].lower()) == ct:
+        if os.path.isfile(c) and table.get(c.rsplit(".", 1)[-1].lower()) == ct:
             return c, ct
     return None
+
+
+def media_path(tid, p, dirs=()):
+    """Image, sound or video cited in this terminal's conversation: (real path, type) or None. A relative path starts
+    from the agent's folder, else the terminal's, else folders cited in the same message. Never SVG or HTML."""
+    return _chat_file(tid, p, dirs, MEDIA)
+
+
+def doc_path(tid, p, dirs=()):
+    """Document (PDF, Markdown, text, code, office file) cited in this terminal's conversation: (real path, type) or
+    None, resolved like media_path. HTML and code are served as plain text, never as a page."""
+    return _chat_file(tid, p, dirs, DOCS)
 
 
 def chat_read(tid, frm=None, before=None):
@@ -2015,7 +2051,7 @@ def say(tid, text, images=()):
         _paste(tid, p + " ")
         time.sleep(0.5)
     if images and not text and agy_pid(tid):
-        text = "Here is an image."
+        text = "Here is a file."
     if text:
         m = _CMD.match(text) if agent_running(tid, ("claude", "agy")) and (len(text) > 500 or "\n" in text) else None
         if m:

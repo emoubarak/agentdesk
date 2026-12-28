@@ -502,8 +502,8 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    def _media(self, p, ctype):
-        """Audio, image or video file with Range support (needed to seek in a video)."""
+    def _media(self, p, ctype, disp=None, sandbox=True):
+        """Audio, image, document or video file with Range support (needed to seek in a video)."""
         st = os.stat(p)
         size, tag = st.st_size, '"m%x-%x"' % (st.st_size, int(st.st_mtime_ns))
         if self.headers.get("If-None-Match") == tag:
@@ -536,7 +536,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("ETag", tag)
             self.send_header("Cache-Control", "no-cache")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "sandbox")
+            if disp:
+                self.send_header("Content-Disposition", disp)
+            if sandbox:
+                self.send_header("Content-Security-Policy", "sandbox")
             self.end_headers()
             if not self.head:
                 with open(p, "rb") as f:
@@ -626,6 +629,15 @@ class Handler(BaseHTTPRequestHandler):
             if not m:
                 return self._send(404, b"{}")
             return self._media(*m)
+        if path == "/api/term/file":
+            tid = q.get("id", [""])[0]
+            m = term.doc_path(tid, q.get("p", [""])[0], q.get("d", [])) if term.TID.match(tid) and term.find(tid) else None
+            if not m:
+                return self._send(404, b"{}")
+            fp, ct = m
+            dl = q.get("dl", [""])[0] == "1" or ct in ("application/octet-stream", "application/zip", "application/gzip", "application/x-tar")
+            disp = ("attachment" if dl else "inline") + "; filename*=UTF-8''" + urllib.parse.quote(os.path.basename(fp))
+            return self._media(fp, ct, disp=disp, sandbox=False)
         if path == "/api/term/cmds":
             tid = q.get("id", [""])[0]
             c = term.commands(tid) if term.TID.match(tid) and term.find(tid) else None
@@ -717,18 +729,39 @@ class Handler(BaseHTTPRequestHandler):
             term.CLIP.leave(q)
 
     def _term_upload(self):
-        """Image pasted in the page: saved on this machine, its path returned to be typed in the terminal."""
+        """File attached in the Chat view: saved on this machine and returned with its path. With X-File-Name
+        (URL-encoded) any file is kept under its own name and extension; without it only an image (legacy path)."""
         if not self._term_ok():
             return self._msg(403, "terminals are restricted to your Tailscale devices")
         n = int(self.headers.get("Content-Length", 0))
-        if not 0 < n <= 25 * 1024 * 1024:
-            return self._msg(400, "image empty or too large (25 MB max)")
+        nm = self.headers.get("X-File-Name")
+        limit = 50 * 1024 * 1024 if nm else 25 * 1024 * 1024
+        if not 0 < n <= limit:
+            return self._msg(400, ("file empty or too large (50 MB max)" if nm else "image empty or too large (25 MB max)"))
         b = self.rfile.read(n)
-        ext = next((e for m, e in ((b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"), (b"GIF8", "gif")) if b.startswith(m)), None)
-        if not ext and b[:4] == b"RIFF" and b[8:12] == b"WEBP":
-            ext = "webp"
-        if not ext:
-            return self._msg(415, "unsupported image format (png, jpg, gif, webp)")
+        name = ""
+        if nm:
+            try:
+                name = urllib.parse.unquote(nm).strip()[:200]
+            except Exception:
+                name = ""
+            base = os.path.basename(name.replace("\\", "/")).strip()
+            slug = re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip(".-")[:80] or "file"
+            stem, dot, ext = slug.rpartition(".")
+            if dot and re.fullmatch(r"[A-Za-z0-9]{1,8}", ext):
+                stem, ext = (stem[:70].strip(".-") or "file"), "." + ext.lower()
+            else:
+                stem, ext = slug[:70].strip(".-"), ""
+            stem = stem or "file"
+            name = base or slug + ext
+            fn = time.strftime("%Y%m%d-%H%M%S-") + os.urandom(2).hex() + "-" + stem + ext
+        else:
+            ext = next((e for m, e in ((b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"), (b"GIF8", "gif")) if b.startswith(m)), None)
+            if not ext and b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+                ext = "webp"
+            if not ext:
+                return self._msg(415, "unsupported image format (png, jpg, gif, webp)")
+            fn = time.strftime("image-%Y%m%d-%H%M%S-") + os.urandom(2).hex() + "." + ext
         os.makedirs(TERM_IMG, exist_ok=True)
         now = time.time()
         for f in os.listdir(TERM_IMG):
@@ -737,10 +770,10 @@ class Handler(BaseHTTPRequestHandler):
                     os.remove(os.path.join(TERM_IMG, f))
             except OSError:
                 pass
-        p = os.path.join(TERM_IMG, time.strftime("image-%Y%m%d-%H%M%S-") + os.urandom(2).hex() + "." + ext)
+        p = os.path.join(TERM_IMG, fn)
         with open(p, "wb") as f:
             f.write(b)
-        self._send(200, json.dumps({"path": p}).encode())
+        self._send(200, json.dumps({"path": p, "name": name or fn, "kind": term.file_kind(p)}, ensure_ascii=False).encode())
 
     def _term_post(self):
         if not self._term_ok():
@@ -840,7 +873,7 @@ class Handler(BaseHTTPRequestHandler):
             text = d.get("text")
             imgs = d.get("images") or []
             if not isinstance(imgs, list) or len(imgs) > 20 or not all(isinstance(p, str) and os.path.dirname(p) == TERM_IMG and os.path.isfile(p) for p in imgs):
-                return self._msg(400, "unknown image")
+                return self._msg(400, "unknown attachment")
             if a == "say" and (not isinstance(text, str) or not (text.strip() or imgs)):
                 return self._msg(400, "empty message")
             why = term.too_long(tid, text.strip()) if a == "say" else ""

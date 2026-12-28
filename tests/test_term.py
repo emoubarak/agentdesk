@@ -1,6 +1,6 @@
 """Terminals: who may open one, tmux sessions, WebSocket handshake, input and output, agent state written by hooks. Needs
 tmux; the test server is stopped at the end."""
-import base64, re, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
+import base64, re, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="dashboard-term-")
@@ -114,6 +114,52 @@ class Sessions(unittest.TestCase):
             self.assertEqual(open(d["path"], "rb").read(), png)
             self.assertEqual(up(b"#!/bin/sh\nrm -rf ~")[0], 415)
             self.assertEqual(up(b"")[0], 400)
+        finally:
+            shutil.rmtree(server.TERM_IMG, ignore_errors=True)
+            server.TERM_IMG = old
+
+    def test_pasted_file(self):
+        """Any file attached from the Chat view: stored under its extension, served as plain text or inline document."""
+        old, server.TERM_IMG = server.TERM_IMG, tempfile.mkdtemp(prefix="att-")
+        try:
+            def up(b, nm):
+                h = {"Content-Type": "application/octet-stream", "X-Dashboard": "1"}
+                if nm:
+                    h["X-File-Name"] = urllib.parse.quote(nm)
+                r = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/term/upload", b, method="POST", headers=h)
+                try:
+                    with urllib.request.urlopen(r) as x:
+                        return x.status, json.loads(x.read())
+                except urllib.error.HTTPError as e:
+                    return e.code, json.loads(e.read() or b"{}")
+            code, d = up(b"# Plan\n", "Notes de reunion.md")
+            self.assertEqual(code, 200, d)
+            self.assertTrue(d["path"].startswith(server.TERM_IMG) and d["path"].endswith("-Notes-de-reunion.md"))
+            self.assertEqual((d["name"], d["kind"]), ("Notes de reunion.md", "markdown"))
+            self.assertEqual(open(d["path"], "rb").read(), b"# Plan\n")
+            code, pdf = up(b"%PDF-1.4\n", "rapport.pdf")
+            self.assertEqual((code, pdf["kind"]), (200, "pdf"))
+            code, html = up(b"<script>x</script>", "page.html")
+            self.assertEqual((code, html["kind"]), (200, "text"))
+            self.assertEqual(up(b"", "empty.txt")[0], 400)
+            tid = term.create("a/b", self.dir, "shell", dict(os.environ))
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/file?id={tid}&p={urllib.parse.quote(d['path'])}") as x:
+                    self.assertEqual(x.headers["Content-Type"], "text/plain")
+                    self.assertTrue(x.headers["Content-Disposition"].startswith("inline;"))
+                    self.assertEqual(x.read(), b"# Plan\n")
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/file?id={tid}&p={urllib.parse.quote(html['path'])}") as x:
+                    self.assertEqual(x.headers["Content-Type"], "text/plain")
+                    self.assertIsNone(x.headers["Content-Security-Policy"])
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/file?id={tid}&p={urllib.parse.quote(pdf['path'])}") as x:
+                    self.assertEqual(x.headers["Content-Type"], "application/pdf")
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/file?id={tid}&p={urllib.parse.quote(pdf['path'])}&dl=1") as x:
+                    self.assertTrue(x.headers["Content-Disposition"].startswith("attachment;"))
+                with self.assertRaises(urllib.error.HTTPError) as cm:
+                    urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/file?id={tid}&p=%2Fetc%2Fpasswd")
+                self.assertEqual(cm.exception.code, 404)
+            finally:
+                term.kill(tid)
         finally:
             shutil.rmtree(server.TERM_IMG, ignore_errors=True)
             server.TERM_IMG = old
@@ -1429,6 +1475,22 @@ class Medias(unittest.TestCase):
             self.assertEqual(term.media_path("t1", "c.png", ["/absent/", d + "/"]), (os.path.join(d, "c.png"), "image/png"))
             self.assertIsNone(term.media_path("t1", "c.png", ["relatif/"]))
             self.assertIsNone(term.media_path("t1", "e.html", [d]))
+
+    def test_documents(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        for n in ("plan.md", "invoice.pdf", "page.html", "a.zip"):
+            open(os.path.join(d, n), "wb").write(b"x" * 10)
+        self.assertEqual(term.doc_path("t1", os.path.join(d, "plan.md"))[1], "text/plain")
+        self.assertEqual(term.doc_path("t1", os.path.join(d, "invoice.pdf"))[1], "application/pdf")
+        self.assertEqual(term.doc_path("t1", os.path.join(d, "page.html"))[1], "text/plain")
+        self.assertEqual(term.doc_path("t1", os.path.join(d, "a.zip"))[1], "application/zip")
+        self.assertIsNone(term.doc_path("t1", os.path.join(d, "absent.md")))
+        self.assertIsNone(term.media_path("t1", os.path.join(d, "plan.md")), "documents are not media")
+        self.assertEqual(term.file_kind("plan.md"), "markdown")
+        self.assertEqual(term.file_kind("photo.png"), "image")
+        self.assertEqual(term.file_kind("page.html"), "text")
+        self.assertEqual(term.file_kind("a.zip"), "file")
 
     def test_end_of_turn(self):
         self.assertEqual(term._items({"type": "system", "subtype": "stop_hook_summary", "uuid": "u1"}, 0), [{"id": "u1", "role": "turn"}])

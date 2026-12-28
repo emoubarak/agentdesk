@@ -800,10 +800,16 @@ html:has(.termhost .tscreens),html:has(.termhost .tscreens) body{overscroll-beha
 .tchat .cin .tmic svg.i{width:16px;height:16px}
 .tchat .cin .tmic.rec{width:auto;padding:0 10px;border-radius:17px;background:var(--th-bad);color:var(--th-bg)}
 .tchat .cin .tmic.rec .dot,.tchat .cin .tmic.rec .tm{display:inline-block}
-.cimgs{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 4px}.cimgs[hidden]{display:none}
-.cimgs span{position:relative;width:60px;height:60px}
-.cimgs img{width:100%;height:100%;object-fit:cover;border-radius:var(--r-m)}.cimgs .up img{opacity:.45}
-.cimgs button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--th-down-bg);color:var(--th-fg);font-size:12px;box-shadow:var(--th-down-sh)}
+.cimgs{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 2px}.cimgs[hidden]{display:none}
+.citem{position:relative;display:inline-flex;align-items:center;gap:8px;max-width:240px;min-height:42px;padding:4px 34px 4px 5px;border-radius:10px;background:var(--th-tint);box-shadow:inset 0 0 0 1px var(--th-line);color:var(--th-fg);font-size:12.5px;font-weight:500;flex:none}
+.citem>img{width:32px;height:32px;border-radius:7px;object-fit:cover;display:block;flex:none}
+.citem .cico{width:32px;height:32px;border-radius:7px;background:var(--th-surf);display:grid;place-items:center;flex:none;color:var(--th-fg2)}
+.citem .cico svg.i{width:16px;height:16px}
+.citem .cn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.citem .cs{color:var(--th-mut);font-size:12px;font-weight:500;flex:none}
+.citem.up{opacity:.6}
+.citem>button{position:absolute;top:50%;right:5px;transform:translateY(-50%);width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--th-surf2);color:var(--th-fg);display:grid;place-items:center}
+.citem>button svg.i{width:12px;height:12px}
 .tchat .cadd{flex:none;width:34px;height:34px;min-height:34px;margin-left:-9px;padding:0;border:0;border-radius:50%;background:none;color:var(--th-mut);display:grid;place-items:center}
 .tchat .cadd:hover{background:var(--th-surf);color:var(--th-fg)}.tchat .cadd svg{display:block;width:18px;height:18px}
 .ichip{display:inline-flex;align-items:center;gap:5px;margin-right:8px;padding:2px 8px;border-radius:7px;background:var(--th-line);font-size:12px;vertical-align:1px}
@@ -1158,6 +1164,65 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 }
 
 @media(pointer:coarse){.sw button{width:40px;height:40px;min-width:40px}}
+
+/* V4 chat files: cards, chips, preview dialog */
+.fstack{display:flex;flex-direction:column;gap:6px;margin:8px 0 2px;max-width:520px;width:100%}
+.cm.u .fstack{margin:0 0 6px}
+.fcard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-height:48px;cursor:pointer;color:var(--text);font-weight:500;white-space:normal}
+@media(hover:hover) and (pointer:fine){.fcard:hover{background:var(--hover);border-color:var(--line2)}}
+.fcard .fic{width:34px;height:34px;border-radius:9px;background:var(--bg2);display:grid;place-items:center;flex:none;color:var(--muted)}
+.fcard .fic svg.i{width:17px;height:17px}
+.fcard .ftx{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
+.fcard .fnm{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.fcard .fmeta{font-size:12px;font-weight:500;color:var(--muted);line-height:1.3}
+.fcard.k-pdf .fic,.fdialog .fic.k-pdf{color:var(--danger)}
+.fcard.k-markdown .fic,.fdialog .fic.k-markdown{color:var(--accent)}
+.cm.a .cfile{cursor:pointer;text-decoration:underline;text-decoration-color:var(--th-line2);text-underline-offset:2px}
+.cm.a .cfile:hover{filter:brightness(1.15)}
+.act .fp[data-fp]{cursor:pointer;text-decoration:underline;text-decoration-color:var(--th-line2);text-underline-offset:2px}
+.fdialog{border:1px solid var(--line2);border-radius:16px;background:var(--card);color:var(--text);width:min(980px,95vw);height:min(88vh,900px);max-height:92vh;padding:0;box-shadow:var(--sh3);overflow:hidden}
+.fdialog[open]{display:flex;flex-direction:column}
+.fhead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);flex:none}
+.fhead .fic{width:34px;height:34px;border-radius:9px;background:var(--bg2);display:grid;place-items:center;flex:none;color:var(--muted)}
+.fhead .fic svg.i{width:17px;height:17px}
+.fhead .fname{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.fhead .fname b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fhead .fname small{font-family:var(--mono);font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;background:var(--card)}
+.fbody>img{display:block;max-width:100%;max-height:100%;margin:auto;object-fit:contain}
+.fbody>video{display:block;max-width:100%;max-height:100%;margin:auto;background:var(--zone)}
+.fbody .faudio{display:flex;flex-direction:column;align-items:center;gap:16px;margin:auto;padding:40px 24px;width:min(520px,90%)}
+.fbody .faudio audio{width:100%}
+.fbody .fpdf{width:100%;flex:1;min-height:60vh;border:0;background:var(--card)}
+.fprewrap{position:relative;flex:1;min-height:0;display:flex}
+.fpre{margin:0;padding:14px 16px;font:12.5px/1.55 var(--mono);white-space:pre;overflow:auto;color:var(--text);flex:1;min-width:0}
+.fcopy{position:absolute;top:10px;right:12px;z-index:1}
+.fmd{padding:18px 22px;font-size:14px;line-height:1.6;width:100%;max-width:860px;margin:0 auto;overflow-wrap:anywhere}
+.fmd h1,.fmd h2,.fmd h3,.fmd h4{font-size:16px;font-weight:600;margin:18px 0 8px;line-height:1.3}
+.fmd h1{font-size:21px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.fmd h2{font-size:18px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.fmd p,.fmd ul,.fmd ol,.fmd pre,.fmd blockquote,.fmd table{margin:0 0 10px}
+.fmd ul,.fmd ol{padding-left:22px}
+.fmd code{font-family:var(--mono);font-size:12.5px;background:var(--bg2);border-radius:5px;padding:1px 5px}
+.fmd pre{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow:auto}
+.fmd pre code{background:none;padding:0}
+.fmd blockquote{border-left:2px solid var(--line2);padding-left:12px;color:var(--muted)}
+.fmd a{color:var(--accent);text-decoration:none}.fmd a:hover{text-decoration:underline}
+.fmd img{max-width:100%;border-radius:10px}
+.fmd table{border-collapse:collapse;display:block;overflow-x:auto}
+.fmd th,.fmd td{border:1px solid var(--line);padding:5px 9px;text-align:left}
+.fhint,.ferr{padding:28px 20px;color:var(--muted);font-size:13px;text-align:center}
+.ferr{color:var(--danger)}
+.fempty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin:auto;padding:44px 24px;color:var(--muted);text-align:center}
+.fempty .fic{width:52px;height:52px;border-radius:14px;background:var(--bg2);display:grid;place-items:center;color:var(--muted)}
+.fempty .fic svg.i{width:24px;height:24px}
+@media(pointer:coarse){
+  .fcard{min-height:52px}
+  .citem{min-height:44px;padding-right:50px}
+  .citem>button{width:40px;height:40px;min-height:40px;right:3px}
+  .fhead .ib{min-width:40px;min-height:40px}
+}
+.fdialog:focus{outline:none}
 </style>
 </head>
 <body>
@@ -1258,6 +1323,10 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 </dialog>
 <dialog id="sDlg"></dialog>
 <dialog id="tSheet" aria-labelledby="tShT"></dialog>
+<dialog id="fDlg" class="fdialog" tabindex="-1" aria-labelledby="fTitle">
+  <div class="fhead"><span class="fic" id="fIcon"></span><div class="fname"><b id="fTitle"></b><small id="fPath"></small></div><a class="ib sm" id="fOpen" target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab"></a><a class="ib sm" id="fDl" download title="Download" aria-label="Download"></a><button type="button" class="ib sm" id="fClose" aria-label="Close"></button></div>
+  <div class="fbody" id="fBody"></div>
+</dialog>
 <div id="toast" popover="manual"><span id="toastT"></span><button id="toastB" hidden></button></div>
 
 <script>
@@ -1330,7 +1399,11 @@ const IC={
   alert:'<path d="M12 9v4M12 17h.01M10.3 4.2 2.6 17.6A2 2 0 0 0 4.3 20.6h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/>',
   globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
-  filter:'<path d="M4 5h16M7 12h10M10 19h4"/>'};
+  filter:'<path d="M4 5h16M7 12h10M10 19h4"/>',
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/>',
+  clip:'<path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  play:'<path d="M7 5v14l12-7Z"/>',
+  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'};
 const si=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]||""}</svg>`;
 const chev=(open)=>si("chev").replace('class="i"',`class="i chev${open?"":" chev-r"}"`);
 
@@ -2698,7 +2771,7 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     <div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
     <div class="cpop" id="cpop-${id}" role="listbox" aria-label="Commands" hidden></div>
     <div class="claunch">${launchHtml(TS.find(s=>s.id===id))}</div>
-    <form class="cin"><div class="cimgs" hidden></div><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden><button type="button" class="cadd" aria-label="Add an image" title="Add an image (or paste it, or drop it here)">${si("image")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form>`;
+    <form class="cin"><div class="cimgs" hidden></div><input type="file" multiple hidden><button type="button" class="cadd" aria-label="Add files" title="Add files (or paste, or drop them here)">${si("clip")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form>`;
   tScreens.append(el);
   c={id,el,list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
     next:null,session:"",tools:new Map(),seen:new Set(),group:null,timer:0,loading:false,stick:true,pop:el.querySelector(".cpop"),cmds:null,imgs:[],items:[],orph:new Map(),old:null,born:Date.now()};CM.set(id,c);c.kept=chatKept(c);
@@ -2713,15 +2786,14 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
   const fit=()=>{const l=c.list,st=l.scrollTop;c.ta.style.height="auto";c.ta.style.height=Math.min(c.ta.scrollHeight,innerHeight*.4)+"px";l.scrollTop=c.stick?l.scrollHeight:st;chatBtn(c)};
   c.ta.addEventListener("input",()=>{tDraft["c:"+id]=c.ta.value;saveDraft();fit();cpopUpdate(c)});
   if(tDraft["c:"+id]){c.ta.value=tDraft["c:"+id];requestAnimationFrame(fit)}
-  {const fi=el.querySelector("input[type=file]"),pics=l=>[...(l||[])].filter(x=>x.type.startsWith("image/"));
-    c.ta.addEventListener("paste",e=>{const f=pics(e.clipboardData?.files);if(f.length){if(!e.clipboardData.getData("text/plain"))e.preventDefault();f.forEach(x=>cimgAdd(c,x))}});
-    el.tabIndex=-1;el.addEventListener("paste",e=>{if(e.target===c.ta||c.ta.disabled)return;const f=pics(e.clipboardData?.files);if(f.length){e.preventDefault();f.forEach(x=>cimgAdd(c,x));c.ta.focus()}});
+  {const fi=el.querySelector("input[type=file]"),all=l=>[...(l||[])];
+    c.ta.addEventListener("paste",e=>{const f=all(e.clipboardData?.files);if(f.length){if(!e.clipboardData.getData("text/plain"))e.preventDefault();f.forEach(x=>cimgAdd(c,x))}});
+    el.tabIndex=-1;el.addEventListener("paste",e=>{if(e.target===c.ta||c.ta.disabled)return;const f=all(e.clipboardData?.files);if(f.length){e.preventDefault();f.forEach(x=>cimgAdd(c,x));c.ta.focus()}});
     el.addEventListener("dragover",e=>{if([...(e.dataTransfer?.types||[])].includes("Files")){e.preventDefault();el.classList.add("drop")}});
     el.addEventListener("dragleave",e=>{if(!el.contains(e.relatedTarget))el.classList.remove("drop")});
-    el.addEventListener("drop",e=>{el.classList.remove("drop");if(!e.dataTransfer?.files.length)return;e.preventDefault();const f=pics(e.dataTransfer.files);
-      if(!f.length)return toast("Only images can be added here (png, jpg, gif, webp).");f.forEach(x=>cimgAdd(c,x))});
+    el.addEventListener("drop",e=>{el.classList.remove("drop");if(!e.dataTransfer?.files.length)return;e.preventDefault();all(e.dataTransfer.files).forEach(x=>cimgAdd(c,x))});
     el.querySelector(".cadd").addEventListener("click",()=>fi.click());
-    fi.addEventListener("change",()=>{pics(fi.files).forEach(x=>cimgAdd(c,x));fi.value=""});
+    fi.addEventListener("change",()=>{all(fi.files).forEach(x=>cimgAdd(c,x));fi.value=""});
     el.querySelector(".cimgs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)cimgDrop(c,c.imgs[+b.dataset.i])})}
   c.ta.addEventListener("blur",()=>setTimeout(()=>{if(!c.el.contains(document.activeElement))cpopClose(c)},150));
   c.pop.addEventListener("pointerdown",e=>e.preventDefault());
@@ -2733,20 +2805,114 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
   el.querySelector("form").addEventListener("submit",e=>{e.preventDefault();
     if(!c.pop.hidden&&c.popL?.length)return cpopPick(c,c.hot,true);
     c.btn.classList.contains("stop")?chatInt(c):chatSend(c)});
-  el.addEventListener("click",e=>{const m=e.target.closest(".cmc");if(m){copyText(m.dataset.md);const l=m.querySelector("span");m.classList.add("ok");l.textContent="Copied";setTimeout(()=>{m.classList.remove("ok");l.textContent="Copy"},1400);return}
+  el.addEventListener("click",e=>{const fo=e.target.closest("[data-fopen]");if(fo){e.preventDefault();let dd=[];try{dd=JSON.parse(fo.dataset.d||"[]")}catch{}openFilePreview({id:fo.dataset.id||c.id,p:fo.dataset.p,dirs:dd,name:fo.dataset.name||""});return}
+    const cf=e.target.closest(".cfile");if(cf&&cf.title){e.preventDefault();openFilePreview({id:c.id,p:cf.title.replace(/:\d+(?:-\d+)?$/,""),dirs:[],name:cf.textContent.trim()});return}
+    const fpp=e.target.closest("[data-fp]");if(fpp){e.preventDefault();openFilePreview({id:c.id,p:fpp.dataset.fp,dirs:[],name:fBase(fpp.dataset.fp)});return}
+    const m=e.target.closest(".cmc");if(m){copyText(m.dataset.md);const l=m.querySelector("span");m.classList.add("ok");l.textContent="Copied";setTimeout(()=>{m.classList.remove("ok");l.textContent="Copy"},1400);return}
     const b=e.target.closest(".ccopy");if(b){copyText(b.parentElement.querySelector("pre").innerText);b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1200)}});
   return c}
-function chatU(t,id,imgs){const re=/\/\S*\/image-\d{8}-\d{6}-[0-9a-f]{4}\.(?:png|jpg|gif|webp) ?|\[Image #?\d+\] ?/g,bl=/(^|\n)\[image\](?=\n|$)/g;
-  const x=t.replace(re,"").replace(bl,"").trim(),raw=[...(t.match(re)||[]).map(s=>s.trim()).filter(s=>s[0]==="/"),...(Array.isArray(imgs)?imgs:[])];
-  const ps=id?[...new Set(raw)]:[],n=(t.match(re)||[]).length||(t.match(bl)||[]).length||raw.length;
-  const th=ps.length?`<div class="bimgs">${ps.map(p=>`<a href="/api/term/media?id=${id}&p=${encodeURIComponent(p)}" target="_blank" rel="noopener"><img src="/api/term/media?id=${id}&p=${encodeURIComponent(p)}" alt="Image" loading="lazy"></a>`).join("")}</div>`:"";
-  return th+(n&&!ps.length?`<span class="ichip">${si("image")}${n>1?n+" images":"Image"}</span>`:"")+esc(x)}
+const FKIND={png:"image",jpg:"image",jpeg:"image",webp:"image",gif:"image",avif:"image",bmp:"image",
+  mp4:"video",m4v:"video",webm:"video",mov:"video",
+  mp3:"audio",wav:"audio",ogg:"audio",oga:"audio",opus:"audio",m4a:"audio",flac:"audio",aac:"audio",
+  pdf:"pdf",md:"markdown",markdown:"markdown",
+  txt:"text",log:"text",csv:"text",tsv:"text",json:"text",yaml:"text",yml:"text",toml:"text",ini:"text",cfg:"text",conf:"text",xml:"text",html:"text",htm:"text",svg:"text",
+  py:"text",js:"text",mjs:"text",cjs:"text",ts:"text",tsx:"text",jsx:"text",rs:"text",go:"text",java:"text",c:"text",h:"text",cpp:"text",sh:"text",sql:"text",css:"text",
+  docx:"file",xlsx:"file",pptx:"file",odt:"file",ods:"file",odp:"file",zip:"file",gz:"file",tar:"file"};
+const fExt=p=>{const s=String(p||"").split(/[?#]/)[0],i=s.lastIndexOf(".");return i<0?"":s.slice(i+1).toLowerCase()};
+const fKind=p=>FKIND[fExt(p)]||"file";
+const fBase=p=>{const n=String(p||"").split(/[\\/]/).pop()||String(p||"");return n.replace(/^\d{8}-\d{6}-[0-9a-f]{4}-/,"")};
+const fIcon=k=>k==="image"?"image":k==="video"?"play":k==="audio"?"music":"file";
+const fLabel=p=>{const e=fExt(p);return (e||"file").toUpperCase().slice(0,5)};
+const isMedia=p=>["image","video","audio"].includes(fKind(p));
+const fURL=(id,p,dirs=[])=>{const dd=!/^[~\/]/.test(String(p||""))?dirs||[]:[],dq=dd.map(d=>"&d="+encodeURIComponent(d)).join("");return (isMedia(p)?"/api/term/media":"/api/term/file")+`?id=${encodeURIComponent(id)}&p=${encodeURIComponent(p)}${dq}`};
+const fDlURL=(id,p,dirs=[])=>fURL(id,p,dirs)+(isMedia(p)?"":"&dl=1");
+function mediaFig(id,p,dirs=[]){
+  const k=fKind(p),u=fURL(id,p,dirs),n=esc(fBase(p));
+  const dl=`<a class="mdl" href="${fDlURL(id,p,dirs)}" download="${n}" aria-label="Download ${n}" title="Download ${n}">${si("dl")}</a>`;
+  if(k==="audio")return `<figure class="mf a"><figcaption title="${esc(p)}">${n}</figcaption><audio src="${u}" controls preload="metadata"></audio>${dl}</figure>`;
+  const el=k==="image"?`<a href="${u}" target="_blank" rel="noopener" title="${n}" data-fopen data-id="${esc(id)}" data-p="${esc(p)}" data-d="${esc(J(/^[~\/]/.test(String(p||""))?[]:dirs||[]))}" data-name="${n}"><img src="${u}" alt="${n}" loading="lazy"></a>`:`<video src="${u}" controls preload="metadata" playsinline title="${n}"></video>`;
+  return `<figure class="mf ${k==="image"?"i":"v"}">${el}${dl}</figure>`}
+function fCard(id,p,dirs=[],name=""){
+  const k=fKind(p),n=name||fBase(p),dd=/^[~\/]/.test(String(p||""))?[]:dirs||[];
+  return `<button type="button" class="fcard k-${k}" data-fopen data-id="${esc(id)}" data-p="${esc(p)}" data-d="${esc(J(dd))}" data-name="${esc(n)}" title="${esc(p)}"><span class="fic">${si(fIcon(k))}</span><span class="ftx"><b class="fnm">${esc(n)}</b><span class="fmeta">${esc(fLabel(p))}</span></span></button>`}
+function fileHtml(c,paths,dirs=[]){const l=[...new Set(paths||[])];if(!l.length)return"";return `<div class="fstack">${l.map(p=>fCard(c.id,p,dirs)).join("")}</div>`}
+function mediaHtml(c,paths,dirs=[]){paths=mediaPick(paths);if(!paths.length)return"";return `<div class="cmed">${paths.map(p=>mediaFig(c.id,p,dirs)).join("")}</div>`}
+function userFiles(t,imgs,id){
+  const ext=Object.keys(FKIND).sort((a,b)=>b.length-a.length).join("|");
+  const abs=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:~|/)[\\w.@%+~/\\-]*\\.(?:"+ext+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
+  const paths=[...(Array.isArray(imgs)?imgs.filter(x=>typeof x==="string"):[])];
+  let markers=0;
+  const stripLegacy=String(t||"").replace(/\/\S*\/image-\d{8}-\d{6}-[0-9a-f]{4}\.(?:png|jpg|jpeg|gif|webp) ?/g,m=>{paths.push(m.trim());return""});
+  let text=stripLegacy.replace(abs,(m,a,p)=>{paths.push(p);return a});
+  if(!id)return {text,paths:[],markers:0};
+  text=text.replace(/\[Image #?\d+\] ?/g,()=>{markers++;return""}).replace(/(^|\n)\[image\](?=\n|$)/g,(m,a)=>{markers++;return a}).replace(/[ \t]{2,}/g," ").replace(/[ \t]+([.,;:!?])/g,"$1").trim();
+  return {text,paths:[...new Set(paths)],markers};
+}
+function chatU(t,id,imgs){
+  const {text,paths,markers}=userFiles(t,imgs,id);
+  const list=id?paths:[];
+  const media=list.filter(isMedia),docs=list.filter(p=>!isMedia(p));
+  const im=media.filter(p=>fKind(p)==="image"),av=media.filter(p=>fKind(p)!=="image");
+  const bimgs=im.length?`<div class="bimgs">${im.map(p=>{const u=fURL(id,p);return `<a href="${esc(u)}" data-fopen data-id="${esc(id)}" data-p="${esc(p)}" data-name="${esc(fBase(p))}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(fBase(p))}" loading="lazy"></a>`}).join("")}</div>`:"";
+  const avh=av.length?`<div class="cmed">${av.map(p=>mediaFig(id,p)).join("")}</div>`:"";
+  const dh=docs.length?fileHtml({id},docs):"";
+  const n=markers&&!list.length;
+  return bimgs+avh+dh+(n?`<span class="ichip">${si("image")}${markers>1?markers+" files":"File"}</span>`:"")+esc(text);
+}
 function cimgPaint(c){const b=c.el.querySelector(".cimgs");b.hidden=!c.imgs.length;
-  b.innerHTML=c.imgs.map((m,i)=>`<span class="${m.path?"":"up"}"><img src="${m.url}" alt="Image ${i+1}${m.path?"":", sending"}"><button type="button" data-i="${i}" aria-label="Remove image ${i+1}">${si("x")}</button></span>`).join("");chatBtn(c)}
-function cimgDrop(c,m){const i=c.imgs.indexOf(m);if(i<0)return;c.imgs.splice(i,1);URL.revokeObjectURL(m.url);cimgPaint(c)}
-function cimgAdd(c,f){const m={url:URL.createObjectURL(f),path:""};c.imgs.push(m);cimgPaint(c);
-  m.up=fetch("/api/term/upload",{method:"POST",headers:{...H,"Content-Type":"application/octet-stream"},body:f}).then(async r=>{const d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.message||"error "+r.status);m.path=d.path;cimgPaint(c)}).catch(e=>{m.ko=true;cimgDrop(c,m);toast("Image not added: "+e.message)})}
+  b.innerHTML=c.imgs.map((m,i)=>{const k=m.kind||fKind(m.name||"");const t=esc(m.name||"file")+(m.path?"":" · uploading");
+    return `<span class="citem ${m.path?"":"up"}" title="${t}">${k==="image"&&m.url?`<img src="${m.url}" alt="">`:`<span class="cico">${si(fIcon(k))}</span>`}<span class="cn">${esc(m.name||"file")}</span>${k==="image"?"":`<span class="cs">${esc(fLabel(m.name||""))}</span>`}<button type="button" data-i="${i}" aria-label="Remove ${esc(m.name||"file")}">${si("x")}</button></span>`}).join("");chatBtn(c)}
+function cimgDrop(c,m){const i=c.imgs.indexOf(m);if(i<0)return;c.imgs.splice(i,1);if(m.url)try{URL.revokeObjectURL(m.url)}catch{}cimgPaint(c)}
+function cimgAdd(c,f){
+  const kind=fKind(f.name||""),m={url:kind==="image"?URL.createObjectURL(f):"",path:"",name:f.name||"file",kind,size:f.size||0};
+  c.imgs.push(m);cimgPaint(c);
+  m.up=fetch("/api/term/upload",{method:"POST",headers:{...H,"Content-Type":"application/octet-stream","X-File-Name":encodeURIComponent(m.name)},body:f}).then(async r=>{const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.message||"error "+r.status);m.path=d.path;if(d.kind)m.kind=d.kind;if(d.name)m.name=d.name;cimgPaint(c)}).catch(e=>{m.ko=true;cimgDrop(c,m);toast("Not added: "+e.message)})}
+
+// ---------- file preview dialog ----------
+const FP={};
+function fSetHead(icon,name,path){
+  $("#fIcon").innerHTML=si(icon);$("#fIcon").className="fic k-"+fKind(path);
+  $("#fTitle").textContent=name||fBase(path);$("#fTitle").title=name||fBase(path);
+  $("#fPath").textContent=path||"";$("#fPath").title=path||"";
+}
+async function openFilePreview(o){
+  const dlg=$("#fDlg"),id=o.id,p=o.p,dirs=o.dirs||[],kind=fKind(p),name=o.name||fBase(p),u=fURL(id,p,dirs);
+  Object.assign(FP,{id,p,dirs,name});
+  fSetHead(fIcon(kind),name,p);
+  $("#fOpen").href=u;if(!$("#fOpen").innerHTML)$("#fOpen").innerHTML=si("ext");
+  const dl=$("#fDl");dl.href=fDlURL(id,p,dirs);dl.setAttribute("download",name);dl.innerHTML=si("dl");
+  const body=$("#fBody");body.innerHTML="";body.scrollTop=0;
+  if(!dlg.open){dlg.showModal();try{dlg.focus({preventScroll:true})}catch{}}
+  if(kind==="image"){body.innerHTML=`<img src="${esc(u)}" alt="${esc(name)}">`;return}
+  if(kind==="video"){body.innerHTML=`<video src="${esc(u)}" controls playsinline preload="metadata" title="${esc(name)}"></video>`;return}
+  if(kind==="audio"){body.innerHTML=`<div class="faudio"><div class="fic">${si("music")}</div><audio src="${esc(u)}" controls preload="metadata"></audio></div>`;return}
+  if(kind==="pdf"){body.innerHTML=`<iframe class="fpdf" src="${esc(u)}#view=FitH" title="${esc(name)}"></iframe>`;return}
+  if(kind==="markdown"||kind==="text"){
+    body.innerHTML=`<div class="fhint">Loading…</div>`;
+    try{
+      const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
+      let t=await r.text(),cut=false;
+      if(t.length>800000){t=t.slice(0,800000);cut=true}
+      if(FP.id!==id||FP.p!==p)return;
+      if(kind==="markdown"){
+        await loadMd().catch(()=>{});
+        body.innerHTML=`<div class="fmd mdv">${chatMd(t)}</div>`+(cut?`<p class="fhint">File truncated for preview.</p>`:"");
+      }else{
+        body.innerHTML=`<div class="fprewrap"><button type="button" class="ccopy fcopy" data-fcopy>Copy</button><pre class="fpre"><code>${esc(t)}</code></pre></div>`;
+      }
+    }catch(e){if(FP.id===id&&FP.p===p)body.innerHTML=`<div class="ferr">Could not read this file: ${esc(e.message)} <button type="button" class="ghost" data-fretry>Retry</button></div>`}
+    return;
+  }
+  body.innerHTML=`<div class="fempty"><div class="fic">${si("file")}</div><div><b>${esc(name)}</b></div><p>No preview for this file type.</p><a class="btn pri" href="${esc(fDlURL(id,p,dirs))}" download="${esc(name)}">${si("dl")}Download</a></div>`;
+}
+$("#fClose").addEventListener("click",()=>$("#fDlg").close());
+$("#fDlg").addEventListener("click",e=>{if(e.target===$("#fDlg"))$("#fDlg").close()});
+$("#fBody").addEventListener("click",e=>{
+  if(e.target.closest("[data-fretry]")){openFilePreview(FP);return}
+  const cp=e.target.closest("[data-fcopy]");if(cp){const pre=$("#fBody pre");if(pre){copyText(pre.innerText);cp.textContent="Copied";setTimeout(()=>cp.textContent="Copy",1200)}return}
+  const cf=e.target.closest(".cfile");if(cf&&cf.title){e.preventDefault();openFilePreview({id:FP.id,p:cf.title.replace(/:\d+(?:-\d+)?$/,""),dirs:[],name:cf.textContent.trim()})}
+});
 const chatStop=c=>{c.el.hidden=true;clearTimeout(c.timer);c.timer=0};
 function chatShow(id){
   for(const c of CM.values())if(c.id!==id)chatStop(c);
@@ -2786,12 +2952,12 @@ function chatWake(){if(document.hidden){for(const c of CM.values())chatKeep(c);r
   for(const c of CM.values())if(chatLive(c)){if(!c.loading)chatPoll(c);else if(Date.now()-c.asked>10000){c.again=true;c.ac?.abort()}}}
 document.addEventListener("visibilitychange",chatWake);addEventListener("online",chatWake);addEventListener("pageshow",e=>{if(e.persisted)chatWake()});
 addEventListener("pagehide",()=>{for(const c of CM.values())chatKeep(c)});navigator.connection?.addEventListener?.("change",chatWake);
-function chatTool(it){const i=it.input||{};
+function chatTool(it){const i=it.input||{};const fpp=i.file_path&&FKIND[fExt(i.file_path)]?` data-fp="${esc(i.file_path)}"`:"";
   if(it.name==="Bash"&&i.command)return `<pre>$ ${esc(i.command)}</pre>`;
-  if(it.name==="Read"&&i.file_path)return `<div class="fp">${esc(home(i.file_path))}${i.start_line!=null?` (L${esc(i.start_line)}${i.end_line!=null?"–"+esc(i.end_line):""})`:""}</div>`;
-  if(typeof i.old_string==="string")return `<div class="fp">${esc(home(i.file_path))}</div><pre class="del">${esc(i.old_string)}</pre><pre class="add">${esc(i.new_string||"")}</pre>`;
-  if(Array.isArray(i.edits)&&i.edits.length)return `<div class="fp">${esc(home(i.file_path))}</div>`+i.edits.map(e=>`<pre class="del">${esc(e.old_string||"")}</pre><pre class="add">${esc(e.new_string||"")}</pre>`).join("");
-  if(it.name==="Write"&&typeof i.content==="string")return `<div class="fp">${esc(home(i.file_path))}</div><pre class="add">${esc(i.content)}</pre>`;
+  if(it.name==="Read"&&i.file_path)return `<div class="fp"${fpp}>${esc(home(i.file_path))}${i.start_line!=null?` (L${esc(i.start_line)}${i.end_line!=null?"–"+esc(i.end_line):""})`:""}</div>`;
+  if(typeof i.old_string==="string")return `<div class="fp"${fpp}>${esc(home(i.file_path))}</div><pre class="del">${esc(i.old_string)}</pre><pre class="add">${esc(i.new_string||"")}</pre>`;
+  if(Array.isArray(i.edits)&&i.edits.length)return `<div class="fp"${fpp}>${esc(home(i.file_path))}</div>`+i.edits.map(e=>`<pre class="del">${esc(e.old_string||"")}</pre><pre class="add">${esc(e.new_string||"")}</pre>`).join("");
+  if(it.name==="Write"&&typeof i.content==="string")return `<div class="fp"${fpp}>${esc(home(i.file_path))}</div><pre class="add">${esc(i.content)}</pre>`;
   if(it.name==="TodoWrite"){const l=todoRows(i.todos);if(l.length)return `<ul class="ctodos">${l.map(x=>`<li class="${x.st}"><i>${esc(x.mk)}</i><span>${esc(x.t)}</span></li>`).join("")}</ul>`}
   if(it.name==="Agent"&&(i.Prompt||i.prompt)){const meta=[i.Role||i.role,i.TypeName||i.subagent_type,i.Model||i.model].filter(Boolean).join(", ");
     return (meta?`<div class="fp">${esc(meta)}</div>`:"")+`<pre class="wrap">${esc(i.Prompt||i.prompt)}</pre>`}
@@ -2852,12 +3018,20 @@ function mediaDirs(t){const out=[];for(const m of unfile(t).matchAll(/(?:^|[\s`'
   const d=m[1];if(!MEXT[d.split(".").pop().toLowerCase()]&&!out.includes(d)&&out.push(d)>=6)break}return out}
 function mediaPick(paths){const u=[...new Set(paths)],k=p=>MEXT[p.split(".").pop().toLowerCase()];if(u.length<=3)return u;
   for(const t of ["v","a","i"]){const l=u.filter(p=>k(p)===t);if(l.length)return l.slice(0,3)}return []}
-function mediaHtml(c,paths,dirs=[]){paths=mediaPick(paths);if(!paths.length)return "";const dq=dirs.map(d=>"&d="+encodeURIComponent(d)).join("");
-  return `<div class="cmed">${paths.map(p=>{const k=MEXT[p.split(".").pop().toLowerCase()],u=`/api/term/media?id=${c.id}&p=${encodeURIComponent(p)}${/^[~\/]/.test(p)?"":dq}`,n=esc(p.split("/").pop());
-    const dl=`<a class="mdl" href="${u}" download="${n}" aria-label="Download ${n}" title="Download ${n}">${si("dl")}</a>`;
-    if(k==="a")return `<figure class="mf a"><figcaption title="${esc(p)}">${n}</figcaption><audio src="${u}" controls preload="metadata"></audio>${dl}</figure>`;
-    const el=k==="i"?`<a href="${u}" target="_blank" rel="noopener" title="${n}"><img src="${u}" alt="${n}" loading="lazy"></a>`:`<video src="${u}" controls preload="metadata" playsinline title="${n}"></video>`;
-    return `<figure class="mf ${k}">${el}${dl}</figure>`}).join("")}</div>`}
+function docPaths(t){const DOCX="pdf|md|markdown|txt|csv|tsv|json|yaml|yml|toml|ini|cfg|conf|log|docx|xlsx|pptx|odt|ods|odp|zip|svg|html|htm";
+  const out=[],s=unfile(t);
+  const re=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:~|/)[\\w.@%+~/\\-]*\\.(?:"+DOCX+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
+  let m;while((m=re.exec(s))&&out.length<8){const p=m[2];if(/:\/\/\S*$/.test(s.slice(Math.max(0,m.index-300),m.index+2))||out.includes(p))continue;out.push(p)}
+  const rp=/(^|[\s`'"(\[])([\w.@%+~/-]+\.pdf)(?=$|[\s`'")\]>,;:!?])/gi;
+  while((m=rp.exec(s))&&out.length<8){const p=m[2];if(/:\/\//.test(p)||/^https?/i.test(p)||out.includes(p)||out.some(x=>x.endsWith("/"+p)))continue;out.push(p)}
+  return out}
+function linkDocs(t,skip=[]){
+  const ps=docPaths(t).filter(p=>!skip.includes(p)).sort((a,b)=>b.length-a.length);
+  if(!ps.length)return t;
+  const escRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const re=new RegExp("(`?)("+ps.map(escRx).join("|")+")\\1","g");
+  return t.replace(re,(m,bt,p)=>`[${fBase(p).replace(/[\[\]]/g,"")}](file://${p.startsWith("~/")?p:p.startsWith("/")?p:"/"+p})`);
+}
 function mediaDrop(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a")&&!x.dataset.fin)x.querySelector(":scope>.cmed")?.remove()}
 function turnEnd(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a"))x.dataset.fin="1"}
 document.addEventListener("error",e=>{const f=e.target?.closest?.(".cmed .mf, .bimgs a");if(!f)return;const b=f.parentElement;f.remove();if(!b.children.length)b.remove()},true);
@@ -2881,7 +3055,7 @@ function chatRender(c,items){
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="";
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
-    else if(it.role==="assistant")h=`<div class="cm a">${chatMd(it.text).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}${mediaHtml(c,mediaPaths(it.text),mediaDirs(it.text))}</div>`;
+    else if(it.role==="assistant"){const dirs=mediaDirs(it.text),mp=mediaPaths(it.text),src=(window.marked&&window.DOMPurify)?linkDocs(it.text,mp):it.text;h=`<div class="cm a">${chatMd(src).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}${mediaHtml(c,mp,dirs)}</div>`}
     else if(it.role==="thinking")h=`<div class="cm th"><div class="thl">Thinking</div>${chatMd(it.text)}</div>`;
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;
     else if(it.role==="system"){if(it.text.startsWith("/"))c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());
@@ -2903,7 +3077,7 @@ async function chatSend(c){const text=c.ta.value.trim();if(!text&&!c.imgs.length
     const imgs=c.imgs.filter(m=>m.path);if(!text&&!imgs.length)return;
     await tpost("say",{id:c.id,text,...(imgs.length?{images:imgs.map(m=>m.path)}:{})});c.imgs=c.imgs.filter(m=>!imgs.includes(m));cimgPaint(c);
     if(c.ta.value.trimStart().startsWith(text))c.ta.value=c.ta.value.trimStart().slice(text.length).trimStart(); tDraft["c:"+c.id]=c.ta.value;saveDraft();const tui=cmdTui(c,text);if(tui)setTimeout(()=>chatToTerm(c,tui));c.ta.style.height="auto";c.msgs.querySelector(".cempty")?.remove();
-    c.msgs.insertAdjacentHTML("beforeend",`<div class="cm u pend"><div class="bub">${imgs.length?`<div class="bimgs">${imgs.map(m=>`<img src="${m.url}" alt="Image">`).join("")}</div>`:""}${esc(text)}</div></div>`);c.stick=true;c.list.scrollTop=c.list.scrollHeight;
+    c.msgs.insertAdjacentHTML("beforeend",`<div class="cm u pend"><div class="bub">${chatU(text,c.id,imgs.map(m=>m.path))}</div></div>`);c.stick=true;c.list.scrollTop=c.list.scrollHeight;
     clearTimeout(c.timer);c.timer=setTimeout(()=>chatPoll(c),400)}
   catch(err){toast(err.message)}
   finally{c.sending=false;c.btn.disabled=false;chatBtn(c);if(!isPhone())c.ta.focus()}}

@@ -46,7 +46,7 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
       w.fetch = async (u, o = {}) => {
         const url = new URL(u, "http://127.0.0.1:8421/"), m = (o.method || "GET").toUpperCase();
         calls.push({ m, path: url.pathname + url.search, body: o.body });
-        const res = (status, body) => ({ ok: status < 400, status, json: async () => JSON.parse(JSON.stringify(body)) });
+        const res = (status, body, raw) => ({ ok: status < 400, status, json: async () => JSON.parse(JSON.stringify(body)), text: async () => raw !== undefined ? raw : JSON.stringify(body) });
         if (url.pathname === "/api/data" && m === "GET") return res(200, server);
         if (url.pathname === "/api/data" && m === "PUT") {
           const d = JSON.parse(o.body);
@@ -65,6 +65,18 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
         if (url.pathname === "/api/term/hosts") return hosts ? res(200, hosts) : res(404, {});
         if (url.pathname === "/api/gh/agent-prs") return res(200, { prs: w.__aprs || [] });
         if (url.pathname === "/api/term/new") return res(200, { id: "t000000ff" });
+        if (url.pathname === "/api/term/upload") {
+          const nm = decodeURIComponent((o.headers || {})["X-File-Name"] || "shot.png");
+          const ext = (nm.split(".").pop() || "").toLowerCase();
+          const kind = ({ pdf: "pdf", md: "markdown", txt: "text", png: "image", jpg: "image", mp4: "video" })[ext] || "file";
+          return res(200, { path: "/home/dev/.local/share/agentdesk/term-images/20261228-145955-ab12-" + nm.replace(/\s+/g, "-"), name: nm, kind });
+        }
+        if (url.pathname === "/api/term/file") {
+          const fp = url.searchParams.get("p") || "";
+          if (fp.endsWith(".pdf")) return res(200, {}, "%PDF-1.4");
+          if (fp.endsWith(".md")) return res(200, {}, "# Plan\n\nHello **world**");
+          return res(200, {}, "print(1)\n");
+        }
         if (url.pathname === "/api/term/seen") return res(200, {});
         if (url.pathname === "/api/term/rename") return res(200, { name: JSON.parse(o.body).name });
         if (url.pathname === "/api/term/order") return res(200, {});
@@ -1025,5 +1037,62 @@ test("Pickers: menu opens, mouse pick, keyboard pick, row status picker", async 
   click(prog);
   await new Promise(r => setTimeout(r, 400)); await p.settle();
   assert.ok(p.calls.some(c => c.path === "/api/gh/status" && JSON.parse(c.body).status === "status:to-review"), "status saved on GitHub");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+
+test("Chat files: attachments in a message, document cards, preview dialog, sending a file", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  p.w.__chat = { session: "s1", next: 120, items: [
+    { id: "1", role: "user", text: "lis /home/dev/docs/plan.md et regarde la capture", images: ["/home/dev/.local/share/agentdesk/term-images/20261228-145955-ab12-shot.png"] },
+    { id: "2", role: "assistant", text: "Rendu pret : `/home/dev/out/rapport.pdf` et `/home/dev/out/notes.md`." },
+    { id: "3", role: "tool", tool: "r1", name: "Read", summary: "/home/dev/tool.py", input: { file_path: "/home/dev/tool.py", start_line: 1, end_line: 2 } },
+    { id: "4", role: "result", tool: "r1", text: "x", error: false }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat");
+  const u = c.querySelector(".cm.u .bub");
+  assert.ok(u.querySelector(".bimgs img"), "image attachment stays a thumbnail");
+  assert.strictEqual(u.querySelector(".fcard.k-markdown .fnm").textContent, "plan.md", "document attached through the message text");
+  assert.ok(!u.textContent.includes("/home/dev/docs/plan.md"), "path removed from the message text");
+  const a = c.querySelector(".cm.a");
+  const refs = [...a.querySelectorAll(".cfile")];
+  assert.deepStrictEqual(refs.map(x => x.textContent), ["rapport.pdf", "notes.md"], "documents cited by the agent become clickable file links");
+  assert.ok(!a.textContent.includes("/home/dev/out/rapport.pdf"), "raw path hidden behind the file link");
+  // PDF preview: inline iframe through /api/term/file
+  refs[0].click(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").open, "the preview dialog opens");
+  assert.match(p.d.querySelector("#fBody .fpdf").getAttribute("src"), /\/api\/term\/file\?id=t00000001&p=(%2Fhome%2Fdev%2Fout%2Frapport\.pdf|~%2Fout%2Frapport\.pdf)/);
+  p.d.querySelector("#fClose").click();
+  assert.ok(!p.d.querySelector("#fDlg").open);
+  // Markdown preview: rendered, not raw
+  refs[1].click(); await p.settle(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").open);
+  assert.match(p.d.querySelector("#fBody .fmd").textContent, /Plan/);
+  assert.ok(!/^# Plan/.test(p.d.querySelector("#fBody").textContent), "markdown is rendered");
+  p.d.querySelector("#fDlg").close();
+  // Composer: attach a PDF, send it with a message
+  p.w.eval('(()=>{const c=CM.get("t00000001");cimgAdd(c,new File(["%PDF-1.4"],"rapport.pdf",{type:"application/pdf"}))})()');
+  await p.settle(); await p.settle();
+  const chip = c.querySelector(".cimgs .citem");
+  assert.ok(chip && /rapport\.pdf/.test(chip.textContent) && /PDF/.test(chip.textContent), "attachment chip with name and type");
+  // Read tool card: its file path opens the preview too
+  const fpath = c.querySelector(".act .fp[data-fp]");
+  assert.ok(fpath, "tool file path is clickable");
+  fpath.click(); await p.settle(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").open);
+  assert.match(p.d.querySelector("#fBody pre")?.textContent || "", /print\(1\)/);
+  p.d.querySelector("#fDlg").close();
+  assert.ok(p.calls.some(x => x.path === "/api/term/upload" && x.body && true), "uploaded through /api/term/upload");
+  c.querySelector("textarea").value = "voici le rapport";
+  c.querySelector("textarea").dispatchEvent(new p.w.Event("input"));
+  c.querySelector("form").dispatchEvent(new p.w.Event("submit", { cancelable: true })); await p.settle(); await p.settle();
+  const sent = JSON.parse(p.calls.filter(x => x.path === "/api/term/say").pop().body);
+  assert.match(sent.text, /voici le rapport/);
+  assert.strictEqual(sent.images.length, 1);
+  assert.match(sent.images[0], /-rapport\.pdf$/);
+  assert.ok(c.querySelector(".cm.u.pend .fcard.k-pdf"), "pending bubble shows the file card");
   assert.deepStrictEqual(p.errors, []);
 });
