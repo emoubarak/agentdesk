@@ -62,7 +62,7 @@ DASH_LOCAL_TERMINALS=1 python3 server.py    # http://127.0.0.1:8420
 | **Agent Loop (`#loop`)** | Dedicated tab for [issue-triage](https://github.com/emoubarak/issue-triage): active PRs with cloud review verdicts, blocked-ticket retry, per-repo `auto-merge` / `pr-only` / `off` modes, model fallback chains, and headless repair logs. |
 | **CalDAV Calendar** | Day, week, month, and 6-month views synced with any CalDAV server (tested with Radicale), showing issue due dates alongside events. |
 | **Mobile-First Controls** | Responsive layout with a virtual key bar, image paste, and optional speech-to-text dictation (`DASH_STT`). |
-| **Voice Control (optional)** | Talk button: hands-free voice over a realtime model (Qwen Omni Realtime) to list and read terminals, switch tabs, send instructions and open a new terminal with a chosen harness and model (`DASH_TALK_*`). |
+| **Voice Control (optional)** | Talk button: hands-free voice over a realtime model (Qwen Omni Realtime) to list and read terminals, switch tabs, send instructions, open a new terminal with a chosen harness and model, and remember durable rules by voice (`DASH_TALK_*`). |
 
 ## Agent Loop
 

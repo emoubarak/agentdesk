@@ -156,6 +156,29 @@ class Tools(unittest.TestCase):
             self.assertEqual(got, "")
             self.assertIn("introuvable", err)
 
+    def test_persistent_rules_remember_forget_and_instructions(self):
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(talk, "MEMORY_FILE", os.path.join(d, "talk-memory.md")):
+                r = json.loads(talk.run_tool("remember_rule", {"rule": "Toujours répondre en une phrase."}, None))
+                self.assertTrue(r["ok"])
+                self.assertEqual(r["count"], 1)
+                dup = json.loads(talk.run_tool("remember_rule", {"rule": "toujours répondre en une phrase."}, None))
+                self.assertTrue(dup.get("duplicate"))
+                talk.run_tool("remember_rule", {"rule": "Par défaut opencode avec deepseek-v4.1-flash."}, None)
+                listed = json.loads(talk.run_tool("list_rules", {}, None))
+                self.assertEqual(listed["count"], 2)
+                self.assertIn("Toujours répondre en une phrase.", talk._instructions())
+                bad = json.loads(talk.run_tool("forget_rule", {"rule": "deepseek"}, None))
+                self.assertTrue(bad["ok"])
+                self.assertNotIn("deepseek", talk._instructions())
+                missing = json.loads(talk.run_tool("forget_rule", {"rule": "deepseek"}, None))
+                self.assertFalse(missing["ok"])
+                with mock.patch.object(talk, "MAX_RULES", 1):
+                    talk.run_tool("remember_rule", {"rule": "Deuxième règle."}, None)
+                    full = json.loads(talk.run_tool("remember_rule", {"rule": "Troisième règle."}, None))
+                    self.assertFalse(full["ok"])
+                    self.assertIn("limite", full["error"])
+
     def test_reset_phrases(self):
         for phrase in ("Nouvelle conversation.", "nouvelle conversation", "Oublie tout", "on repart de zéro", "recommence à zéro", "reset", "efface le contexte", "oublie ce qu'on a dit"):
             self.assertTrue(talk._reset_phrase(phrase), phrase)

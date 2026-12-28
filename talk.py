@@ -19,16 +19,20 @@ DEFAULT_MODEL = {
     "claude": os.environ.get("DASH_TALK_DEFAULT_CLAUDE_MODEL", ""),
 }
 SLOTS = threading.BoundedSemaphore(2)
+MEMORY_FILE = os.path.expanduser(os.environ.get("DASH_TALK_MEMORY") or config.path("DASH_TALK_MEMORY", "talk-memory.md"))
+MAX_RULES = 30
+RULE_MAX = 300
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)")
 EDITORS = ("shell", "opencode", "opencode-auto", "claude", "claude-ask", "pi", "agy", "agy-auto")
 HARNESSES = {"opencode": "opencode", "open code": "opencode", "claude": "claude", "claude code": "claude",
              "agy": "agy", "antigravity": "agy", "gemini": "agy"}
 
 INSTRUCTIONS = """Tu es le contrôleur vocal des terminaux AgentDesk de l'utilisateur. Réponds toujours en français, une phrase courte et directe.
-Chaque appel Talk est une nouvelle session sans mémoire : ne fais jamais référence à un échange, un appel ou un contexte précédent.
+Chaque appel Talk est une nouvelle session sans mémoire de l'échange précédent : ne fais jamais référence à un échange antérieur ; seules les règles persistantes apprises de l'utilisateur comptent.
 Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement les outils ; n'invente jamais un identifiant, un état ou un résultat.
 - Pour lister les terminaux ouverts : list_terminals.
 - Si l'utilisateur dit « nouvelle conversation », « oublie tout », « repars de zéro » ou équivalent : appelle reset_conversation (une nouvelle session vierge s'ouvre sans raccrocher).
+- Si l'utilisateur dit « retiens que… », « à partir de maintenant… », « apprends que… » : appelle remember_rule avec une règle courte et durable (pas une tâche ponctuelle, pas un identifiant de terminal). Pour oublier une règle : forget_rule. Pour savoir ce que tu retiens : list_rules.
 - Pour lire l'état et la fin de l'écran d'un terminal : read_terminal.
 - Pour envoyer une instruction à un terminal existant : say_to_terminal.
 - Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Si aucune tâche n'est demandée (juste « ouvre un terminal opencode »), laisse prompt vide : le terminal s'ouvre prêt à l'emploi, n'invente pas de consigne. Le dossier se donne par le nom simple du projet : open_terminal retrouve le chemin tout seul, même dans une phrase comme « le projet AgentDesk » ou avec une petite erreur de transcription. Ne demande jamais le chemin exact du projet à l'utilisateur ; si un outil renvoie des projets proches, réessaie directement avec le bon nom (ou appelle list_projects). Si le modèle opencode est approximatif, appelle list_models pour trouver l'identifiant exact ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy.
@@ -43,6 +47,19 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {}, "required": []}}},
     {"type": "function", "function": {
         "name": "reset_conversation", "description": "Repart à zéro : ouvre une conversation vierge sans mémoire de l'échange en cours, sans raccrocher. À appeler quand l'utilisateur dit « nouvelle conversation », « oublie tout », « repars de zéro » ou équivalent.",
+        "parameters": {"type": "object", "properties": {}, "required": []}}},
+    {"type": "function", "function": {
+        "name": "remember_rule", "description": "Mémorise une règle durable pour toutes les prochaines sessions Talk (fichier local rechargé à chaque session). Ne pas y mettre une tâche ponctuelle ni un identifiant de terminal.",
+        "parameters": {"type": "object", "properties": {
+            "rule": {"type": "string", "description": "Règle courte, générale et actionnable (300 caractères max)."}},
+            "required": ["rule"]}}},
+    {"type": "function", "function": {
+        "name": "forget_rule", "description": "Supprime une règle mémorisée, par texte exact ou extrait unique.",
+        "parameters": {"type": "object", "properties": {
+            "rule": {"type": "string", "description": "Texte ou extrait de la règle à oublier."}},
+            "required": ["rule"]}}},
+    {"type": "function", "function": {
+        "name": "list_rules", "description": "Liste les règles persistantes actuellement mémorisées.",
         "parameters": {"type": "object", "properties": {}, "required": []}}},
     {"type": "function", "function": {
         "name": "read_terminal", "description": "Lit l'état et les dernières lignes de l'écran d'un terminal.",
@@ -509,9 +526,97 @@ def _tool_reset(args, ctx):
     return _ok(reset=True)
 
 
+def _read_rules():
+    try:
+        with open(MEMORY_FILE, encoding="utf-8") as f:
+            raw = f.read()
+    except OSError:
+        return []
+    out = []
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith(("- ", "* ")):
+            line = line[2:].strip()
+        if line:
+            out.append(line[:RULE_MAX])
+    return out[:MAX_RULES]
+
+
+def _write_rules(rules):
+    p = MEMORY_FILE
+    d = os.path.dirname(os.path.abspath(p))
+    if d:
+        os.makedirs(d, exist_ok=True)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("# Règles apprises dans Talk (une par ligne, rechargées à chaque session)\n")
+        for r in rules:
+            f.write("- " + re.sub(r"\s+", " ", r).strip() + "\n")
+    os.replace(tmp, p)
+    try:
+        os.chmod(p, 0o600)
+    except OSError:
+        pass
+
+
+def _instructions():
+    rules = _read_rules()
+    if not rules:
+        return INSTRUCTIONS
+    block = "\n\nRègles persistantes apprises de l'utilisateur (à respecter dans chaque session) :\n" + "\n".join("- " + r for r in rules)
+    return INSTRUCTIONS + block[:6000]
+
+
+def _tool_remember(args, ctx):
+    rule = re.sub(r"\s+", " ", str(args.get("rule") or "").strip())
+    if not rule:
+        return _err("règle vide")
+    if len(rule) > RULE_MAX:
+        return _err(f"règle trop longue ({RULE_MAX} caractères max)")
+    rules = _read_rules()
+    if any(r.casefold() == rule.casefold() for r in rules):
+        return _ok(remembered=rule, count=len(rules), duplicate=True)
+    if len(rules) >= MAX_RULES:
+        return _err(f"limite de {MAX_RULES} règles atteinte : oublie-en une d'abord")
+    rules.append(rule)
+    try:
+        _write_rules(rules)
+    except OSError as e:
+        return _err(f"écriture impossible : {e}")
+    return _ok(remembered=rule, count=len(rules))
+
+
+def _tool_forget(args, ctx):
+    needle = re.sub(r"\s+", " ", str(args.get("rule") or "").strip())
+    if not needle:
+        return _err("précise la règle à oublier")
+    rules = _read_rules()
+    low = needle.casefold()
+    exact = [r for r in rules if r.casefold() == low]
+    hits = exact or [r for r in rules if low in r.casefold()]
+    if not hits:
+        return _err("aucune règle ne correspond")
+    if len(hits) > 1:
+        return _err("plusieurs règles correspondent : " + " | ".join(hits[:5]))
+    rules.remove(hits[0])
+    try:
+        _write_rules(rules)
+    except OSError as e:
+        return _err(f"écriture impossible : {e}")
+    return _ok(forgotten=hits[0], count=len(rules))
+
+
+def _tool_rules(args, ctx):
+    rules = _read_rules()
+    return _ok(count=len(rules), rules=rules)
+
+
 TOOL_FUNCS = {"list_terminals": _tool_list, "read_terminal": _tool_read, "say_to_terminal": _tool_say,
               "open_terminal": _tool_open, "focus_terminal": _tool_focus, "interrupt_terminal": _tool_interrupt,
-              "list_projects": _tool_projects, "list_models": _tool_models, "reset_conversation": _tool_reset}
+              "list_projects": _tool_projects, "list_models": _tool_models, "reset_conversation": _tool_reset,
+              "remember_rule": _tool_remember, "forget_rule": _tool_forget, "list_rules": _tool_rules}
 
 
 _RESET_RE = re.compile(
@@ -554,7 +659,7 @@ def run_tool(name, args, ctx):
 def _session_update():
     return {"type": "session.update", "session": {
         "modalities": ["text", "audio"],
-        "instructions": INSTRUCTIONS,
+        "instructions": _instructions(),
         "turn_detection": {"type": "server_vad", "threshold": 0.3, "prefix_padding_ms": 300, "silence_duration_ms": 600},
         "audio": {"input": {"format": {"type": "pcm", "sample_rate": 16000, "sample_format": "s16le", "channels": 1,
                                        "packing": "interleaved", "channel_layout": "mono"}},
@@ -703,7 +808,8 @@ def _bridge(page):
                             except ValueError:
                                 summary = {"ok": False, "error": "résultat illisible"}
                             shown = ("failed" if not summary.get("ok") else
-                                     f"{summary.get('count')} terminals" if "count" in summary else "done")
+                                     f"{summary.get('count')} terminals" if name == "list_terminals" and "count" in summary else
+                                     f"{summary.get('count')} rules" if name == "list_rules" and "count" in summary else "done")
                             ctx.send_json({"type": "tool_result", "name": name, "ok": bool(summary.get("ok")), "summary": shown})
                             if name == "reset_conversation":
                                 reset_now = True
