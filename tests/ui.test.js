@@ -991,6 +991,26 @@ test("Chat: bare file names under a folder cited apart are shown", async () => {
   assert.deepStrictEqual(u[1].getAll("d"), [], "absolute path: no folder");
 });
 
+test("Chat: the same image is not shown twice (file links, two spellings of one path)", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "agy-auto", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "agy" }] });
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  await p.settle(); await p.settle();
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "user", text: "regarde ~/src/x/docs/hero.png" , images: ["/home/dev/src/x/docs/hero.png"] },
+    { id: "2", role: "assistant", text: "composé en [hero.png](file:///home/dev/repos/browsie/docs/assets/hero.png) et [browsie.png](file:///home/dev/repos/emoubarak/assets/browsie.png)" },
+    { id: "3", role: "assistant", text: "Saved at ~/src/x/docs/shot.png, also /home/dev/src/x/docs/shot.png, and ![view](/tmp/view.png)" }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat");
+  assert.strictEqual(c.querySelectorAll(".cm.u .bimgs img").length, 1, "same user image in ~/ and /home/ spellings: one thumbnail");
+  const a = [...c.querySelectorAll(".cm.a")];
+  assert.strictEqual(a[0].querySelectorAll(".cmed img").length, 0, "file-linked images: chips in the text only, no inline copies at the end");
+  assert.deepStrictEqual([...a[0].querySelectorAll(".cfile")].map(x => x.textContent), ["hero.png", "browsie.png"]);
+  const meds = [...a[1].querySelectorAll(".cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
+  assert.deepStrictEqual(meds, ["~/src/x/docs/shot.png", "/tmp/view.png"], "one path in two spellings shown once; a markdown image still previews");
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Chat: Antigravity items", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "agy-auto", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "agy" }] });
   p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
@@ -1036,7 +1056,8 @@ test("Chat: Antigravity items", async () => {
   assert.deepStrictEqual(links.map(a => a.getAttribute("href")), ["https://example.com", "https://evil.example/x.png"]);
   assert.ok(links.every(a => a.getAttribute("target") === "_blank" && a.getAttribute("href").startsWith("https://")));
   const meds = [...msg.querySelectorAll(".cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
-  assert.deepStrictEqual(meds, ["/home/dev/scratch/shot.png"], "file:// media extracted once, https blocked");
+  assert.deepStrictEqual(meds, [], "file:// linked media stays the clickable chip in the text, not a second inline copy");
+  assert.strictEqual(cfiles[1].textContent, "shot.png", "the linked image is still clickable in place");
   assert.deepStrictEqual(p.errors, []);
 });
 

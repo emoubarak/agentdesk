@@ -2938,7 +2938,7 @@ function userFiles(t,imgs,id){
   let text=stripLegacy.replace(abs,(m,a,p)=>{paths.push(p);return a});
   if(!id)return {text,paths:[],markers:0};
   text=text.replace(/\[Image #?\d+\] ?/g,()=>{markers++;return""}).replace(/(^|\n)\[image\](?=\n|$)/g,(m,a)=>{markers++;return a}).replace(/[ \t]{2,}/g," ").replace(/[ \t]+([.,;:!?])/g,"$1").trim();
-  return {text,paths:[...new Set(paths)],markers};
+  const seen=new Set();return {text,paths:paths.filter(p=>{const k=canonP(p);if(seen.has(k))return false;seen.add(k);return true}),markers};
 }
 function chatU(t,id,imgs){
   const {text,paths,markers}=userFiles(t,imgs,id);
@@ -3102,10 +3102,15 @@ async function chatOlder(c){if(c.old==null||c.oldL||c.oldT>Date.now())return;c.o
 const MEXT={png:"i",jpg:"i",jpeg:"i",webp:"i",gif:"i",avif:"i",mp4:"v",m4v:"v",webm:"v",mov:"v",mp3:"a",wav:"a",ogg:"a",oga:"a",opus:"a",m4a:"a",flac:"a",aac:"a"};
 const MRE=/(?:^|[\s`'"(\[<=:,*])((?:~|\.{1,2})?\/?[\w.@%+~\/-]*\.(png|jpe?g|webp|gif|avif|mp4|m4v|webm|mov|mp3|wav|ogg|oga|opus|m4a|flac|aac))(?=$|[\s`'")\]>,;:!?*]|\.(?:\s|$))/gi;
 const unfile=t=>String(t||"").replace(/\bfile:\/\/(\/[^\s)"'`<>#]+)/gi,(_,p)=>{try{return decodeURIComponent(p)}catch{return p}});
-function mediaPaths(t){const out=[];let m;t=unfile(t);MRE.lastIndex=0;
+const canonP=p=>{let s=String(p||"").replace(/\\/g,"/").replace(/\/{2,}/g,"/").replace(/^\.\//,"");
+  return s.replace(/^\/mnt\/[^/]+\/(?:home|Users)\/[^/]+\//,"").replace(/^\/(?:home|Users)\/[^/]+\//,"").replace(/^~\//,"")};
+function mediaPaths(t){const out=[];let m;const raw=String(t||"");
+  const linked=new Set();for(const lm of raw.matchAll(/(?<!!)\[[^\]]*\]\(\s*<?file:\/\/(\/[^)\s>]+)/gi))linked.add(canonP(lm[1]));
+  for(const lm of raw.matchAll(/<a\b[^>]*href\s*=\s*["']file:\/\/(\/[^"']+)/gi))linked.add(canonP(lm[1]));
+  t=unfile(raw);MRE.lastIndex=0;
   while((m=MRE.exec(t))&&out.length<8){const p=m[1];if(p.startsWith("//")||/:\/\/\S*$/.test(t.slice(Math.max(0,m.index-300),m.index+1))||out.includes(p))continue;out.push(p)}
   const abs=new Set(out.filter(p=>/^[~\/]/.test(p)).map(p=>p.split("/").pop()));
-  return out.filter(p=>/^[~\/]/.test(p)||!abs.has(p))}
+  const seen=new Set();return out.filter(p=>/^[~\/]/.test(p)||!abs.has(p)).filter(p=>{const k=canonP(p);if(linked.has(k)||seen.has(k))return false;seen.add(k);return true})}
 function mediaDirs(t){const out=[];for(const m of unfile(t).matchAll(/(?:^|[\s`'"(\[])((?:~|\/[\w.@%+~-]+)\/[\w.@%+~\/-]*)(?=$|[\s`'")\],;:])/g)){
   const d=m[1];if(!MEXT[d.split(".").pop().toLowerCase()]&&!out.includes(d)&&out.push(d)>=6)break}return out}
 function mediaPick(paths){const u=[...new Set(paths)],k=p=>MEXT[p.split(".").pop().toLowerCase()];if(u.length<=3)return u;
