@@ -902,6 +902,21 @@ test("Sidebar: repository search also finds hidden ones", async () => {
   assert.ok(tree().querySelector('[data-go="r:demo-user/tool"]'), "the tree comes back after Escape");
 });
 
+test("Sidebar: an account whose repos are all hidden disappears, edit mode shows it", async () => {
+  const p = page({ data: { rev: 1, ui: { hide: { owners: [], repos: ["Acme-Agency/site"] } }, notes: {} } });
+  await p.settle(); await p.settle();
+  const tree = () => p.d.querySelector("#tree");
+  assert.ok(tree().querySelector('[data-go="o:demo-user"]'), "the other account stays");
+  assert.ok(!tree().querySelector('[data-go="o:Acme-Agency"]'), "the account with every repo hidden is gone");
+  p.d.querySelector("#editBtn").click(); await p.settle();
+  assert.ok(tree().querySelector('[data-go="o:Acme-Agency"]'), "edit mode still shows it to unhide its repos");
+  tree().querySelector('[data-hidr="Acme-Agency/site"]').click(); await p.settle();
+  p.d.querySelector("#editBtn").click(); await p.settle();
+  assert.ok(tree().querySelector('[data-go="o:Acme-Agency"]'), "the account comes back once a repo is shown");
+  assert.ok(tree().querySelector('[data-go="r:Acme-Agency/site"]'));
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Phone: bottom bar, new-terminal sheet, buttons never take focus", async () => {
   const p = page({ term: [], phone: true }), w = p.w, calls = p.calls, wait = p.settle, $ = s => p.d.querySelector(s);
   await wait(); await wait();

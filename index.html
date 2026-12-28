@@ -1786,7 +1786,7 @@ function renderSide(){
     $("#editBtn").classList.toggle("on",editMode);$("#editBtn").innerHTML=editMode?si("check")+"Done":si("eye")+"Show / hide projects";
     return}
   $("#tree").innerHTML=owners().map(o=>{
-    const oh=hidO(o);if(oh&&!editMode)return"";
+    const oh=hidO(o),allHid=o.repos.length>0&&o.repos.every(hidR);if((oh||allHid)&&!editMode)return"";
     const rs=o.repos.filter(r=>editMode||!hidR(r)),fold=!editMode&&db.ui.fold[o.login],cnt=o.repos.filter(r=>!hidR(r)).reduce((a,r)=>a+r.open,0);
     const hidden=o.repos.filter(hidR).length;
     return `<div class="own ${oh?"dim":""} ${cur==="o:"+o.login?"on":""}" data-go="o:${esc(o.login)}" role="link" tabindex="0" ${cur==="o:"+o.login?'aria-current="page"':""} title="Page for ${esc(o.login)}" aria-label="${esc(ownName(o))}${cnt?`, ${cnt} issue${cnt>1?"s":""}`:""}"><span class="ch" data-fold="${esc(o.login)}" role="button" tabindex="0" aria-expanded="${!fold}" aria-label="${fold?"Expand":"Collapse"} ${esc(o.login)}" title="${fold?"Expand":"Collapse"}">${chev(!fold)}</span>${o.avatar?`<img src="${esc(o.avatar)}&s=40" alt="">`:`<i class="acv avt" aria-hidden="true">${esc((ownName(o)||"?")[0].toUpperCase())}</i>`}<span class="nm">${esc(ownName(o))}${o.error?' <span class="warn-ico" title="Could not read this account: see the warning at the top of the page">'+si("alert")+'</span>':""}</span>
