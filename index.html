@@ -3294,7 +3294,7 @@ addEventListener("pageshow",updCheck);addEventListener("focus",updCheck);
 setInterval(async()=>{if(!UPD.tag)return void(UPD.tag=await updTag());
   if(!UPD.want){const t=await updTag();if(t&&t!==UPD.tag)UPD.want=true}
   if(UPD.want)updCheck()},60000);
-const PAGE=Math.random().toString(36).slice(2,12).padEnd(8,"0"),canNotif=()=>window.isSecureContext&&"Notification" in window&&Notification.permission==="granted";
+const PAGE=Math.random().toString(36).slice(2,12).padEnd(8,"0"),tshown=new Set(),canNotif=()=>window.isSecureContext&&"Notification" in window&&Notification.permission==="granted";
 let hereT=0;
 function here(act){if(!termOK)return;if(act){if(document.hidden||!document.hasFocus()||Date.now()-hereT<10000)return;hereT=Date.now()}
   tpost("here",{page:PAGE,notif:canNotif(),act}).catch(()=>{})}
@@ -3308,6 +3308,9 @@ async function tnotify(s){
   const o={body:wait?s.msg||tWho(s)+" is waiting for your answer.":"Open the terminal to see the result.",tag:s.id,data:{url:s.repo===TERM_HOME?`/#terminals/${s.id}`:`/#${s.repo}/terminal/${s.id}`}};
   try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)return await reg.showNotification(title,o)}catch{}
   try{const n=new Notification(title,o);n.onclick=()=>{focus();openTerm(s.repo,s.id);n.close()}}catch{}}
+async function tOpenShown(s){
+  const lead=await fetch("/api/term/lead?page="+PAGE,{cache:"no-store"}).then(r=>r.json()).then(d=>d.lead!==false).catch(()=>false);
+  if(lead)openTerm(s.repo,s.id)}
 let tkeyAt=0;
 function tkey(b){const t=TM.get(curTid());if(!t)return;tkeyAt=Date.now();tclaim(t);const k=TKEYS[+b.dataset.tkey][1],ta=tcompTa();
   if(ta?.value&&k==="\r")return tcompSend();
@@ -3598,7 +3601,7 @@ function renderTerms(){
 function termInit(){
   let es,gone=0,esRetry=0;
   const esMsg=e=>{const prev=new Map(TS.map(s=>[s.id,s]));TS=JSON.parse(e.data);if(tOrd)TS=tSort(TS,tOrd);
-    if(!termFirst)for(const s of TS){const p=prev.get(s.id);if((s.state==="wait"||s.state==="done")&&(!p||p.state!==s.state||p.t!==s.t))tnotify(s)}
+    if(!termFirst)for(const s of TS){const p=prev.get(s.id);if(!p&&s.show&&!tshown.has(s.id)){tshown.add(s.id);tOpenShown(s)}if((s.state==="wait"||s.state==="done")&&(!p||p.state!==s.state||p.t!==s.t))tnotify(s)}
     termFirst=false;for(const id of [...TM.keys()])if(!TS.some(s=>s.id===id))tdrop(id);paintTerm()};
   const esOpen=()=>{clearTimeout(esRetry);esRetry=0;es?.close();es=new EventSource(`/api/term/events?page=${PAGE}&notif=${canNotif()?1:0}`);
     es.onopen=()=>{hereT=0;here(true)};es.onmessage=esMsg;

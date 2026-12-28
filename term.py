@@ -455,13 +455,13 @@ def reorder(ids):
 
 
 def _list():
-    r = tmux("list-sessions", "-F", "#{session_name}\t#{@repo}\t#{@kind}\t#{session_created}\t#{@made}\t#{pane_pid}\t#{@host}")
+    r = tmux("list-sessions", "-F", "#{session_name}\t#{@repo}\t#{@kind}\t#{session_created}\t#{@made}\t#{pane_pid}\t#{@host}\t#{@show}")
     out = []
     for line in r.stdout.splitlines() if r.returncode == 0 else []:
-        tid, repo, kind, created, made, pid, host = (line.split("\t") + [""] * 7)[:7]
+        tid, repo, kind, created, made, pid, host, show = (line.split("\t") + [""] * 8)[:8]
         if TID.match(tid):
             out.append({"id": tid, "repo": repo, "kind": kind if kind in KINDS else "shell",
-                        "pid": pid, "host": host if host in GHOSTS else "",
+                        "pid": pid, "host": host if host in GHOSTS else "", **({"show": True} if show == "1" else {}),
                         "created": int(made) / 1e9 if made.isdigit() else int(created or 0)})
     return out
 
@@ -554,6 +554,8 @@ def create(repo, d, kind, env, cmd=None, host=""):
         launch = cmd
     opts = ["set-option", "-t", tid, "@repo", repo, ";", "set-option", "-t", tid, "@kind", kind,
             ";", "set-option", "-t", tid, "@made", str(time.time_ns())]
+    if os.environ.get("DASH_SHOW") == "1":
+        opts += [";", "set-option", "-t", tid, "@show", "1"]
     if host:
         opts += [";", "set-option", "-t", tid, "@host", host]
     scope = [] if os.environ.get("DASH_SCOPE") == "0" or not shutil.which("systemd-run") else ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--"]
