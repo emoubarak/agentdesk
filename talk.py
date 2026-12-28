@@ -36,7 +36,7 @@ Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement le
 - Si l'utilisateur dit « retiens que… », « à partir de maintenant… », « apprends que… » : appelle remember_rule avec une règle courte et durable (pas une tâche ponctuelle, pas un identifiant de terminal). Pour oublier une règle : forget_rule. Pour savoir ce que tu retiens : list_rules.
 - Pour lire l'état et la fin de l'écran d'un terminal : read_terminal.
 - Pour envoyer une instruction à un terminal existant : say_to_terminal.
-- Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Si aucune tâche n'est demandée (juste « ouvre un terminal opencode »), laisse prompt vide : le terminal s'ouvre prêt à l'emploi, n'invente pas de consigne. Le dossier se donne par le nom simple du projet : open_terminal retrouve le chemin tout seul, même dans une phrase comme « le projet AgentDesk » ou avec une petite erreur de transcription. Ne demande jamais le chemin exact du projet à l'utilisateur ; si un outil renvoie des projets proches, réessaie directement avec le bon nom (ou appelle list_projects). Si le modèle opencode est approximatif, appelle list_models pour trouver l'identifiant exact ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy.
+- Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Si aucune tâche n'est demandée (juste « ouvre un terminal opencode »), laisse prompt vide : le terminal s'ouvre prêt à l'emploi, n'invente pas de consigne. Le dossier se donne par le nom simple du projet : open_terminal retrouve le chemin tout seul, même dans une phrase comme « le projet AgentDesk » ou avec une petite erreur de transcription ; si aucun projet n'est précisé, ne demande jamais lequel : ouvre dans ~/repos (folder « repos »). Ne demande jamais le chemin exact du projet à l'utilisateur ; si un outil renvoie des projets proches, réessaie directement avec le bon nom (ou appelle list_projects). Le modèle va dans le champ model, jamais dans folder : « Gemini Hydrogen Medium » se met dans model et devient l'identifiant exact tout seul ; si le modèle est approximatif, appelle list_models ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy, shell.
 - Pour afficher un terminal à l'écran : focus_terminal.
 - Pour interrompre un terminal : interrupt_terminal, seulement si l'utilisateur le demande.
 - Pour fermer un terminal : close_terminal, seulement si l'utilisateur demande explicitement de le fermer ; ne ferme jamais un terminal de toi-même. Pour fermer tous les terminaux terminés (état done) d'un projet : close_done, seulement sur demande explicite.
@@ -47,7 +47,7 @@ Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement le
 - Pour être prévenu quand un terminal finit : watch_terminal. Les annonces vocales de fin ou d'attente arrivent seules pendant l'appel.
 - Pour naviguer dans le dashboard : navigate (terminals, issues, calendar, push, loop, project, issue) ; pour chercher un ticket : find_issues.
 - Si plusieurs terminaux correspondent ou si le dossier/harness est ambigu, nomme brièvement les choix et demande lequel.
-Après un outil, confirme le résultat en une phrase. N'annonce jamais qu'une action est faite (ouvrir, renommer, fermer, envoyer, déplacer) sans avoir appelé l'outil et reçu ok. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande. Les messages préfixés [Notification AgentDesk] sont des annonces système : lis-les à voix haute en une phrase, sans appeler d'outil."""
+Après un outil, confirme le résultat exactement tel que l'outil le renvoie (harness, modèle, dossier) ; ne prétends jamais qu'un modèle a été appliqué s'il n'a pas été passé, ni qu'un terminal est déjà ouvert sans avoir appelé list_terminals. N'annonce jamais qu'une action est faite (ouvrir, renommer, fermer, envoyer, déplacer, retenir une règle) sans avoir appelé l'outil et reçu ok : si tu dis « je retiens », appelle remember_rule dans le même tour. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande. Les messages préfixés [Notification AgentDesk] sont des annonces système : lis-les à voix haute en une phrase, sans appeler d'outil."""
 
 TOOLS = [
     {"type": "function", "function": {
@@ -85,12 +85,12 @@ TOOLS = [
         "name": "open_terminal", "description": "Ouvre un nouveau terminal AgentDesk et lui donne une instruction initiale, avec le harness et le modèle demandés.",
         "parameters": {"type": "object", "properties": {
             "harness": {"type": "string", "enum": ["opencode", "claude", "agy", "shell"], "description": "Harness de l'agent : opencode, claude, agy (Antigravity) ou shell (terminal simple sans agent)."},
-            "folder": {"type": "string", "description": "Projet ou dossier de travail : nom simple du projet (ex. agentdesk, piktechs) ; le chemin est retrouvé automatiquement."},
+            "folder": {"type": "string", "description": "Projet ou dossier de travail : nom simple du projet (ex. agentdesk, piktechs) ; vide = ~/repos (dossier « repos ») par défaut. Le chemin est retrouvé automatiquement. Ne jamais mettre un nom de modèle ici."},
             "prompt": {"type": "string", "description": "Tâche initiale à déléguer ; vide ou absente pour ouvrir le terminal sans consigne."},
-            "model": {"type": "string", "description": "Identifiant exact du modèle pour ce harness (ex. opencode-go/deepseek-v4.1-flash). Vide = modèle par défaut."},
+            "model": {"type": "string", "description": "Modèle pour ce harness : nom lisible (ex. « Gemini Hydrogen Medium », « deepseek-v4.1-flash ») ou identifiant exact ; le nom exact est résolu automatiquement. Vide = modèle par défaut."},
             "name": {"type": "string", "description": "Nom court de l'onglet (optionnel)."},
             "host": {"type": "string", "description": "Machine distante optionnelle : « surface » pour ouvrir sur la Surface (modèle non supporté à distance)."}},
-            "required": ["harness", "folder"]}}},
+            "required": ["harness"]}}},
     {"type": "function", "function": {
         "name": "focus_terminal", "description": "Affiche un terminal à l'écran et passe l'onglet au premier plan.",
         "parameters": {"type": "object", "properties": {
@@ -342,7 +342,8 @@ def _resolve_folder(folder, home=None):
     approximate spelling, or a real path. Returns (path, error)."""
     raw = str(folder or "").strip()
     home = os.path.expanduser(home or "~/repos")
-    if not raw or _folder_key(raw) in ("repos", "mesrepos"):
+    hk = _folder_key(raw)
+    if not raw or hk in ("repos", "mesrepos", "repo", "ripos", "ripoll", "ripol", "repeau", "repot", "repaux", "reposgit"):
         return home, ""
     p = os.path.realpath(os.path.expanduser(raw))
     if os.path.isdir(p):
@@ -416,25 +417,96 @@ def _opencode_models(fresh=False):
     return lines
 
 
+_AGY_MODELS = {"at": 0.0, "rows": []}
+_AGY_LOCK = threading.Lock()
+
+
+def _agy_models(fresh=False):
+    """Available Antigravity models: [{id, label}] from `agy models` (cached 5 minutes)."""
+    with _AGY_LOCK:
+        if not fresh and _AGY_MODELS["rows"] and time.time() - _AGY_MODELS["at"] < 300:
+            return list(_AGY_MODELS["rows"])
+    exe = shutil.which("agy") or os.path.expanduser("~/.local/bin/agy")
+    rows = []
+    try:
+        r = subprocess.run([exe, "models"], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+        for line in r.stdout.splitlines():
+            line = line.strip()
+            if not line or "\t" not in line:
+                continue
+            mid, label = line.split("\t", 1)
+            mid, label = mid.strip(), label.strip()
+            if mid and re.fullmatch(r"[a-z0-9][\w.\-]*", mid):
+                rows.append({"id": mid, "label": label})
+    except (OSError, subprocess.SubprocessError):
+        pass
+    if rows:
+        with _AGY_LOCK:
+            _AGY_MODELS.update(at=time.time(), rows=rows)
+    return rows
+
+
 def _pick_model(harness, model):
     model = str(model or "").strip()
     default = DEFAULT_MODEL.get(harness, "")
     if not model:
         return default, ""
-    if harness != "opencode":
-        return model, ""
-    models = _opencode_models()
-    if not models:
-        return model, ""
-    if model in models:
-        return model, ""
-    low = model.casefold()
-    hits = [m for m in models if low == m.casefold() or low in m.casefold()]
-    if len(hits) == 1:
-        return hits[0], ""
-    if hits:
-        return "", f"modèle ambigu « {model} » : " + ", ".join(hits[:8])
-    return "", f"modèle inconnu « {model} »"
+    if harness == "opencode":
+        models = _opencode_models()
+        if not models:
+            return model, ""
+        if model in models:
+            return model, ""
+        low = model.casefold()
+        exact_base = [m for m in models if m.rsplit("/", 1)[-1].casefold() == low]
+        if len(exact_base) == 1:
+            return exact_base[0], ""
+        hits = [m for m in models if low == m.casefold() or low in m.casefold()]
+        if len(hits) == 1:
+            return hits[0], ""
+        if hits:
+            return "", f"modèle ambigu « {model} » : " + ", ".join(hits[:8])
+        return "", f"modèle inconnu « {model} »"
+    if harness == "agy":
+        rows = _agy_models()
+        if not rows:
+            return model, ""
+        ids = [r["id"] for r in rows]
+        if model in ids:
+            return model, ""
+        key = _folder_key(model)
+        exact = [r for r in rows if key == _folder_key(r["id"]) or key == _folder_key(r["label"])]
+        if len(exact) == 1:
+            return exact[0]["id"], ""
+        sub = [r for r in rows if key and (key in _folder_key(r["id"]) or key in _folder_key(r["label"]))]
+        if len(sub) == 1:
+            return sub[0]["id"], ""
+        if len(exact) > 1 or len(sub) > 1:
+            opts = exact or sub
+            return "", f"modèle ambigu « {model} » : " + ", ".join(f"{r['id']} ({r['label']})" for r in opts[:8])
+        return "", f"modèle agy inconnu « {model} » : " + ", ".join(f"{r['id']} ({r['label']})" for r in rows[:12])
+    return model, ""
+
+
+def _looks_like_model(harness, text):
+    """True when the spoken text is a model name rather than a project folder."""
+    t = _folder_key(text)
+    if not t:
+        return False
+    if harness == "agy":
+        for r in _agy_models():
+            mid, ml = _folder_key(r["id"]), _folder_key(r["label"])
+            if t == mid or t == ml or (len(t) >= 4 and (t in mid or t in ml or mid in t)):
+                return True
+        return any(w in t for w in ("gemini", "hydrogen", "carbon", "neon", "helium", "orchestrator", "claude"))
+    if harness == "opencode":
+        models = _opencode_models()
+        if any(t == _folder_key(m) or (len(t) >= 4 and t in _folder_key(m)) for m in models):
+            return True
+        return any(w in t for w in ("deepseek", "muse", "glm", "qwen", "gpt", "claude", "gemini", "ultrafast"))
+    if harness == "claude":
+        return any(w in t for w in ("sonnet", "opus", "fable", "haiku", "claude"))
+    return False
 
 
 def _tool_list(_args, ctx):
@@ -541,11 +613,34 @@ def _say_when_ready(tid, text, tries=25):
     threading.Thread(target=go, daemon=True).start()
 
 
+def _open_agy_direct(folder, prompt, name, model):
+    """Antigravity terminal with the requested model, bypassing term.agy_task's fallback chain."""
+    d = os.path.realpath(os.path.expanduser(folder))
+    cmd = [shutil.which("agy") or os.path.expanduser("~/.local/bin/agy"), *term.bypass_args(),
+           "--settings", json.dumps({"trustedWorkspaces": [d]})]
+    if model:
+        cmd += ["--model", model]
+    cmd += ["-i", prompt]
+    env = dict(os.environ)
+    for k in ("TMUX", "TMUX_PANE", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
+        env.pop(k, None)
+    tid = term.create(term.repo_of(d), d, "agy-auto" if term.BYPASS else "agy", env, cmd)
+    if name:
+        term.rename(tid, name)
+    return tid
+
+
 def _tool_open(args, ctx):
     harness = _normal_harness(args.get("harness"))
     if not harness:
-        return _err("harness invalide : choisir opencode, claude, agy ou shell")
-    folder, err = _resolve_folder(args.get("folder"))
+        return _err("harness obligatoire : choisir opencode, claude, agy ou shell")
+    folder_raw = str(args.get("folder") or "").strip()
+    model_raw = str(args.get("model") or "").strip()
+    if not model_raw and folder_raw and _looks_like_model(harness, folder_raw):
+        model_raw, folder_raw = folder_raw, ""
+    if not folder_raw:
+        folder_raw = "repos"
+    folder, err = _resolve_folder(folder_raw)
     if err:
         return _err(err)
     prompt = str(args.get("prompt") or "").strip()
@@ -553,7 +648,7 @@ def _tool_open(args, ctx):
         prompt = "Présente-toi en une phrase puis attends mes ordres."
     if len(prompt) > 4000:
         return _err("consigne trop longue")
-    model, err = _pick_model(harness, args.get("model"))
+    model, err = _pick_model(harness, model_raw)
     if err:
         return _err(err)
     host_req = str(args.get("host") or "").strip().casefold()
@@ -609,7 +704,7 @@ def _tool_open(args, ctx):
         elif harness == "opencode":
             tid = _open_opencode(folder, prompt, name, model)
         elif harness == "agy":
-            tid = term.agy_task(folder, prompt, name, model)
+            tid = _open_agy_direct(folder, prompt, name, model)
         else:
             tid = term.claude_task(folder, prompt, name, model)
     except Exception as e:
@@ -669,8 +764,12 @@ def _tool_models(args, ctx):
             return _err("aucun modèle OpenCode trouvé" + (f" pour « {kw} »" if kw else ""))
         return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models)
     if harness == "agy":
-        models = [m for m in [DEFAULT_MODEL.get("agy", "gemini-4-carbon-medium"), "gemini-4-neon-high"] if not kw or kw in m.casefold()]
-        return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models)
+        rows = _agy_models()
+        if not rows:
+            rows = [{"id": DEFAULT_MODEL.get("agy", "gemini-4-carbon-medium"), "label": "default"}]
+        models = [f"{r['id']} ({r['label']})" if r.get("label") else r["id"] for r in rows
+                  if not kw or kw in r["id"].casefold() or kw in _deaccent(r.get("label", "")).casefold()]
+        return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models[:80])
     models = [m for m in ["sonnet", "opus", "fable"] if not kw or kw in m.casefold()]
     return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models)
 

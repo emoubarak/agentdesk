@@ -253,6 +253,25 @@ class Tools(unittest.TestCase):
         for phrase in ("ouvre un terminal", "liste mes terminaux", "recommence l'ouverture du terminal"):
             self.assertFalse(talk._reset_phrase(phrase), phrase)
 
+    def test_agy_model_names_default_folder_and_model_in_folder(self):
+        with mock.patch.object(talk, "_agy_models", return_value=[{"id": "gemini-4-hydrogen-medium", "label": "Gemini Hydrogen (Medium)"},
+                                                                 {"id": "gemini-4-carbon-high", "label": "Gemini Carbon (High)"}]):
+            self.assertEqual(talk._pick_model("agy", "Gemini Hydrogen Medium"), ("gemini-4-hydrogen-medium", ""))
+            self.assertEqual(talk._pick_model("agy", "gemini hydrogen medium"), ("gemini-4-hydrogen-medium", ""))
+            self.assertEqual(talk._pick_model("agy", "Gemini Carbon High"), ("gemini-4-carbon-high", ""))
+            self.assertTrue(talk._looks_like_model("agy", "gemini-hydrogen-medium"))
+            self.assertFalse(talk._looks_like_model("agy", "agentdesk"))
+            self.assertEqual(talk._resolve_folder("Ripoll"), (os.path.expanduser("~/repos"), ""))
+            ctx = mock.Mock()
+            with mock.patch.object(talk, "_resolve_folder", return_value=(os.path.expanduser("~/repos"), "")), \
+                 mock.patch.object(talk, "_open_agy_direct", return_value="t00000001") as op, \
+                 mock.patch.object(talk.term, "WATCH", mock.Mock()):
+                r = json.loads(talk.run_tool("open_terminal", {"harness": "agy", "folder": "Gemini Hydrogen Medium"}, ctx))
+                self.assertTrue(r["ok"])
+                self.assertEqual(op.call_args[0][0], os.path.expanduser("~/repos"))
+                self.assertEqual(op.call_args[0][3], "gemini-4-hydrogen-medium")
+                ctx.focus.assert_called_with("t00000001")
+
     def test_opencode_interactive_command(self):
         with mock.patch.object(talk.shutil, "which", return_value="/bin/opencode"):
             cmd = talk._opencode_interactive_cmd("", "opencode-go/deepseek-v4.1-flash")
