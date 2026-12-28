@@ -330,26 +330,26 @@ test("Due date and Markdown", async () => {
   assert.deepStrictEqual([...new Set(attrs)].sort(), ["href", "rel", "target"]);
 });
 
-test("browser-agents: profile per project, issue assigned, state on the row, run in the calendar", async () => {
-  const AGENTS_FX = { instances: [{ key: "browser-agents", label: "browser-agents", ok: true, error: "", profiles: [{ name: "acme", notes: "" }, { name: "ephemere", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }, { key: "haiku", label: "Claude Haiku 5.5" }] }],
-    links: { "demo-user/tool#2": { inst: "browser-agents", profile: "acme", kind: "task", id: 12, when: "now", next: null, ended: false, status: "a_valider", word: "to review", question: "Click Publish", takeover: "http://pc:8095/t/abc", url: "http://pc:8090/#taches/12" },
-             "demo-user/tool#3": { inst: "browser-agents", profile: "acme", kind: "schedule", id: 4, when: "every Monday at 09:00", next: new Date("2026-10-19T09:00:00").getTime() / 1000, ended: false, status: "planifiee", word: "scheduled", question: "", takeover: "", url: "" } } };
+test("browsie: profile per project, issue assigned, state on the row, run in the calendar", async () => {
+  const AGENTS_FX = { instances: [{ key: "browsie", label: "Browsie", ok: true, error: "", profiles: [{ name: "acme", notes: "" }, { name: "ephemere", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }, { key: "haiku", label: "Claude Haiku 5.5" }] }],
+    links: { "demo-user/tool#2": { inst: "browsie", profile: "acme", kind: "task", id: 12, when: "now", next: null, ended: false, status: "a_valider", word: "to review", question: "Click Publish", takeover: "http://pc:8095/t/abc", url: "http://pc:8090/#taches/12" },
+             "demo-user/tool#3": { inst: "browsie", profile: "acme", kind: "schedule", id: 4, when: "every Monday at 09:00", next: new Date("2026-10-19T09:00:00").getTime() / 1000, ended: false, status: "planifiee", word: "scheduled", question: "", takeover: "", url: "" } } };
   const p = page({ hash: "#demo-user/tool", agents: AGENTS_FX });
   await p.settle(); await p.settle();
   const box = p.d.querySelector("#agentsbox");
-  assert.match(box.textContent, /Browser agents/);
+  assert.match(box.textContent, /Browsie/);
   const tag = p.d.querySelector('.iss[data-i="2"] .tag.jv');
   assert.match(tag.textContent, /to review · Take over/);
   assert.strictEqual(tag.getAttribute("href"), "http://pc:8095/t/abc");
   assert.match(p.d.querySelector('.iss[data-i="3"] .tag.jv').textContent, /scheduled · every Monday at 09:00/);
   const sel = p.d.querySelector("#agentsProj");
-  sel.value = "browser-agents:acme"; sel.dispatchEvent(new p.w.Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 400));
-  assert.strictEqual(p.server().ui.agents["demo-user/tool"], "browser-agents:acme");
+  sel.value = "browsie:acme"; sel.dispatchEvent(new p.w.Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 400));
+  assert.strictEqual(p.server().ui.agents["demo-user/tool"], "browsie:acme");
   p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
   const b = p.d.querySelector("#iAgents");
   assert.ok(!b.hidden, "button visible on an issue I opened");
   b.click(); await p.settle();
-  assert.strictEqual(p.d.querySelector("#jProf").value, "browser-agents:acme");
+  assert.strictEqual(p.d.querySelector("#jProf").value, "browsie:acme");
   assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet", "default model");
   assert.ok(p.d.querySelector("#jAtBox").hidden && p.d.querySelector("#jRepBox").hidden);
   p.d.querySelector("#jWhen").value = "repeat"; p.d.querySelector("#jWhen").dispatchEvent(new p.w.Event("change"));
@@ -358,31 +358,31 @@ test("browser-agents: profile per project, issue assigned, state on the row, run
   assert.ok(!p.d.querySelector("#jDowBox").hidden && p.d.querySelector("#jDomBox").hidden);
   p.d.querySelector("#jSend").click(); await p.settle();
   const sent = JSON.parse(p.calls.find(c => c.path === "/api/agents/send").body);
-  assert.deepStrictEqual([sent.repo, sent.n, sent.inst, sent.profile, sent.when, sent.cron, sent.label], ["demo-user/tool", 1, "browser-agents", "acme", "repeat", "30 8 * * 1", "every Monday at 08:30"]);
-  assert.match(p.d.querySelector("#iAgentsSt").textContent, /Assigned to browser-agents/);
+  assert.deepStrictEqual([sent.repo, sent.n, sent.inst, sent.profile, sent.when, sent.cron, sent.label], ["demo-user/tool", 1, "browsie", "acme", "repeat", "30 8 * * 1", "every Monday at 08:30"]);
+  assert.match(p.d.querySelector("#iAgentsSt").textContent, /Assigned to Browsie/);
   p.d.querySelector("#iDlg").close();
   p.w.scrollTo = () => {}; p.w.location.hash = "#calendar/week/2026-10-19"; await p.settle(); await p.settle();
   assert.match(p.d.querySelector("#main").textContent, /🤖 Old issue #3/);
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("browser-agents: without a default profile the model stays Sonnet once one is chosen", async () => {
-  const AGENTS_FX = { instances: [{ key: "browser-agents", label: "browser-agents", ok: true, error: "", profiles: [{ name: "acme", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }, { key: "haiku", label: "Claude Haiku 5.5" }] }], links: {} };
+test("browsie: without a default profile the model stays Sonnet once one is chosen", async () => {
+  const AGENTS_FX = { instances: [{ key: "browsie", label: "Browsie", ok: true, error: "", profiles: [{ name: "acme", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }, { key: "haiku", label: "Claude Haiku 5.5" }] }], links: {} };
   const p = page({ hash: "#demo-user/tool", agents: AGENTS_FX });
   await p.settle(); await p.settle();
   p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
   p.d.querySelector("#iAgents").click(); await p.settle();
   assert.strictEqual(p.d.querySelector("#jProf").value, "");
   assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet");
-  p.d.querySelector("#jProf").value = "browser-agents:acme"; p.d.querySelector("#jProf").dispatchEvent(new p.w.Event("change"));
+  p.d.querySelector("#jProf").value = "browsie:acme"; p.d.querySelector("#jProf").dispatchEvent(new p.w.Event("change"));
   assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet");
   p.d.querySelector("#jSend").click(); await p.settle();
   assert.strictEqual(JSON.parse(p.calls.find(c => c.path === "/api/agents/send").body).engine, "sonnet");
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("browser-agents: button hidden with no reachable instance", async () => {
-  const p = page({ hash: "#demo-user/tool", agents: { instances: [{ key: "browser-agents", label: "browser-agents", ok: false, error: "browser-agents unreachable", profiles: [], engines: [] }], links: {} } });
+test("browsie: button hidden with no reachable instance", async () => {
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [{ key: "browsie", label: "Browsie", ok: false, error: "Browsie unreachable", profiles: [], engines: [] }], links: {} } });
   await p.settle(); await p.settle();
   assert.match(p.d.querySelector("#agentsbox").textContent, /unreachable/);
   p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
@@ -390,8 +390,8 @@ test("browser-agents: button hidden with no reachable instance", async () => {
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("browser-agents: a paused instance is shown as paused, never red", async () => {
-  const ok = { key: "browser-agents", label: "browser-agents", ok: true, error: "", paused: "", profiles: [{ name: "acme", notes: "" }], engines: [] };
+test("browsie: a paused instance is shown as paused, never red", async () => {
+  const ok = { key: "browsie", label: "Browsie", ok: true, error: "", paused: "", profiles: [{ name: "acme", notes: "" }], engines: [] };
   const pause = { key: "second-instance", label: "second-instance", ok: false, error: "", paused: "paused on purpose since 17/11/2026", profiles: [], engines: [] };
   const p = page({ hash: "#demo-user/tool", agents: { instances: [ok, pause], links: {} } });
   await p.settle(); await p.settle();

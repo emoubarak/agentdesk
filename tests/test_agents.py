@@ -1,10 +1,10 @@
-"""browser-agents link (agents.py) against a fake back-office: sending an issue, follow-up to GitHub, date following the
+"""browsie link (agents.py) against a fake back-office: sending an issue, follow-up to GitHub, date following the
 due date, refusal of an issue written by another account."""
 import base64, json, os, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TMP = tempfile.mkdtemp(prefix="dashboard-browser-agents-")
+TMP = tempfile.mkdtemp(prefix="dashboard-browsie-")
 for _k, _v in dict(DASH_DATA=os.path.join(TMP, "data.json"), DASH_FILES=os.path.join(TMP, "files"), DASH_GH_CACHE=os.path.join(TMP, "gh.json"),
                   DASH_NO_SYNC="1", DASH_CONFIG=os.devnull, DASH_HOME=TMP, DASH_SECRETS=os.path.join(TMP, "secrets"), DASH_BYPASS="1", DASH_SCRUB_PREFIXES="RUNNER_,_RUNNER_,TERMINAL_", DASH_SCRUB_DIR=os.path.expanduser("~/.runner"), DASH_LOCAL_TERMINALS="1", DASH_SCOPE="0",
                   DASH_REMOTE_ID="laptop", DASH_REMOTE_LABEL="Laptop", DASH_REMOTE_HOST="laptop", DASH_REMOTE_VIEW="/mnt/dash-home", DASH_REMOTE_MOUNT="/mnt/dash-remote", DASH_AGENTS=os.path.join(TMP, "agents.json"), DASH_AGENTS_LINKS=os.path.join(TMP, "links.json")).items():
@@ -13,7 +13,7 @@ sys.path.insert(0, ROOT)
 import agents, github, server  # noqa: E402
 
 class FakeAgents(BaseHTTPRequestHandler):
-    """What the dashboard reads and writes in browser-agents; everything is logged in `log`."""
+    """What the dashboard reads and writes in browsie; everything is logged in `log`."""
     log, tasks, scheds = [], {}, {}
 
     def _out(self, code, obj):
@@ -28,7 +28,7 @@ class FakeAgents(BaseHTTPRequestHandler):
         a = self.headers.get("Authorization", "")
         ok = a == "Basic " + base64.b64encode(b"dashboard:secret").decode()
         if self.command != "GET":
-            ok = ok and self.headers.get("X-Requested-With") == "browser_agents"
+            ok = ok and self.headers.get("X-Requested-With") == "browsie"
         return ok
 
     def do_GET(self):
@@ -104,7 +104,7 @@ class Agents(unittest.TestCase):
         os.makedirs(d, exist_ok=True)
         open(os.path.join(d, ".env"), "w").write("export BACKOFFICE_PASSWORD='secret'\nPUBLIC_BASE=http://pc.example.net\n")
         open(os.path.join(d, "instance.env"), "w").write(f"BACKOFFICE_PORT={cls.srv.server_port}\n")
-        json.dump({"instances": [{"key": "browser-agents", "label": "browser-agents", "dir": d}, {"key": "dead", "label": "off", "dir": os.path.join(TMP, "nothing")},
+        json.dump({"instances": [{"key": "browsie", "label": "browsie", "dir": d}, {"key": "dead", "label": "off", "dir": os.path.join(TMP, "nothing")},
                                        {"key": "paused-one", "label": "paused one", "dir": os.path.join(TMP, "nothing2"), "paused": "paused on purpose since 17/11/2026"}]},
                   open(os.environ["DASH_AGENTS"], "w"))
         agents.CONF, agents.LINKS = os.environ["DASH_AGENTS"], os.environ["DASH_AGENTS_LINKS"]
@@ -120,8 +120,8 @@ class Agents(unittest.TestCase):
 
     def test_instances_profiles_and_instance_without_password(self):
         ov = {o["key"]: o for o in agents.overview(fresh=True)}
-        self.assertEqual([p["name"] for p in ov["browser-agents"]["profiles"]], ["acme", "ephemere"])
-        self.assertEqual(ov["browser-agents"]["engines"][0]["key"], "sonnet")
+        self.assertEqual([p["name"] for p in ov["browsie"]["profiles"]], ["acme", "ephemere"])
+        self.assertEqual(ov["browsie"]["engines"][0]["key"], "sonnet")
         self.assertFalse(ov["dead"]["ok"])
         self.assertIn("password", ov["dead"]["error"])
 
@@ -130,7 +130,7 @@ class Agents(unittest.TestCase):
         p = ov["paused-one"]
         self.assertEqual((p["ok"], p["error"], p["profiles"]), (False, "", []))
         self.assertEqual(p["paused"], "paused on purpose since 17/11/2026")
-        self.assertEqual(ov["browser-agents"]["paused"], "")
+        self.assertEqual(ov["browsie"]["paused"], "")
         FakeAgents.log.clear()
         with self.assertRaises(agents.AgentsError) as e:
             agents.call(agents.find("paused-one"), "GET", "/api/profiles")
@@ -143,7 +143,7 @@ class Agents(unittest.TestCase):
 
     def test_send_goal_sites_and_comment(self):
         gh = FakeGH([ticket()])
-        link = agents.send(gh, ticket(), {"inst": "browser-agents", "profile": "acme", "engine": "sonnet", "when": "now"})
+        link = agents.send(gh, ticket(), {"inst": "browsie", "profile": "acme", "engine": "sonnet", "when": "now"})
         _, path, body = FakeAgents.log[0]
         self.assertEqual(path, "/api/tasks")
         self.assertEqual(body["sites"], ["linkedin.com", "x.com"])
@@ -157,13 +157,13 @@ class Agents(unittest.TestCase):
 
     def test_unknown_profile_refused_by_agents(self):
         with self.assertRaises(agents.AgentsError) as e:
-            agents.send(FakeGH([]), ticket(), {"inst": "browser-agents", "profile": "unknown", "when": "now"})
+            agents.send(FakeGH([]), ticket(), {"inst": "browsie", "profile": "unknown", "when": "now"})
         self.assertEqual(e.exception.code, 422)
         self.assertEqual(agents.load_links(), {})
 
     def test_follow_up_to_review_then_done(self):
         gh = FakeGH([ticket()])
-        agents.send(gh, ticket(), {"inst": "browser-agents", "profile": "acme", "engine": "sonnet", "when": "now"})
+        agents.send(gh, ticket(), {"inst": "browsie", "profile": "acme", "engine": "sonnet", "when": "now"})
         gh.done.clear()
         FakeAgents.tasks[100].update(status="a_valider", human={"todo": "Click Publish", "done": "It is done"}, takeover_url="http://pc/remote/x")
         agents.sync(gh)
@@ -182,7 +182,7 @@ class Agents(unittest.TestCase):
 
     def test_failed_github_write_replayed_and_closing_after_comment(self):
         gh = FakeGH([ticket()])
-        agents.send(gh, ticket(), {"inst": "browser-agents", "profile": "acme", "engine": "sonnet", "when": "now"})
+        agents.send(gh, ticket(), {"inst": "browsie", "profile": "acme", "engine": "sonnet", "when": "now"})
         gh.done.clear()
         FakeAgents.tasks[100].update(status="termine", result="done")
         boom = gh.comment
@@ -197,7 +197,7 @@ class Agents(unittest.TestCase):
 
     def test_public_repo_and_mentions(self):
         gh = FakeGH([ticket()])
-        agents.send(gh, {**ticket(), "private": False}, {"inst": "browser-agents", "profile": "acme", "engine": "sonnet", "when": "now"})
+        agents.send(gh, {**ticket(), "private": False}, {"inst": "browsie", "profile": "acme", "engine": "sonnet", "when": "now"})
         FakeAgents.tasks[100].update(status="termine", result="Private message from @alice on #12")
         agents.sync(gh)
         txt = [d[2] for d in gh.done if d[0] == "comment"][-1]
@@ -207,28 +207,28 @@ class Agents(unittest.TestCase):
 
     def test_assigning_again_stops_the_old_schedule(self):
         gh = FakeGH([ticket()])
-        agents.send(gh, ticket(), {"inst": "browser-agents", "profile": "acme", "when": "repeat", "cron": "0 9 * * *"})
-        agents.send(gh, ticket(), {"inst": "browser-agents", "profile": "acme", "when": "repeat", "cron": "0 9 * * 1"})
+        agents.send(gh, ticket(), {"inst": "browsie", "profile": "acme", "when": "repeat", "cron": "0 9 * * *"})
+        agents.send(gh, ticket(), {"inst": "browsie", "profile": "acme", "when": "repeat", "cron": "0 9 * * 1"})
         self.assertIn(("DELETE", "/api/schedules/10", {}), FakeAgents.log)
         self.assertEqual(agents.load_links()["me/site#7"]["id"], 11)
         self.assertIn("previous schedule 10 was stopped", gh.done[-1][2])
 
     def test_deleted_task_and_refused_schedule(self):
         gh = FakeGH([ticket(), ticket(n=8)])
-        agents.send(gh, ticket(), {"inst": "browser-agents", "profile": "acme", "engine": "", "when": "now"})
+        agents.send(gh, ticket(), {"inst": "browsie", "profile": "acme", "engine": "", "when": "now"})
         self.assertNotIn(("status", 7, "status:in-progress"), gh.done, "\"Do not start\": not running")
-        agents.send(gh, ticket(n=8), {"inst": "browser-agents", "profile": "acme", "when": "repeat", "cron": "0 9 * * *"})
+        agents.send(gh, ticket(n=8), {"inst": "browsie", "profile": "acme", "when": "repeat", "cron": "0 9 * * *"})
         del FakeAgents.tasks[100]
         FakeAgents.scheds[10].update(enabled=0, message="unknown profile : 'acme'")
         agents.sync(gh)
         pub = agents.public_links()
         self.assertTrue(pub["me/site#7"]["ended"] and pub["me/site#8"]["ended"])
-        self.assertEqual(pub["me/site#7"]["word"], "no longer in browser-agents")
+        self.assertEqual(pub["me/site#7"]["word"], "no longer in browsie")
         self.assertTrue(any(d[0] == "comment" and "unknown profile" in d[2] for d in gh.done))
 
     def test_repeat_stays_open(self):
         gh = FakeGH([ticket()])
-        agents.send(gh, ticket(), {"inst": "browser-agents", "profile": "acme", "engine": "sonnet", "when": "repeat", "cron": "0 9 * * 1", "label": "every Monday at 09:00"})
+        agents.send(gh, ticket(), {"inst": "browsie", "profile": "acme", "engine": "sonnet", "when": "repeat", "cron": "0 9 * * 1", "label": "every Monday at 09:00"})
         self.assertEqual(FakeAgents.log[0][2]["cron"], "0 9 * * 1")
         gh.done.clear()
         FakeAgents.tasks[100] = {"id": 100, "identity": "acme", "status": "termine", "result": "ok", "duration_s": 60, "schedule": 10}
@@ -241,7 +241,7 @@ class Agents(unittest.TestCase):
         day = time.strftime("%Y-%m-%d", time.localtime(time.time() + 3 * 86400))
         later = time.strftime("%Y-%m-%d", time.localtime(time.time() + 5 * 86400))
         gh = FakeGH([ticket(due=day)])
-        agents.send(gh, ticket(due=day), {"inst": "browser-agents", "profile": "acme", "when": "at", "at": day + "T09:30"})
+        agents.send(gh, ticket(due=day), {"inst": "browsie", "profile": "acme", "when": "at", "at": day + "T09:30"})
         self.assertNotIn("Due:", FakeAgents.log[0][2]["goal"])
         gh.issues[0] = ticket(due=later)
         agents.sync(gh)
@@ -252,10 +252,10 @@ class Agents(unittest.TestCase):
 
     def test_past_date_refused(self):
         with self.assertRaises(agents.AgentsError):
-            agents.send(FakeGH([]), ticket(), {"inst": "browser-agents", "profile": "acme", "when": "at", "at": "2020-01-01T09:00"})
+            agents.send(FakeGH([]), ticket(), {"inst": "browsie", "profile": "acme", "when": "at", "at": "2020-01-01T09:00"})
 
     def test_stop_a_schedule(self):
-        agents.send(FakeGH([]), ticket(), {"inst": "browser-agents", "profile": "acme", "when": "repeat", "cron": "0 9 * * *"})
+        agents.send(FakeGH([]), ticket(), {"inst": "browsie", "profile": "acme", "when": "repeat", "cron": "0 9 * * *"})
         agents.stop("me/site#7")
         self.assertEqual(FakeAgents.log[-1][:2], ("DELETE", "/api/schedules/10"))
         self.assertEqual(agents.load_links(), {})
@@ -308,12 +308,12 @@ class HTTPAgents(unittest.TestCase):
     def test_dashboard_origin_on_the_three_sends(self):
         sent, call = [], agents.call
         agents.call = lambda i, m, p, b=None: sent.append((p, b)) or ({"id": 1} if m != "GET" else [])
-        find, agents.find = agents.find, lambda k: {"key": "browser-agents", "label": "browser-agents", "dir": TMP}
+        find, agents.find = agents.find, lambda k: {"key": "browsie", "label": "browsie", "dir": TMP}
         flush, agents.flush = agents.flush, lambda *a: None
         try:
             at = time.strftime("%Y-%m-%dT%H:%M", time.localtime(time.time() + 86400))
             for d in ({"when": "now"}, {"when": "at", "at": at}, {"when": "repeat", "cron": "0 9 * * 1"}):
-                agents.send(FakeGH([]), ticket(n=90), {"inst": "browser-agents", "profile": "acme", **d})
+                agents.send(FakeGH([]), ticket(n=90), {"inst": "browsie", "profile": "acme", **d})
             posts = [b for p, b in sent if b and "goal" in b]
             self.assertEqual([b["created_by"] for b in posts], ["dashboard"] * 3)
         finally:
@@ -328,7 +328,7 @@ class HTTPAgents(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             r = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/agents/send", method="POST",
-                                       data=json.dumps({"repo": "me/site", "n": 3, "inst": "browser-agents", "profile": "acme"}).encode(),
+                                       data=json.dumps({"repo": "me/site", "n": 3, "inst": "browsie", "profile": "acme"}).encode(),
                                        headers={"X-Dashboard": "1", "Content-Type": "application/json"})
             with self.assertRaises(urllib.error.HTTPError) as e:
                 urllib.request.urlopen(r)
