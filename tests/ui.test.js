@@ -1033,6 +1033,22 @@ test("Chat: ouvre-dossier commands and raw paths are not shown; the file is a cl
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Chat: a Surface path inside inline code shows the file name only, no markdown", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "agy-auto", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "agy" }] });
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  await p.settle(); await p.settle();
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "assistant", text: "Prêts et ouverts dans [script-et-devis.md](file:///home/dev/work/launch/script-et-devis.md) (`Surface : /mnt/laptop/work/launch/script-et-devis.md`)." }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a");
+  assert.ok(!/\/home\/dev|\/mnt\/laptop/.test(msg.textContent), "no raw path in the visible text");
+  assert.ok(!/\]\(file:/.test(msg.textContent), "no raw markdown link in the visible text");
+  assert.strictEqual(msg.querySelectorAll(".cfile").length, 1, "the file link is a chip");
+  assert.match(msg.textContent, /Surface : script-et-devis\.md/, "the Surface clause keeps only the file name");
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Chat: Antigravity items", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "agy-auto", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "agy" }] });
   p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));

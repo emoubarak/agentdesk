@@ -3146,11 +3146,12 @@ function linkDocs(t,skip=[]){
   const ps=docPaths(t).filter(p=>!skip.includes(p)&&!skip.some(s=>canonP(s)===canonP(p))).sort((a,b)=>b.length-a.length);
   if(!ps.length)return t;
   const escRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-  const re=new RegExp("(`?)("+ps.map(escRx).join("|")+")\\1","g");
-  const keep=[];
-  const masked=String(t).replace(/```[\s\S]*?```|\[[^\]\n]*\]\([^)\n]*\)|<a\b[^>]*>[\s\S]*?<\/a>/gi,m=>"\u0000"+(keep.push(m)-1)+"\u0000");
-  const out=masked.replace(re,(m,bt,p)=>`[${fBase(p).replace(/[\[\]]/g,"")}](file://${p.startsWith("~/")?p:p.startsWith("/")?p:"/"+p})`);
-  return out.replace(/\u0000(\d+)\u0000/g,(_,i)=>keep[+i]);
+  const re=new RegExp(ps.map(escRx).join("|"),"g"),link=p=>`[${fBase(p).replace(/[\[\]]/g,"")}](file://${p.startsWith("~/")?p:p.startsWith("/")?p:"/"+p})`;
+  const keep=[],hold=m=>"\u0000"+(keep.push(m)-1)+"\u0000";
+  let s=String(t).replace(/```[\s\S]*?```|\[[^\]\n]*\]\([^)\n]*\)|<a\b[^>]*>[\s\S]*?<\/a>/gi,hold);
+  s=s.replace(/(`+)([^`\n]*?)\1/g,(m,ticks,body)=>{const one=body.trim();if(ps.includes(one))return hold(link(one));return ticks+body.replace(re,p=>fBase(p))+ticks});
+  s=s.replace(re,p=>link(p));
+  return s.replace(/\u0000(\d+)\u0000/g,(_,i)=>keep[+i]);
 }
 function mediaDrop(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a")&&!x.dataset.fin)x.querySelector(":scope>.cmed")?.remove()}
 function turnEnd(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a"))x.dataset.fin="1"}
