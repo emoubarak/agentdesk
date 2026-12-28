@@ -54,6 +54,20 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | `DASH_CHECK_MARKER` | `In Claude Code` (in an event note: a check an agent can run) |
 | `DASH_DUE_LABEL` | `Due:` (written as `**Due:** 2026-01-31` in the issue body) |
 
+## Project icons
+
+Every repository has an icon: the best app icon or favicon found in its local clone (`public/favicon.svg`,
+`icons/icon-192.png`, `apple-touch-icon.png`, ...; horizontal wordmarks and white/dark variants rank lower), else a
+drawn icon matching its name or description (folder by default) with a stable tint. They are shown in terminal tabs,
+terminal pickers and the project list. Per project and on/off choices live in `data.json` under `ui`:
+
+- `ui.repoIcons`: `{"owner/repo": "auto" | "asset:<path in the clone>" | "lucide:<name>" | "none"}` (absent = `auto`).
+- `ui.termIcons`: `false` hides them in terminals.
+- `ui.sideIcons`: `false` hides them in the project list and project pages.
+
+Settings → Project icons edits them. The clone is rescanned at most every two minutes; assets are served by
+`/api/repo-icon?repo=owner/repo&p=<relative path>` (image files inside the clone only).
+
 ## Optional integrations
 
 - Calendar feed: `DASH_FEED_CMD` prints a JSON list of `{"id", "date", "title", "description", "url", "days"}`,

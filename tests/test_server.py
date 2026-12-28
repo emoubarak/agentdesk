@@ -372,6 +372,41 @@ class HTTP(unittest.TestCase):
         self.assertEqual(op({"pid": "a__b", "op": "rename", "name": "page.html", "to": "../evil"})[0], 200)
         self.assertTrue(os.path.exists(os.path.join(os.environ["DASH_FILES"], "a__b", "evil")))
 
+    def test_repo_icon_endpoint(self):
+        d = os.path.join(TMP, "icon-clone")
+        os.makedirs(os.path.join(d, "public"), exist_ok=True)
+        with open(os.path.join(d, "public", "favicon.svg"), "w") as f:
+            f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"></svg>')
+        with open(os.path.join(d, "public", "notes.txt"), "w") as f:
+            f.write("nope")
+        with unittest.mock.patch.object(server, "clone_path", lambda full: d if full == "demo-user/tool" else None):
+            st, h, b = self.req("/api/repo-icon?repo=demo-user/tool&p=public/favicon.svg")
+            self.assertEqual(st, 200)
+            self.assertEqual(h["Content-Type"], "image/svg+xml")
+            self.assertIn("sandbox", h["Content-Security-Policy"])
+            self.assertEqual(h["X-Content-Type-Options"], "nosniff")
+            self.assertTrue(b.startswith(b"<svg"))
+            self.assertEqual(self.req("/api/repo-icon?repo=demo-user/tool&p=public/notes.txt")[0], 404)
+            self.assertEqual(self.req("/api/repo-icon?repo=demo-user/tool&p=../outside.svg")[0], 404)
+            self.assertEqual(self.req("/api/repo-icon?repo=other/repo&p=public/favicon.svg")[0], 404)
+
+    def test_with_clones_adds_icon_meta(self):
+        d = os.path.join(TMP, "icon-clone-2")
+        os.makedirs(os.path.join(d, "assets"), exist_ok=True)
+        with open(os.path.join(d, "assets", "favicon.svg"), "w") as f:
+            f.write("<svg/>")
+        tree = {"owners": [{"login": "demo-user", "repos": [
+            {"full": "demo-user/alpha-browser", "desc": "browser automation", "name": "alpha-browser"}]}]}
+        with unittest.mock.patch.object(server, "clone_path", lambda full: d if full == "demo-user/alpha-browser" else None), \
+                unittest.mock.patch.object(server, "clone_state_at", lambda full, path: "clean" if path else None):
+            out = server.with_clones(tree)
+        r = out["owners"][0]["repos"][0]
+        self.assertEqual(r["local"], "clean")
+        self.assertEqual(r["icon"]["asset"], "assets/favicon.svg")
+        self.assertIn("assets/favicon.svg", r["icon"]["assets"])
+        self.assertTrue(r["icon"]["suggest"])
+        self.assertTrue(r["icon"]["color"].startswith("#"))
+
     def test_head_then_get_keepalive(self):
         import http.client
         c = http.client.HTTPConnection("127.0.0.1", self.srv.server_port, timeout=5)

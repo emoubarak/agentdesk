@@ -414,6 +414,52 @@ test("browsie: a paused instance is shown as paused, never red", async () => {
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Project icons: own asset first, fallback icon, configurable per repo, shown in terminals", async () => {
+  const gh = JSON.parse(JSON.stringify(GH));
+  for (const o of gh.owners) for (const r of o.repos) {
+    if (r.full === "demo-user/tool") { r.local = "clean"; r.icon = { assets: ["public/favicon.svg", "public/icon-192.png"], asset: "public/favicon.svg", suggest: "folder", color: "#0090ff" }; }
+    if (r.full === "Acme-Agency/site") { r.local = "clean"; r.icon = { assets: [], asset: null, suggest: "globe", color: "#12a594" }; }
+  }
+  const T = (id, created) => ({ id, repo: "demo-user/tool", kind: "claude", created, state: "", t: 0, msg: "", unseen: false, name: "" });
+  const p = page({ gh, hash: "#terminals", term: [T("t00000001", 1), T("t00000002", 2)] });
+  await p.settle(); await p.settle(); await p.settle();
+  await until(() => p.d.querySelector('#tbar .tab .ric'));
+  const tab = p.d.querySelector('#tbar .tab[data-tsel="t00000001"]');
+  const img = tab.querySelector(".ric");
+  assert.ok(img && img.tagName === "IMG", "own asset shown in the terminal tab");
+  assert.strictEqual(img.getAttribute("src"), "/api/repo-icon?repo=demo-user%2Ftool&p=public%2Ffavicon.svg");
+  assert.ok(p.d.querySelector('#tree [data-go="r:demo-user/tool"] img.ric'), "own asset in the sidebar");
+  const site = p.d.querySelector('#tree [data-go="r:Acme-Agency/site"] .ric');
+  assert.ok(site && site.classList.contains("lc") && site.querySelector("svg"), "no asset: matching drawn icon");
+  p.d.querySelector("#setBtn").click(); await p.settle();
+  const s = p.d.querySelector("#sDlg");
+  assert.ok(s.querySelector("#ricList .ricrow"));
+  const pick = s.querySelector('.pick[data-pick="ric|demo-user__tool"]');
+  assert.ok(pick, "icon picker per project");
+  pick.dispatchEvent(new p.w.MouseEvent("click", { bubbles: true, detail: 1 })); await p.settle();
+  const route = [...p.d.querySelectorAll("#pickMenu .popt")].find(o => o.textContent === "Route");
+  assert.ok(route, "drawn icons offered");
+  assert.ok([...p.d.querySelectorAll("#pickMenu .popt")].some(o => o.textContent === "public/favicon.svg"), "project assets offered");
+  route.click(); await p.settle();
+  await until(() => p.server().ui.repoIcons && p.server().ui.repoIcons["demo-user/tool"] === "lucide:route");
+  assert.ok(s.querySelector('.ricrow[data-ricrow="demo-user__tool"] .ricprev .ric.lc'), "preview follows the choice");
+  const cb = s.querySelector("#setRicTerm");
+  cb.checked = false; cb.dispatchEvent(new p.w.Event("change", { bubbles: true }));
+  await p.settle();
+  await until(() => p.server().ui.termIcons === false);
+  s.querySelector("[data-close]").click(); await p.settle(); await p.settle();
+  assert.strictEqual(p.d.querySelector("#tbar .tab .ric"), null, "hidden in terminals once turned off");
+  assert.ok(p.d.querySelector('#tree [data-go="r:demo-user/tool"] .ric.lc svg'), "sidebar icon still there, now the chosen one");
+  p.d.querySelector("#setBtn").click(); await p.settle();
+  const cb2 = p.d.querySelector("#setRicSide");
+  cb2.checked = false; cb2.dispatchEvent(new p.w.Event("change", { bubbles: true }));
+  await p.settle();
+  await until(() => p.server().ui.sideIcons === false);
+  p.d.querySelector("#sDlg [data-close]").click(); await p.settle(); await p.settle();
+  assert.strictEqual(p.d.querySelector('#tree [data-go="r:demo-user/tool"] .ric'), null, "hidden in the project list too");
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Terminals: tabs renamed and moved, stable numbers", async () => {
   const gh = JSON.parse(JSON.stringify(GH));
   for (const o of gh.owners) for (const r of o.repos) if (r.full === "demo-user/tool") r.local = "clean";

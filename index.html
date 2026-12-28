@@ -1223,6 +1223,33 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .fhead .ib{min-width:40px;min-height:40px}
 }
 .fdialog:focus{outline:none}
+/* project icons: own asset image or a tinted drawn icon */
+.ric{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;border-radius:4px;object-fit:contain;overflow:hidden;vertical-align:-3px}
+.ric.lc{background:color-mix(in srgb,var(--ric) 16%,transparent);color:var(--ric)}
+.ric.lc svg.i{width:72%;height:72%;color:inherit;stroke-width:1.9;vertical-align:0}
+.ric.ri-sm{width:15px;height:15px}
+.nav.repo .ric{margin-right:-5px}
+.ric.ri-t{width:15px;height:15px}
+.ric.ri-lg{width:22px;height:22px;border-radius:6px;vertical-align:-4px;margin-right:6px}
+.ric.ri-s{width:18px;height:18px;border-radius:5px}
+.ric.ri-set{width:22px;height:22px;border-radius:6px}
+.ric.ri-title{width:19px;height:19px;border-radius:5px;vertical-align:-4px;margin-right:5px}
+.nav .ric.lc svg.i,.tbar .ric.lc svg.i,.head .ric.lc svg.i,#tSheet .sb .ric.lc svg.i{width:72%;height:72%;color:inherit}
+.head h2 .ric{margin-left:2px}
+.grp h3 .rn .ric{margin-right:5px}
+.riclist{max-height:320px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:var(--zone);padding:4px}
+.ricrow{display:flex;align-items:center;gap:10px;padding:5px 6px;border-radius:8px}
+.ricrow[hidden]{display:none}
+.ricrow:hover{background:var(--hover)}
+.ricprev{width:24px;height:24px;display:grid;place-items:center;flex:none}
+.ricnone{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--bg2);color:var(--faint)}
+.ricnone svg.i{width:13px;height:13px}
+.ricname{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.ricname b{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ricname small{font-size:12px;color:var(--muted)}
+.ricrow .pick{width:190px;max-width:44%;min-height:30px;font-size:12.5px}
+#ricQ{margin:0 0 8px}
+@media(max-width:520px){.ricrow{flex-wrap:wrap}.ricrow .pick{width:100%;max-width:none;flex:1 1 100%}}
 </style>
 </head>
 <body>
@@ -1406,6 +1433,69 @@ const IC={
   music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'};
 const si=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]||""}</svg>`;
 const chev=(open)=>si("chev").replace('class="i"',`class="i chev${open?"":" chev-r"}"`);
+// project icons: drawn fallback set (same 24px stroke style as IC) and its labels
+const RI={
+  github:IC.github,globe:IC.globe,folder:IC.folder,terminal:IC.term,calendar:IC.cal,mic:IC.mic,music:IC.music,message:IC.chat,
+  route:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M6 17V9a3 3 0 0 1 3-3h4M18 7v8a3 3 0 0 1-3 3h-4"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+  car:'<path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M7 17v2M17 17v2"/><circle cx="7.2" cy="14" r=".6"/><circle cx="16.8" cy="14" r=".6"/>',
+  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3.5 2"/>',
+  atom:'<circle cx="12" cy="12" r="1.2"/><ellipse cx="12" cy="12" rx="9" ry="3.8"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(120 12 12)"/>',
+  video:'<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 10 6-3.5v11l-6-3.5Z"/>',
+  smartphone:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  camera:'<path d="M4 8a2 2 0 0 1 2-2h1.6l1.2-1.6h6.4L16.4 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><circle cx="12" cy="12.5" r="3.3"/>',
+  monitor:'<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/>',
+  cpu:'<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/>',
+  server:'<rect x="3" y="3.5" width="18" height="7" rx="2"/><rect x="3" y="13.5" width="18" height="7" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h5M11 17h5"/>',
+  database:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+  receipt:'<path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2Z"/><path d="M9.5 7.5h5M9.5 11.5h5M9.5 15.5h3"/>',
+  coins:'<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.8-1.5-1.3-2.8-1.3-1.7 0-2.9.9-2.9 2.1 0 1.3 1 1.8 2.9 2.1 2 .3 3 .8 3 2.2s-1.3 2.2-3 2.2c-1.4 0-2.5-.5-3-1.5M12 6.2v11.6"/>',
+  chart:'<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  gamepad:'<path d="M7 8h10a4 4 0 0 1 3.8 5.2l-1 3.1a2 2 0 0 1-3.4.7L15 15H9l-1.4 2a2 2 0 0 1-3.4-.7l-1-3.1A4 4 0 0 1 7 8Z"/><path d="M8 11v2M7 12h2M15.5 11.5h.01M17.5 13h.01"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  shield:'<path d="M12 3 5 6v6c0 4.4 3 7.7 7 9 4-1.3 7-4.6 7-9V6Z"/><path d="m9 12 2 2 4-4"/>',
+  sparkles:'<path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8ZM19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8ZM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8-1.8-.7 1.8-.7Z"/>',
+  palette:'<path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.4-3.4c-.5-.5-.2-1.6.8-1.6H18a3 3 0 0 0 3-3c0-5.2-4-10-9-10Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/><circle cx="16.5" cy="11.5" r="1"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.2a3.5 3.5 0 0 1 0 5.6M18.5 14.5a6 6 0 0 1 3 5.5"/>',
+  book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z"/><path d="M4 19a2 2 0 0 0 2 2h13M8 7h7M8 11h5"/>',
+  wrench:'<path d="M14.5 6.5a4.5 4.5 0 0 0-6 6L3.8 17.2a2 2 0 1 0 2.8 2.8l4.7-4.7a4.5 4.5 0 0 0 6-6l-2.8 2.8-2.2-2.2Z"/>',
+  wallet:'<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a1.5 1.5 0 0 1 1.5 1.5V9"/><rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M16 14h2"/>',
+  flask:'<path d="M9 3h6M10 3v5.2L4.9 17a2.2 2.2 0 0 0 1.9 3.2h10.4a2.2 2.2 0 0 0 1.9-3.2L14 8.2V3"/><path d="M7 15h10"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>'};
+const RILAB={atom:"Atom",book:"Book",calendar:"Calendar",camera:"Camera",car:"Car",chart:"Chart",coins:"Coins",cpu:"Chip",database:"Database",flask:"Lab",folder:"Folder",gamepad:"Gamepad",github:"GitHub",globe:"Globe",history:"History",list:"List",mail:"Mail",message:"Chat",mic:"Microphone",monitor:"Monitor",music:"Music",palette:"Palette",receipt:"Receipt",route:"Route",search:"Search",server:"Server",shield:"Shield",smartphone:"Phone",sparkles:"Sparkles",terminal:"Terminal",trash:"Trash",user:"Person",users:"People",video:"Video",wallet:"Wallet",wrench:"Tools"};
+const RIC_PAL=["#e5484d","#f76b15","#d99a0b","#30a46c","#12a594","#0090ff","#6e56cf","#d6409f","#3b8ec2","#8a8f98"];
+function ricColor(full){let h=0;const s=String(full||"");for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return RIC_PAL[h%RIC_PAL.length]}
+const ricSpec=full=>db.ui.repoIcons?.[full]||"auto";
+function ricResolve(full,r,skipAsset){
+  if(!r)return null;
+  const spec=ricSpec(full),meta=r.icon||{};
+  if(spec==="none")return null;
+  const color=meta.color||ricColor(full);
+  if(spec.startsWith("lucide:")){const n=spec.slice(7);return {kind:"lucide",name:RI[n]?n:"folder",color}}
+  if(spec.startsWith("asset:"))return skipAsset?{kind:"lucide",name:RI[meta.suggest]?meta.suggest:"folder",color}:{kind:"asset",p:spec.slice(6)};
+  if(!skipAsset&&meta.asset)return {kind:"asset",p:meta.asset};
+  return {kind:"lucide",name:RI[meta.suggest]?meta.suggest:"folder",color};
+}
+const ricURL=(full,p)=>`/api/repo-icon?repo=${encodeURIComponent(full)}&p=${encodeURIComponent(p)}`;
+function ricHtml(full,cls=""){
+  if(!full||full==="~/repos")return "";
+  const r=findRepo(full)?.r;if(!r)return "";
+  const ic=ricResolve(full,r);if(!ic)return "";
+  const cl=`ric ${cls}`.trim();
+  if(ic.kind==="asset")return `<img class="${cl}" src="${esc(ricURL(full,ic.p))}" alt="" loading="lazy" decoding="async" data-ric="${esc(full)}" data-cls="${esc(cls)}" onerror="ricFail(this)">`;
+  return `<i class="${cl} lc" style="--ric:${esc(ic.color)}" aria-hidden="true"><svg class="i" viewBox="0 0 24 24">${RI[ic.name]}</svg></i>`;
+}
+function ricFail(img){
+  const full=img.dataset.ric;if(!full)return;
+  const r=findRepo(full)?.r;
+  if(!r){img.remove();return}
+  const ic=ricResolve(full,r,true),cl=`ric ${img.dataset.cls||""} lc`.trim();
+  img.outerHTML=`<i class="${cl}" style="--ric:${esc(ic.color)}" aria-hidden="true"><svg class="i" viewBox="0 0 24 24">${RI[ic.name]}</svg></i>`;
+}
+const ricT=(full,cls="")=>db.ui.termIcons===false?"":ricHtml(full,cls);
+const ricN=(full,cls="")=>db.ui.sideIcons===false?"":ricHtml(full,cls);
 
 // ---------- pickers: theme-matched select replacement ----------
 const PK=new Map();let pkSeq=0,pkMenu=null,pkAnchor=null,pkHot=-1;
@@ -1517,7 +1607,7 @@ function md(src){
 }
 
 let inflight=false,pending=false,saveT;const dirtyNotes=new Set();
-function norm(){db.rev??=0;db.ui||={};db.notes||={};const u=db.ui;u.hide||={owners:[],repos:[]};u.hide.owners||=[];u.hide.repos||=[];u.show||=[];u.fold||={};u.view||={};u.afold||={};u.allOpen=!!u.allOpen;u.agents||={};u.loop||={on:[],off:[],repos:{}};u.loop.on||=[];u.loop.off||=[];u.loop.repos||={};u.loop.fix_chain??="";u.loop.review_first_chain??="";u.loop.review_second_chain??="";u.loop.frontier_daily_limit??=5;u.loop.external_pr_review||="private";
+function norm(){db.rev??=0;db.ui||={};db.notes||={};const u=db.ui;u.hide||={owners:[],repos:[]};u.hide.owners||=[];u.hide.repos||=[];u.show||=[];u.fold||={};u.view||={};u.afold||={};u.allOpen=!!u.allOpen;u.agents||={};u.repoIcons||={};u.loop||={on:[],off:[],repos:{}};u.loop.on||=[];u.loop.off||=[];u.loop.repos||={};u.loop.fix_chain??="";u.loop.review_first_chain??="";u.loop.review_second_chain??="";u.loop.frontier_daily_limit??=5;u.loop.external_pr_review||="private";
   for(const k of ["projects","folders","tags","templates","defTpl"])delete db[k]}
 const J=JSON.stringify;
 function mergeList(s=[],l=[],b=[]){const add=l.filter(x=>!b.includes(x)),del=b.filter(x=>!l.includes(x));return [...new Set([...s,...add])].filter(x=>!del.includes(x))}
@@ -1651,7 +1741,7 @@ function renderSide(){
   const rs0=repoSearch(rQ);
   if(rs0){
     $("#tree").innerHTML=rs0.length?rs0.map(({o,r})=>{const h=hidO(o)||hidR(r);
-      return `<div class="nav repo ${cur==="r:"+r.full?"on":""} ${h?"dim":""}" data-go="r:${esc(r.full)}" role="link" tabindex="0" title="${esc(r.desc||r.full)}" aria-label="${esc(r.full)}${h?", hidden":""}${r.open?`, ${r.open} issue${r.open>1?"s":""}`:""}"><span>${ldot(r)}${esc(r.name)} <small class="rt">${esc(o.login)}${h?", hidden":""}${r.archived?", archived":r.fork?", fork":""}</small>${tdot(repoState(r.full),repoWho(r.full))}</span>${r.open?`<small>${r.open}</small>`:""}<span class="rowact">${locBtns(r,true)}</span></div>`}).join(""):'<p class="hint" style="padding:10px">No repo matches.</p>';
+      return `<div class="nav repo ${cur==="r:"+r.full?"on":""} ${h?"dim":""}" data-go="r:${esc(r.full)}" role="link" tabindex="0" title="${esc(r.desc||r.full)}" aria-label="${esc(r.full)}${h?", hidden":""}${r.open?`, ${r.open} issue${r.open>1?"s":""}`:""}"><span>${ricN(r.full,"ri-sm")}${ldot(r)}${esc(r.name)} <small class="rt">${esc(o.login)}${h?", hidden":""}${r.archived?", archived":r.fork?", fork":""}</small>${tdot(repoState(r.full),repoWho(r.full))}</span>${r.open?`<small>${r.open}</small>`:""}<span class="rowact">${locBtns(r,true)}</span></div>`}).join(""):'<p class="hint" style="padding:10px">No repo matches.</p>';
     $("#editBtn").classList.toggle("on",editMode);$("#editBtn").innerHTML=editMode?si("check")+"Done":si("eye")+"Show / hide projects";
     return}
   $("#tree").innerHTML=owners().map(o=>{
@@ -1660,7 +1750,7 @@ function renderSide(){
     const hidden=o.repos.filter(hidR).length;
     return `<div class="own ${oh?"dim":""} ${cur==="o:"+o.login?"on":""}" data-go="o:${esc(o.login)}" role="link" tabindex="0" ${cur==="o:"+o.login?'aria-current="page"':""} title="Page for ${esc(o.login)}" aria-label="${esc(ownName(o))}${cnt?`, ${cnt} issue${cnt>1?"s":""}`:""}"><span class="ch" data-fold="${esc(o.login)}" role="button" tabindex="0" aria-expanded="${!fold}" aria-label="${fold?"Expand":"Collapse"} ${esc(o.login)}" title="${fold?"Expand":"Collapse"}">${chev(!fold)}</span>${o.avatar?`<img src="${esc(o.avatar)}&s=40" alt="">`:`<i class="acv avt" aria-hidden="true">${esc((ownName(o)||"?")[0].toUpperCase())}</i>`}<span class="nm">${esc(ownName(o))}${o.error?' <span class="warn-ico" title="Could not read this account: see the warning at the top of the page">'+si("alert")+'</span>':""}</span>
       ${editMode?`<button class="eye" data-hido="${esc(o.login)}" title="${oh?"Show this account":"Hide this account"}">${oh?si("eyeoff")+"Hidden":si("eye")+"Visible"}</button>`:cnt?`<small class="tot">${cnt}</small>`:""}</div>
-      ${fold||oh?"":rs.map(r=>{const h=hidR(r);return `<div class="nav repo ${cur==="r:"+r.full?"on":""} ${h?"dim":""}" data-go="r:${esc(r.full)}" role="link" tabindex="0" title="${esc(r.desc||r.name)}" aria-label="${esc(r.name)}${r.open?`, ${r.open} issue${r.open>1?"s":""}`:""}${repoState(r.full)?", "+repoLabel(r.full):""}"><span>${ldot(r)}${esc(r.name)}${r.archived?", archived":r.fork?", fork":""}${tdot(repoState(r.full),repoWho(r.full))}</span>
+      ${fold||oh?"":rs.map(r=>{const h=hidR(r);return `<div class="nav repo ${cur==="r:"+r.full?"on":""} ${h?"dim":""}" data-go="r:${esc(r.full)}" role="link" tabindex="0" title="${esc(r.desc||r.name)}" aria-label="${esc(r.name)}${r.open?`, ${r.open} issue${r.open>1?"s":""}`:""}${repoState(r.full)?", "+repoLabel(r.full):""}"><span>${ricN(r.full,"ri-sm")}${ldot(r)}${esc(r.name)}${r.archived?", archived":r.fork?", fork":""}${tdot(repoState(r.full),repoWho(r.full))}</span>
         ${editMode?`<button class="eye" data-hidr="${esc(r.full)}" title="${h?"Show":"Hide"}" aria-label="${h?"Show":"Hide"} ${esc(r.name)}">${h?si("eyeoff"):si("eye")}</button>`:`${r.open?`<small>${r.open}</small>`:""}<span class="rowact">${locBtns(r,true)}</span>`}</div>`}).join("")}
       ${!editMode&&!fold&&!oh&&hidden?`<div class="hint" style="padding:2px 0 0 32px">${hidden} hidden</div>`:""}`}).join("")
     +(editMode?'<p class="hint sidebar-msg">Visible or hidden. Forks and archived repos are hidden by default.</p>':"");
@@ -1817,7 +1907,7 @@ function allList(){
   const list=byO.map(({o,l:rs})=>{const own1=!!curOwn(),fo=!own1&&F["o:"+o.login],k=rs.reduce((a,x)=>a+x.l.length,0);
     return (own1?"":`<div class="ownh" data-afold="o:${esc(o.login)}" role="button" tabindex="0" aria-expanded="${!fo}"><button class="fch" aria-expanded="${!fo}" title="${fo?"Expand":"Collapse"} ${esc(o.login)}">${chev(!fo)}</button>${o.avatar?`<img class="acv" src="${esc(o.avatar)}&s=40" alt="">`:""}${esc(ownName(o))}${fo?`<small class="pill">${k}</small>`:""}</div>`)
     +(fo?"":rs.map(({r,l})=>{const fr=F["r:"+r.full];
-      return `<section class="grp${fr?" fold":""}"><h3 data-go="r:${esc(r.full)}"><button class="fch" data-afold="r:${esc(r.full)}" aria-expanded="${!fr}" title="${fr?"Expand":"Collapse"} ${esc(r.name)}">${chev(!fr)}</button><span class="rn" role="link" tabindex="0">${ldot(r)}${esc(r.name)} <small>${r.private?"private":"public"}</small></span><span class="rowact">${locBtns(r,true)}</span><small class="pill">${l.length===r.open?r.open:l.length+" / "+r.open}</small></h3>${fr?"":l.map(i=>issRow(i,r.full)).join("")}</section>`}).join(""))}).join("");
+      return `<section class="grp${fr?" fold":""}"><h3 data-go="r:${esc(r.full)}"><button class="fch" data-afold="r:${esc(r.full)}" aria-expanded="${!fr}" title="${fr?"Expand":"Collapse"} ${esc(r.name)}">${chev(!fr)}</button><span class="rn" role="link" tabindex="0">${ricN(r.full,"ri-sm")}${ldot(r)}${esc(r.name)} <small>${r.private?"private":"public"}</small></span><span class="rowact">${locBtns(r,true)}</span><small class="pill">${l.length===r.open?r.open:l.length+" / "+r.open}</small></h3>${fr?"":l.map(i=>issRow(i,r.full)).join("")}</section>`}).join(""))}).join("");
   const keys=byO.flatMap(g=>["o:"+g.o.login,...g.l.map(x=>"r:"+x.r.full)]),anyF=keys.some(k=>F[k]);
   const empty=vr.length-shown.length,on=filt.q||filt.aut.size||filt.st.size||filt.triage;
   return head+`${list?`<button class="lnk clr" data-afall="${anyF?0:1}">${anyF?"Expand all":"Collapse all"}</button>`:""}</p>`
@@ -2032,7 +2122,7 @@ function renderRepo(){
   loopLoad();
   if(kb&&!closedC[full])loadClosed(full);
   if(files.key!==k)loadFiles(k);
-  $("#main").innerHTML=`<div class="head"><h2><span class="ow">${esc(o.login)} / </span>${ldot(r)}${esc(r.name)}</h2>
+  $("#main").innerHTML=`<div class="head"><h2><span class="ow">${esc(o.login)} / </span>${ricN(full,"ri-lg")}${ldot(r)}${esc(r.name)}</h2>
     <a class="ib" href="${esc(r.url)}/issues" target="_blank" rel="noopener" title="View on GitHub" aria-label="View on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true">${IC.github}</svg></a>${locBtns(r)}${ico(hidR(r)?"eye":"eyeoff",hidR(r)?"Show in the list":"Hide from the list",false,`data-hide="${esc(full)}"`)}<span id="loopsw">${loopSw(full)}</span></div>
   <p class="sub"><span class="pill">${r.private?"Private":"Public"}</span>${r.archived?'<span class="pill">Archived</span>':""}${r.desc?`<span>${esc(r.desc)}</span>`:""}<span>last push ${ago(r.pushed)}</span></p>${errBox()}
   ${termOK===false?"":`<div><div class="seg ptabs" role="tablist" aria-label="Project view"><button data-rtab="tickets" class="${tm?"":"on"}" role="tab" aria-selected="${!tm}">Issues${r.open?` <small>${r.open}</small>`:""}</button><button data-rtab="term" class="${tm?"on":""}" role="tab" aria-selected="${tm}" title="Terminals open in the project folder on this PC">${termTabLabel(full)}</button></div></div>`}
@@ -3148,7 +3238,7 @@ function notifBtn(){
 const selOf=full=>{const l=repoTerms(full);if(!l.some(s=>s.id===termSel[full]))termSel[full]=l[l.length-1]?.id;return termSel[full]};
 function termBar(full){const l=repoTerms(full),sel=selOf(full),where=full?"in the project folder":"in ~/repos";
   const c=l.find(s=>s.id===sel),w=l.filter(s=>s.id!==sel&&s.state==="wait").length;
-  return `<button type="button" class="tcur" data-tlist aria-haspopup="dialog" aria-label="${c?esc(termName(c,repoTerms(c.repo)))+", ":""}${l.length} terminals open: show the list">${c?tdot(tstate(c),tWho(c))+`<b>${esc(termName(c,repoTerms(c.repo)))}</b>`+hostTag(c):"<b>Terminals</b>"}${si("chev")}${l.length>1?`<small class="${w?"wait":""}" title="${w?w+" waiting for you":l.length+" open"}">${w?w+" waiting":l.length}</small>`:""}</button><div class="ttabs">`+l.map(s=>{const n=esc(termName(s,repoTerms(s.repo)));return `<div class="tab ${s.id===sel?"on":""}" role="tab" tabindex="0" draggable="true" aria-selected="${s.id===sel}" data-tsel="${s.id}" title="${esc(tProj(s)+termText(s))}${s.host===RID?`. Runs on ${RL}`:""}. Drag to move it, double-click (or F2) to rename it. On the PC: tmux -L dashboard attach -t ${s.id}">${tdot(tstate(s),tWho(s))}<span>${n}</span>${hostTag(s)}<button type="button" class="tx ${armKill===s.id?"sure":""}" data-tkill="${s.id}" aria-label="Close ${n}" title="Close this terminal: whatever runs in it will stop">${armKill===s.id?"Close?":si("x")}</button></div>`}).join("")+`</div>`
+  return `<button type="button" class="tcur" data-tlist aria-haspopup="dialog" aria-label="${c?esc(termName(c,repoTerms(c.repo)))+", ":""}${l.length} terminals open: show the list">${c?ricT(c.repo,"ri-t")+tdot(tstate(c),tWho(c))+`<b>${esc(termName(c,repoTerms(c.repo)))}</b>`+hostTag(c):"<b>Terminals</b>"}${si("chev")}${l.length>1?`<small class="${w?"wait":""}" title="${w?w+" waiting for you":l.length+" open"}">${w?w+" waiting":l.length}</small>`:""}</button><div class="ttabs">`+l.map(s=>{const n=esc(termName(s,repoTerms(s.repo)));return `<div class="tab ${s.id===sel?"on":""}" role="tab" tabindex="0" draggable="true" aria-selected="${s.id===sel}" data-tsel="${s.id}" title="${esc(tProj(s)+termText(s))}${s.host===RID?`. Runs on ${RL}`:""}. Drag to move it, double-click (or F2) to rename it. On the PC: tmux -L dashboard attach -t ${s.id}">${ricT(s.repo,"ri-t")}${tdot(tstate(s),tWho(s))}<span>${n}</span>${hostTag(s)}<button type="button" class="tx ${armKill===s.id?"sure":""}" data-tkill="${s.id}" aria-label="Close ${n}" title="Close this terminal: whatever runs in it will stop">${armKill===s.id?"Close?":si("x")}</button></div>`}).join("")+`</div>`
     +`<div class="tctl"><div class="tctlr"><span class="ph">${tviewSeg(sel)}</span><button type="button" class="tadd tnew" data-tmenu aria-haspopup="menu" aria-expanded="${!!$("#tmenu")}" aria-label="Open a new terminal ${where}" title="Open a new terminal ${where}">${si("plus")}<span class="lb">New</span>${si("chev")}</button>`
     +`${notifBtn()}</div></div>`}
 function termView(r){
@@ -3174,7 +3264,7 @@ function mountTerm(full){if(!$("#tslot"))return;
   if(chatOn(selOf(full)))return put();
   loadXterm().then(put)
     .catch(e=>{const s=$("#tslot");if(s)s.innerHTML=`<div class="tempty">${esc(e.message)}</div>`})}
-const termTabLabel=full=>`${tdot(repoState(full))}${repoState(full)?" ":""}Terminals${repoTerms(full).length?` <small>${repoTerms(full).length}</small>`:""}`;
+const termTabLabel=full=>`${ricT(full,"ri-t")}${tdot(repoState(full))}${repoState(full)?" ":""}Terminals${repoTerms(full).length?` <small>${repoTerms(full).length}</small>`:""}`;
 const viewKey=()=>cur==="@term"&&termOK?"":cur.startsWith("r:")&&repoTab[cur.slice(2)]==="term"&&termOK!==false?cur.slice(2):null;
 const termTab=()=>viewKey()!==null;
 function paintTerm(force){if(!ready)return;renderSide();updateTitle();if($("#tSheet").open)shPaint();
@@ -3381,7 +3471,7 @@ function shRepos(){const all=owners().flatMap(o=>o.repos.filter(r=>r.local).map(
   const cs=TS.find(s=>s.id===termSel[""]),used=[...new Set([cs?.repo,...shUsed(),...TS.map(s=>s.repo)])].map(f=>all.find(x=>x.r.full===f)).filter(Boolean).slice(0,6);
   const vis=all.filter(x=>!hidO(x.o)&&!hidR(x.r)&&!used.includes(x)).sort((a,b)=>String(b.r.pushed||"").localeCompare(String(a.r.pushed||"")));
   return [["Recent",used],["All projects, latest push first",vis]]}
-function shRows(){const row=(full,name,sub)=>`<button type="button" class="sb" data-shgo="${esc(full)}">${si(full===TERM_HOME?"term":"code")}<span class="tx"><b>${esc(name)}</b><small>${esc(sub)}</small></span>${repoTerms(full).length&&full!==TERM_HOME?`<small>${repoTerms(full).length} open</small>`:""}</button>`;
+function shRows(){const row=(full,name,sub)=>`<button type="button" class="sb" data-shgo="${esc(full)}">${full!==TERM_HOME&&ricT(full,"ri-s")||si(full===TERM_HOME?"term":"code")}<span class="tx"><b>${esc(name)}</b><small>${esc(sub)}</small></span>${repoTerms(full).length&&full!==TERM_HOME?`<small>${repoTerms(full).length} open</small>`:""}</button>`;
   const g=shRepos(),n=g.reduce((a,x)=>a+x[1].length,0);
   return g.map(([t,l])=>l.length?(t?`<div class="shs">${t}</div>`:"")+l.map(({o,r})=>row(r.full,r.name,o.login)).join(""):"").join("")
     +(SH.q.trim()?(n?"":'<p class="chint">No project cloned on this PC matches.</p>'):`<div class="shs">No project</div>`+row(TERM_HOME,"~/repos","Outside any project"))}
@@ -3390,13 +3480,13 @@ function shMachChips(){const ok=surfOK(),why=surfWhy();
 function shPaint(){const d=$("#tSheet");if(!d.open)return;const top=d.querySelector(".sl")?.scrollTop||0;
   if(SH.host===RID&&!surfOK())SH.host="";
   if(SH.mode==="list"){const sel=selOf("");
-    setHTML(d,`<div class="sh"><h3 id="tShT">Terminals</h3><button type="button" class="spri" data-shnew>${si("plus")}New</button><button type="button" class="sx" data-shx aria-label="Close">${si("x")}</button></div><div class="sl">${TS.length?TS.map(s=>`<div class="sr ${s.id===sel?"on":""}"><button type="button" class="sb" data-shsel="${s.id}" ${s.id===sel?'aria-current="true"':""}>${tdot(tstate(s),tWho(s))||'<i class="nodot"></i>'}<span class="tx"><b>${esc(termName(s,repoTerms(s.repo)))}</b><small>${esc(hostList(s))}</small></span></button><button type="button" class="sk" data-shren="${s.id}" aria-label="Rename ${esc(termName(s,repoTerms(s.repo)))}">${si("pen")}</button><button type="button" class="sk ${armKill===s.id?"sure":""}" data-shkill="${s.id}" aria-label="Close ${esc(termName(s,repoTerms(s.repo)))}">${armKill===s.id?"Close?":si("x")}</button></div>`).join(""):'<p class="chint">No terminal open.</p>'}</div>`)}
+    setHTML(d,`<div class="sh"><h3 id="tShT">Terminals</h3><button type="button" class="spri" data-shnew>${si("plus")}New</button><button type="button" class="sx" data-shx aria-label="Close">${si("x")}</button></div><div class="sl">${TS.length?TS.map(s=>`<div class="sr ${s.id===sel?"on":""}"><button type="button" class="sb" data-shsel="${s.id}" ${s.id===sel?'aria-current="true"':""}>${ricT(s.repo,"ri-s")}${tdot(tstate(s),tWho(s))||'<i class="nodot"></i>'}<span class="tx"><b>${esc(termName(s,repoTerms(s.repo)))}</b><small>${esc(hostList(s))}</small></span></button><button type="button" class="sk" data-shren="${s.id}" aria-label="Rename ${esc(termName(s,repoTerms(s.repo)))}">${si("pen")}</button><button type="button" class="sk ${armKill===s.id?"sure":""}" data-shkill="${s.id}" aria-label="Close ${esc(termName(s,repoTerms(s.repo)))}">${armKill===s.id?"Close?":si("x")}</button></div>`).join(""):'<p class="chint">No terminal open.</p>'}</div>`)}
   else if(SH.mode==="name"){if(!d.querySelector("[data-shname]")){const s=TS.find(x=>x.id===SH.id);if(!s)return shClose();
     setHTML(d,`<div class="sh"><h3 id="tShT">Rename terminal</h3><button type="button" class="spri" data-shsave>Save</button><button type="button" class="sx" data-shx aria-label="Close">${si("x")}</button></div><input data-shname maxlength="40" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Terminal name (empty: default name)" value="${esc(termName(s,repoTerms(s.repo)))}">`);
     const i=d.querySelector("[data-shname]");i.focus();i.select()}}
   else if(SH.repo){
     const ks=shAllowed().slice().sort((a,b)=>(b.k===shKind())-(a.k===shKind()));
-    setHTML(d,`<div class="sh"><h3 id="tShT">New terminal in ${esc(tRepo(SH.repo))}</h3><button type="button" class="sx" data-shx aria-label="Close">${si("x")}</button></div><div class="shrun">Run on</div><div class="chips mach" role="group" aria-label="Run on"${CFG.remote?"":" hidden"}>${shMachChips()}</div><div class="sl">${ks.map(x=>`<button type="button" class="sb" data-shrun="${x.k}">${si(x.ic)}<span class="tx"><b>${shName(x)}</b><small>${x.d}</small></span></button>`).join("")}<div class="shs">Elsewhere</div><button type="button" class="sb" data-shother>${si("list")}<span class="tx"><b>Another project</b><small>Choose it in the list</small></span></button></div>`)}
+    setHTML(d,`<div class="sh"><h3 id="tShT">${ricT(SH.repo,"ri-title")}New terminal in ${esc(tRepo(SH.repo))}</h3><button type="button" class="sx" data-shx aria-label="Close">${si("x")}</button></div><div class="shrun">Run on</div><div class="chips mach" role="group" aria-label="Run on"${CFG.remote?"":" hidden"}>${shMachChips()}</div><div class="sl">${ks.map(x=>`<button type="button" class="sb" data-shrun="${x.k}">${si(x.ic)}<span class="tx"><b>${shName(x)}</b><small>${x.d}</small></span></button>`).join("")}<div class="shs">Elsewhere</div><button type="button" class="sb" data-shother>${si("list")}<span class="tx"><b>Another project</b><small>Choose it in the list</small></span></button></div>`)}
   else{const K=shAllowed().find(x=>x.k===shKind())||shKinds[0];
     if(!d.querySelector("[data-shq]")){setHTML(d,`<div class="sh"><h3 id="tShT">New terminal</h3><button type="button" class="sx" data-shx aria-label="Close">${si("x")}</button></div><div class="shrun">Run on</div><div class="chips mach" role="group" aria-label="Run on"${CFG.remote?"":" hidden"}>${shMachChips()}</div><div class="chips prog" role="radiogroup" aria-label="Program"></div><p class="chint" id="shH"></p><input type="search" data-shq placeholder="Search projects…" aria-label="Search projects" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="sl"></div>`)}
     else setHTML(d.querySelector(".chips.mach"),shMachChips());
@@ -3732,11 +3822,39 @@ function saveLoopCfg(){syncRows();const l=db.ui.loop;
   if(cap)l.frontier_daily_limit=Math.max(0,parseInt(cap.value||"5",10)||0);
   if(ext)l.external_pr_review=ext.value||"private";
   save();const m=$("#loopCfgMsg");if(m)m.textContent="Saved. Active on next loop pass.";loopLoad(true)}
+function ricOptions(full){
+  const r=findRepo(full)?.r,meta=r?.icon||{};
+  const auto=ricResolve(full,r);
+  const autoLbl=!auto?"No icon":auto.kind==="asset"?`Automatic: ${auto.p.split("/").pop()}`:`Automatic: ${RILAB[auto.name]||auto.name}`;
+  const out=[{v:"auto",l:autoLbl}];
+  for(const p of meta.assets||[])out.push({v:"asset:"+p,l:p,g:"From this project"});
+  for(const [k,l] of Object.entries(RILAB).sort((a,b)=>a[1].localeCompare(b[1])))out.push({v:"lucide:"+k,l,g:"Icons"});
+  out.push({v:"none",l:"No icon",g:"None"});
+  return out;
+}
+function ricSetRow(full){
+  const r=findRepo(full)?.r;if(!r)return "";
+  const id="ric|"+keyOf(full);
+  return `<div class="ricrow" data-ricrow="${esc(keyOf(full))}" data-ricname="${esc(full.toLowerCase())}"><span class="ricprev">${ricHtml(full,"ri-set")||`<i class="ricnone">${si("eyeoff")}</i>`}</span><span class="ricname"><b>${esc(r.name)}</b><small>${esc(full.split("/")[0])}</small></span>${pkHTML(ricOptions(full),ricSpec(full),{id,cls:"ricpick",title:"Icon for "+r.name,label:"Icon for "+full,cb:v=>setRepoIcon(full,v)})}</div>`;
+}
+function setRepoIcon(full,v){
+  db.ui.repoIcons||={};
+  if(!v||v==="auto")delete db.ui.repoIcons[full];else db.ui.repoIcons[full]=v;
+  stale=true;save();renderSide();
+  const row=document.querySelector(`#ricList .ricrow[data-ricrow="${keyOf(full)}"]`),pv=row?.querySelector(".ricprev");
+  if(pv)pv.innerHTML=ricHtml(full,"ri-set")||`<i class="ricnone">${si("eyeoff")}</i>`;
+}
+const ricFilter=q=>{const w=q.trim().toLowerCase();document.querySelectorAll("#ricList .ricrow").forEach(x=>{x.hidden=!!w&&!x.dataset.ricname.includes(w)})};
 function renderSet(){const u=db.ui,th=u.theme||"auto";
   $("#sDlg").innerHTML=`<div class="dtop"><h3>Settings</h3><button data-close class="ghost ib" aria-label="Close">${si("x")}</button></div>
     <div class="cfgcard" style="margin-top:10px"><div class="cfghead"><h4>Display</h4></div>
       <div class="themerow" style="margin-bottom:10px"><label style="margin-top:0">Theme</label><div class="seg">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button data-theme="${k}" class="${th===k?"on":""}">${l}</button>`).join("")}</div></div>
-      <label style="margin-top:4px">Accent color</label><div class="sw">${swatches(u.accent||"")}</div></div>
+      <label style="margin-top:4px">Accent color</label><div class="sw">${swatches(u.accent||"")}</div>
+      <label class="ck" style="margin-top:12px"><input type="checkbox" id="setRicTerm" ${u.termIcons!==false?"checked":""}> Project icons in terminals</label>
+      <label class="ck"><input type="checkbox" id="setRicSide" ${u.sideIcons!==false?"checked":""}> Project icons in the project list and pages</label></div>
+    <div class="cfgcard"><div class="cfghead"><h4>Project icons</h4><small>Own asset first, else a matching icon</small></div>
+      <input id="ricQ" type="search" placeholder="Search projects…" autocomplete="off" aria-label="Search projects" value="">
+      <div class="riclist" id="ricList">${owners().flatMap(o=>o.repos.map(r=>ricSetRow(r.full))).join("")||'<p class="hint" style="padding:10px">No project loaded yet.</p>'}</div></div>
     <div class="cfgcard"><div class="cfghead"><h4>Shortcuts</h4></div>
       <div class="kbdgrid"><div><span>Search</span><kbd>/</kbd></div><div><span>New issue / event</span><kbd>n</kbd></div><div><span>Toggle sidebar</span><kbd>Ctrl+B</kbd></div><div><span>Rename terminal</span><kbd>F2</kbd></div><div><span>Move tab</span><kbd>Ctrl+Shift+←/→</kbd></div><div><span>Close dialog</span><kbd>Esc</kbd></div></div></div>`;
 }
@@ -3747,6 +3865,10 @@ $("#sDlg").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b
   if(d.theme){db.ui.theme=d.theme;$("#sDlg").querySelectorAll("[data-theme]").forEach(x=>x.classList.toggle("on",x.dataset.theme===d.theme))}
   else if(d.c!==undefined){db.ui.accent=d.c;$("#sDlg").querySelectorAll(".sw [data-c]").forEach(x=>x.classList.toggle("on",x.dataset.c===d.c))}
   else return;save();applyUI()};
+$("#sDlg").addEventListener("change",e=>{const t=e.target;
+  if(t.id==="setRicTerm"){db.ui.termIcons=t.checked;stale=true;save();renderSide()}
+  else if(t.id==="setRicSide"){db.ui.sideIcons=t.checked;stale=true;save();renderSide()}});
+$("#sDlg").addEventListener("input",e=>{if(e.target.id==="ricQ")ricFilter(e.target.value)});
 
 const CU={d:null};
 function cuPaint(){const el=$("#cu");if(!el)return;const d=CU.d,fmt=n=>Math.round(n)+"%";

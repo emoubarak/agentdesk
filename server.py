@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import config  # first: loads the settings file
-import api_budget, caldav, agy_usage, github, agents, routines_cal, term
+import api_budget, caldav, agy_usage, github, agents, routines_cal, repo_icons, term
 try:
     import stt
 except ImportError:
@@ -203,21 +203,29 @@ def clone_dirs(full):
     return os.path.join(REPOS, owner.lower(), name), os.path.join(REPOS, "other", name)
 
 
+_CLONE_PATHS = {}
+
+
 def clone_path(full):
     """Folder of the local clone of this repository (origin checked), or None."""
+    hit = _CLONE_PATHS.get(full)
+    if hit and time.time() - hit[0] < 30:
+        return hit[1]
+    found = None
     for d in clone_dirs(full):
         if not os.path.isdir(os.path.join(d, ".git")):
             continue
         r = subprocess.run(["git", "-C", d, "remote", "get-url", "origin"], capture_output=True, text=True, timeout=10)
         url = r.stdout.strip().lower().removesuffix(".git")
         if url.endswith(full.lower()):
-            return d
-    return None
+            found = d
+            break
+    _CLONE_PATHS[full] = (time.time(), found)
+    return found
 
 
-def clone_state(full):
+def clone_state_at(full, d):
     """None if not cloned here, "clean" if pushed and unmodified, "dirty" otherwise."""
-    d = clone_path(full)
     if d:
         def git(*a):
             return subprocess.run(["git", "-C", d, *a], capture_output=True, text=True, timeout=10,
@@ -232,6 +240,10 @@ def clone_state(full):
         except Exception:
             pass
     return None
+
+
+def clone_state(full):
+    return clone_state_at(full, clone_path(full))
 
 
 def desktop_env():
@@ -332,6 +344,7 @@ def local_action(a, full, ip="127.0.0.1"):
         if r.returncode:
             return 502, "clone failed: " + (r.stderr.strip()[-200:] or "error")
         CLONES.clear()
+        _CLONE_PATHS.clear()
         return 200, d
     if not d:
         return 409, "repo not cloned on this PC: clone it first"
@@ -350,15 +363,22 @@ def local_action(a, full, ip="127.0.0.1"):
 CLONES = {}
 
 
+def _repo_lookup(r):
+    d = clone_path(r["full"])
+    return r["full"], clone_state_at(r["full"], d), repo_icons.meta(r["full"], r.get("desc", ""), d)
+
+
 def with_clones(tree):
     repos = [r for o in tree.get("owners", []) for r in o["repos"]]
     now = time.time()
-    todo = [r["full"] for r in repos if now - CLONES.get(r["full"], (0, None))[0] > 30]
+    todo = [r for r in repos if now - CLONES.get(r["full"], (0, None, None))[0] > 30]
     with ThreadPoolExecutor(8) as ex:
-        for full, st in zip(todo, ex.map(clone_state, todo)):
-            CLONES[full] = (now, st)
+        for full, st, ic in ex.map(_repo_lookup, todo):
+            CLONES[full] = (now, st, ic)
     for r in repos:
-        r["local"] = CLONES.get(r["full"], (0, None))[1]
+        v = CLONES.get(r["full"], (0, None, None))
+        r["local"] = v[1]
+        r["icon"] = v[2] or repo_icons.meta(r["full"], r.get("desc", ""), None)
     return tree
 
 
@@ -935,6 +955,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._gh(lambda: GH.closed(repo))
         if path == "/api/gh/closed-all":
             return self._gh(lambda: GH.closed_recent())
+        if path == "/api/repo-icon":
+            repo, rel = q.get("repo", [""])[0], q.get("p", [""])[0]
+            hit = repo_icons.safe_file(clone_path(repo), rel) if github.REPO.match(repo) else None
+            if not hit:
+                return self._send(404, b"{}")
+            fp, ctype = hit
+            return self._send(200, readf(fp), ctype, extra={"X-Content-Type-Options": "nosniff",
+                                                             "Content-Security-Policy": "default-src 'none'; sandbox"})
         if path in ("/api/gh/comments", "/api/gh/labels"):
             repo, n = q.get("repo", [""])[0], q.get("n", [""])[0]
             if not github.REPO.match(repo):
