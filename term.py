@@ -283,9 +283,7 @@ _TURN = re.compile(rb'"type": ?"(user|assistant)"')
 _STOPPED = {}
 
 
-def stopped_at(tid):
-    """When Claude was interrupted, if that is the last thing in its conversation: no hook fires on an interrupt, so the
-    state would stay busy."""
+def _claude_stopped_at(tid):
     p, _ = chat_file(tid)
     if not p:
         return 0
@@ -319,6 +317,73 @@ def stopped_at(tid):
         break
     _STOPPED[p] = (key, at)
     return at
+
+
+def _file_interrupted_at(p, conv):
+    """When the last item of this jsonl conversation is an interrupted turn (file modification time), else 0."""
+    try:
+        st = os.stat(p)
+        key = (st.st_size, st.st_mtime)
+        if _STOPPED.get(p, (None,))[0] == key:
+            return _STOPPED[p][1]
+    except OSError:
+        return 0
+    items = _tail_items(p, conv)
+    at = st.st_mtime if items and items[-1].get("role") == "system" and items[-1].get("text") == "Interrupted" else 0
+    _STOPPED[p] = (key, at)
+    return at
+
+
+def _opencode_stopped_at(sid, host=""):
+    """When opencode recorded an interrupted idle turn last (database modification time), else 0."""
+    if not sid:
+        return 0
+    p = _oc_db(host)
+    try:
+        st = os.stat(p)
+        key = (st.st_size, st.st_mtime)
+    except OSError:
+        return 0
+    ck = ("opencode", p, sid)
+    if _STOPPED.get(ck, (None,))[0] == key:
+        return _STOPPED[ck][1]
+    at = 0
+    try:
+        db = sqlite3.connect("file:" + urllib.parse.quote(p) + "?mode=ro", uri=True, timeout=1)
+        try:
+            row = db.execute("select type,data from session_message where session_id=? and type in ('idle','user','assistant') "
+                             "order by seq desc limit 1", (sid,)).fetchone()
+        finally:
+            db.close()
+        if row and row[0] == "idle":
+            d = json.loads(row[1] or "{}")
+            if isinstance(d, dict) and d.get("outcome") == "interrupted":
+                at = st.st_mtime
+    except (sqlite3.Error, ValueError):
+        pass
+    _STOPPED[ck] = (key, at)
+    return at
+
+
+def stopped_at(tid):
+    """When the agent was interrupted, if that is the last thing in its conversation: no hook or event may say so, so
+    the state would stay busy."""
+    who = chat_agent(tid)
+    if who == "claude":
+        return _claude_stopped_at(tid)
+    host = host_of(tid)
+    if host == REMOTE_ID and not remote_ok():
+        return 0
+    if who == "pi":
+        p = pi_session(tid)
+        return _file_interrupted_at(p, _pi_items) if p else 0
+    if who == "agy":
+        sid = agy_session(tid, host=host)
+        p = agy_file(sid, host) if sid else ""
+        return _file_interrupted_at(p, _agy_items) if p and os.path.isfile(p) else 0
+    if who == "opencode":
+        return _opencode_stopped_at(opencode_session(tid), host)
+    return 0
 
 
 NAME_MAX = 40
@@ -2033,12 +2098,21 @@ def _agy_returned(tid):
     return "\n\n".join(sent[-n:])
 
 
+def _clear_busy(tid):
+    """An interrupted turn is over: remove the busy state even if the harness sends no completion event."""
+    s = read_state(tid)
+    if s.get("state") == "busy":
+        _agy_write(tid, s, None)
+
+
 def interrupt(tid):
     """Interrupt button: Escape, only if an agent runs."""
     if not agent_running(tid):
         return False
     who, busy = chat_agent(tid), read_state(tid).get("state") == "busy"
     tmux("send-keys", "-t", "=" + tid + ":", "Escape")
+    if busy:
+        _clear_busy(tid)
     if who == "opencode":
         time.sleep(0.9)
         tmux("send-keys", "-t", "=" + tid + ":", "Escape")
