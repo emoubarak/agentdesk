@@ -253,6 +253,21 @@ class Tools(unittest.TestCase):
         for phrase in ("ouvre un terminal", "liste mes terminaux", "recommence l'ouverture du terminal"):
             self.assertFalse(talk._reset_phrase(phrase), phrase)
 
+    def test_numbered_terminals_and_list_numbers(self):
+        rows = [{"id": "t00000001", "name": "", "repo": "~/repos", "agent": "opencode", "kind": "opencode", "state": "busy"},
+                {"id": "t00000002", "name": "ba", "repo": "~/repos", "agent": "Antigravity", "kind": "agy-auto", "state": "busy"},
+                {"id": "t00000003", "name": "repair 42", "repo": "acme/x", "agent": "Claude", "kind": "claude", "state": "busy"}]
+        find = lambda x: next((r for r in rows if r["id"] == x), None)
+        with mock.patch.object(talk.term, "sessions", return_value=rows), mock.patch.object(talk.term, "find", side_effect=find):
+            self.assertEqual(talk._resolve("2"), ("t00000002", ""))
+            self.assertEqual(talk._resolve("terminal 2"), ("t00000002", ""))
+            self.assertEqual(talk._resolve("le numéro deux"), ("t00000002", ""))
+            self.assertEqual(talk._resolve("terminal 1"), ("t00000001", ""))
+            got, err = talk._resolve("terminal 3")
+            self.assertEqual(got, ""); self.assertIn("n'existe pas", err)
+            listed = json.loads(talk.run_tool("list_terminals", {}, None))
+            self.assertEqual([(t["number"], t["name"]) for t in listed["terminals"]], [(1, "repos"), (2, "ba")])
+
     def test_set_terminal_view(self):
         rows = [{"id": "t00000001", "name": "widgets", "repo": "acme/widgets", "kind": "opencode", "state": "busy"}]
         find = lambda x: next((r for r in rows if r["id"] == x), None)

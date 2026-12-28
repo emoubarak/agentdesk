@@ -29,7 +29,7 @@ HARNESSES = {"opencode": "opencode", "open code": "opencode", "claude": "claude"
              "terminal": "shell", "sh": "shell"}
 
 INSTRUCTIONS = """Tu es le contrôleur vocal des terminaux AgentDesk de l'utilisateur. Réponds toujours en français, une phrase courte et directe.
-Chaque appel Talk est une nouvelle session sans mémoire de l'échange précédent : ne fais jamais référence à un échange antérieur ; seules les règles persistantes apprises de l'utilisateur comptent.
+Chaque appel Talk est une nouvelle session sans mémoire de l'échange précédent : ne fais jamais référence à un échange antérieur ; seules les règles persistantes apprises de l'utilisateur comptent. Chaque terminal a un numéro (champ number de list_terminals, 1 = premier onglet) et un nom : « le terminal 2 » désigne le numéro 2, passe ce numéro ou le nom à l'outil. Parle toujours des terminaux par leur numéro ou leur nom, jamais par leur identifiant technique t… sauf si l'utilisateur le demande.
 Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement les outils ; n'invente jamais un identifiant, un état ou un résultat.
 - Pour lister les terminaux ouverts : list_terminals.
 - Si l'utilisateur dit « nouvelle conversation », « oublie tout », « repars de zéro » ou équivalent : appelle reset_conversation (une nouvelle session vierge s'ouvre sans raccrocher).
@@ -72,13 +72,13 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "read_terminal", "description": "Lit l'état et les dernières lignes de l'écran d'un terminal.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant du terminal (ex. t1a2b3c4) ou son nom."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
             "lines": {"type": "integer", "description": "Nombre de lignes à lire, 25 par défaut."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "say_to_terminal", "description": "Envoie un message ou une instruction à un terminal agent déjà ouvert (opencode, claude, agy).",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
             "message": {"type": "string", "description": "Message à envoyer, dans la langue de l'utilisateur."}},
             "required": ["terminal", "message"]}}},
     {"type": "function", "function": {
@@ -94,63 +94,63 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "focus_terminal", "description": "Affiche un terminal à l'écran et passe l'onglet au premier plan.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."}},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "interrupt_terminal", "description": "Interrompt l'agent qui travaille dans un terminal (touche Échap).",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."}},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "close_terminal", "description": "Ferme un terminal AgentDesk (arrête tout ce qui tourne dedans). Uniquement si l'utilisateur demande explicitement de fermer ce terminal.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."}},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "rename_terminal", "description": "Renomme l'onglet d'un terminal.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
             "name": {"type": "string", "description": "Nouveau nom court de l'onglet."}},
             "required": ["terminal", "name"]}}},
     {"type": "function", "function": {
         "name": "send_now_terminal", "description": "Envoie tout de suite les messages en attente d'un terminal dont l'agent est occupé.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."}},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "move_terminal", "description": "Déplace l'onglet d'un terminal en premier ou en dernier dans la liste.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
             "to": {"type": "string", "enum": ["first", "last"], "description": "Nouvelle place : first (premier) ou last (dernier)."}},
             "required": ["terminal", "to"]}}},
     {"type": "function", "function": {
         "name": "answer_terminal", "description": "Répond à un terminal qui attend une question ou une permission (quand say_to_terminal est refusé), ou lui envoie un message s'il n'attend pas. oui/yes valide le choix par défaut (Entrée), non/annule l'annule (Échap), sinon le texte ou le numéro est tapé puis Entrée.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
             "answer": {"type": "string", "description": "oui, non, un numéro, ou le texte de la réponse."}},
             "required": ["terminal", "answer"]}}},
     {"type": "function", "function": {
         "name": "press_key", "description": "Envoie une touche précise à un terminal (enter, escape, tab, up, down, left, right, space, y, n, 1-9, ctrl+c, ctrl+u, backspace).",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
             "key": {"type": "string", "description": "Nom ou caractère de la touche."}},
             "required": ["terminal", "key"]}}},
     {"type": "function", "function": {
         "name": "set_terminal_view", "description": "Bascule un terminal entre la vue chat (conversation en messages) et la vue terminal dans AgentDesk.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
             "view": {"type": "string", "enum": ["chat", "term"], "description": "chat pour la vue conversation, term pour la vue terminal."}},
             "required": ["terminal", "view"]}}},
     {"type": "function", "function": {
         "name": "read_chat", "description": "Lit les derniers messages échangés (utilisateur et agent) d'un terminal, plus utile que la fin d'écran pour savoir où il en est.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
             "limit": {"type": "integer", "description": "Nombre de messages à lire (12 par défaut, 30 max)."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "watch_terminal", "description": "Demande à être prévenu à voix haute quand ce terminal a fini. on=false pour ne plus le surveiller.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
             "on": {"type": "boolean", "description": "true pour surveiller (défaut), false pour arrêter."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
@@ -267,6 +267,43 @@ def _plain(text):
     return ANSI.sub("", text or "").replace("\r", "")
 
 
+_FR_NUM = {"premier": 1, "premiere": 1, "un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5,
+           "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "onze": 11, "douze": 12, "treize": 13,
+           "quatorze": 14, "quinze": 15, "seize": 16, "dix sept": 17, "dix huit": 18, "dix neuf": 19, "vingt": 20}
+
+
+def _is_repair_term(s):
+    return bool(re.match(r"^(repair|réparation)\b", str(s.get("name") or "").strip(), re.I))
+
+
+def _visible_terminals():
+    """Terminals in the page's all-terminals order (repair terminals hidden), numbered from 1."""
+    return [s for s in term.sessions() if not _is_repair_term(s)]
+
+
+def _display_name(s):
+    return (s.get("name") or os.path.basename(str(s.get("repo") or "").rstrip("/")) or
+            s.get("agent") or s.get("kind") or "terminal")
+
+
+def _number_ref(ref):
+    """1-based terminal number from « 2 », « terminal 2 », « le numéro 2 », « deux »… else None."""
+    x = re.sub(r"[^a-z0-9 ]+", " ", _deaccent(ref)).strip()
+    x = re.sub(r"\s+", " ", x)
+    if not x:
+        return None
+    core = [w for w in x.split() if w not in ("le", "la", "les", "l", "terminal", "terminaux", "numero", "num", "no", "n",
+                                              "de", "du", "des", "mon", "ton", "son", "ce", "cet", "cette")]
+    if not core:
+        return None
+    joined = " ".join(core)
+    if len(core) == 1 and core[0].isdigit() and len(core[0]) <= 3:
+        return int(core[0])
+    if joined in _FR_NUM:
+        return _FR_NUM[joined]
+    return None
+
+
 def _resolve(ref):
     """Terminal id from an id (tolerating speech recognition slips), a name, a repo or an agent name.
     Returns (id, error message)."""
@@ -275,7 +312,12 @@ def _resolve(ref):
         return "", "précise quel terminal"
     if term.TID.match(ref) and term.find(ref):
         return ref, ""
-    rows = term.sessions()
+    rows = _visible_terminals()
+    num = _number_ref(ref)
+    if num is not None:
+        if 1 <= num <= len(rows):
+            return rows[num - 1]["id"], ""
+        return "", f"le terminal {num} n'existe pas : {len(rows)} terminal(aux) ouvert(s)"
     low = re.sub(r"[^a-z0-9]+", "", ref.casefold())
     if low.startswith("t") and len(low) >= 6:
         ids = [s["id"] for s in rows]
@@ -516,10 +558,11 @@ def _looks_like_model(harness, text):
 
 
 def _tool_list(_args, ctx):
-    rows = term.sessions()
-    out = [{"id": s["id"], "repo": s.get("repo", ""), "agent": s.get("agent") or s.get("kind") or "shell",
-            "state": s.get("state") or "idle", "name": s.get("name", ""), "ask": bool(s.get("ask")),
-            "msg": (s.get("msg") or "")[:160], "queue": len(s.get("queue") or [])} for s in rows]
+    rows = _visible_terminals()
+    out = [{"number": n, "name": _display_name(s), "repo": s.get("repo", ""),
+            "agent": s.get("agent") or s.get("kind") or "shell", "state": s.get("state") or "idle",
+            "ask": bool(s.get("ask")), "msg": (s.get("msg") or "")[:160], "queue": len(s.get("queue") or []),
+            "id": s["id"]} for n, s in enumerate(rows, 1)]
     return _ok(count=len(out), terminals=out)
 
 
