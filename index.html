@@ -19,7 +19,7 @@
   --r:14px;--r-s:8px;--r-m:10px;--ease:cubic-bezier(.23,1,.32,1);
   --bg:#f5f5f6;--side:#efeff1;--card:#ffffff;--card2:#fafafa;--cardc:#ffffff;--zone:#f1f1f3;
   --bg2:rgba(20,20,20,.06);--hover:rgba(20,20,20,.045);--sel:rgba(20,20,20,.08);
-  --text:#1c1c1e;--muted:#66666b;--faint:#8a8a90;
+  --text:#1c1c1e;--muted:#5f5f64;--faint:#6c6c71;
   --line:rgba(20,20,20,.075);--line2:rgba(20,20,20,.13);
   --accent:#0071e3;--on:#ffffff;--jv:#6b4fc4;
   --action:#1a1a1a;--action-ink:#ffffff;--danger:#cc2f27;--badb:rgba(204,47,39,.10);--late:#cc2f27;
@@ -41,7 +41,7 @@
   color-scheme:dark;
   --bg:#141414;--side:#141414;--card:#1a1a1a;--card2:#202020;--cardc:#1c1c1c;--zone:#181818;
   --bg2:rgba(255,255,255,.07);--hover:rgba(255,255,255,.05);--sel:rgba(255,255,255,.10);
-  --text:#f2f2f2;--muted:#9b9b9f;--faint:#76767a;
+  --text:#f2f2f2;--muted:#a3a3a7;--faint:#8c8c91;
   --line:rgba(255,255,255,.065);--line2:rgba(255,255,255,.11);
   --accent:#2f8fff;--on:#0b0b0b;--jv:#b392f0;
   --action:#f0f0f0;--action-ink:#141414;--danger:#ff6b63;--badb:rgba(255,107,99,.13);--late:#ff6b63;
@@ -62,7 +62,7 @@
   color-scheme:dark;
   --bg:#141414;--side:#141414;--card:#1a1a1a;--card2:#202020;--cardc:#1c1c1c;--zone:#181818;
   --bg2:rgba(255,255,255,.07);--hover:rgba(255,255,255,.05);--sel:rgba(255,255,255,.10);
-  --text:#f2f2f2;--muted:#9b9b9f;--faint:#76767a;
+  --text:#f2f2f2;--muted:#a3a3a7;--faint:#8c8c91;
   --line:rgba(255,255,255,.065);--line2:rgba(255,255,255,.11);
   --accent:#2f8fff;--on:#0b0b0b;--jv:#b392f0;
   --action:#f0f0f0;--action-ink:#141414;--danger:#ff6b63;--badb:rgba(255,107,99,.13);--late:#ff6b63;
@@ -1125,6 +1125,37 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 }
 @media(pointer:coarse){.foot button,.cu{min-height:44px}}
 @media(pointer:coarse){#editBtn,#setBtn{min-height:44px}}
+
+/* V3 product pass: spacing, verbosity, alignment */
+.cnt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.cnt .lnk{margin-left:0}
+.erow>div{min-width:0;flex:1}
+.erow .ert{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ext.more{padding-left:6px;color:var(--muted);font-size:12px;text-align:left;background:transparent;border:0;min-height:22px}
+.ext.more::before{display:none}
+#quick #qTitle{flex:1 1 220px;min-width:160px}
+#quick .duepick{order:1}#quick #qAut{order:2}#quick .ghost[data-new]{order:3;margin-left:0}#quick .pri{order:4}
+.fbar #q{max-width:280px;flex:0 1 280px;min-width:160px}
+.boardmore{margin:4px 2px 4px;font-size:12.5px}
+.avt{display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--muted);font-style:normal}
+@media(pointer:coarse){.ext.more{min-height:44px}}
+
+/* V3 filters: readable chips */
+.fside button.tag,.fbar button.tag{background:var(--bg2);color:var(--text);border-color:transparent;min-height:28px;padding:2px 9px}
+.fside button.tag .cnum,.fbar button.tag .cnum{color:var(--muted);margin-left:3px}
+.fside button.tag:hover,.fbar button.tag:hover{background:var(--sel)}
+.fside button.tag.on,.fbar button.tag.on{background:var(--bg2);border-color:var(--accent);color:var(--text);font-weight:600}
+.fside button.tag.on .cnum,.fbar button.tag.on .cnum{color:var(--accent)}
+.fbar .chips{gap:6px}
+.split{width:1px;height:16px;background:var(--line2);margin:0 3px}
+
+/* V3 touch and small-text safety (must stay last) */
+.lsec h3 small,.lsec>summary small,.box h3 small,.daybox h3 small,.side h3 small{font-size:12px}
+@media(pointer:coarse){
+  .fside button.tag,.fbar button.tag{min-height:44px}
+  .lck{width:44px;height:44px;min-height:44px}
+  .ext.more{min-height:44px}
+}
 </style>
 </head>
 <body>
@@ -1208,7 +1239,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 <dialog id="rDlg">
   <form method="dialog" id="rForm">
     <h3>New repository</h3>
-    <p class="hint">Created right away on GitHub, in the chosen account, then added to the left sidebar. Its issues will be available in the dashboard.</p>
+    <p class="hint">Created on GitHub in the chosen account, then added to the sidebar.</p>
     <div class="two">
       <div><label for="rOwner">Account</label><div class="pick block" id="rOwner" data-pick="rOwner" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
       <div><label for="rName">Repository name</label><input id="rName" required autocomplete="off" spellcheck="false" placeholder="my-new-project"></div>
@@ -1255,6 +1286,7 @@ const dDiff=(a,b)=>Math.round((new Date(a+"T12:00")-new Date(b+"T12:00"))/DAY);
 const keyOf=full=>full.toLowerCase().replace("/","__");
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 const clone=o=>JSON.parse(JSON.stringify(o));
+function agoS(s){if(!s)return"";const m=Math.round((Date.now()-new Date(s))/6e4);if(m<1)return"just now";if(m<60)return`${Math.max(1,m)}m ago`;const h=Math.round(m/60);if(h<24)return`${h}h ago`;const d=Math.round(h/24);if(d<2)return"1d ago";if(d<30)return`${d}d ago`;return new Date(s).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}
 function ago(s){const m=Math.round((Date.now()-new Date(s))/6e4);if(m<1)return"just now";if(m<60)return`${m} min ago`;const h=Math.round(m/60);if(h<24)return`${h} h ago`;const d=Math.round(h/24);
   return d<2?"yesterday":d<30?`${d} days ago`:"on "+new Date(s).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:d>300?"numeric":undefined})}
 function toast(m,act){const t=$("#toast"),b=$("#toastB");try{t.hidePopover();t.showPopover()}catch{}
@@ -1551,7 +1583,7 @@ function renderSide(){
     const oh=hidO(o);if(oh&&!editMode)return"";
     const rs=o.repos.filter(r=>editMode||!hidR(r)),fold=!editMode&&db.ui.fold[o.login],cnt=o.repos.filter(r=>!hidR(r)).reduce((a,r)=>a+r.open,0);
     const hidden=o.repos.filter(hidR).length;
-    return `<div class="own ${oh?"dim":""} ${cur==="o:"+o.login?"on":""}" data-go="o:${esc(o.login)}" role="link" tabindex="0" ${cur==="o:"+o.login?'aria-current="page"':""} title="Page for ${esc(o.login)}" aria-label="${esc(ownName(o))}${cnt?`, ${cnt} issue${cnt>1?"s":""}`:""}"><span class="ch" data-fold="${esc(o.login)}" role="button" tabindex="0" aria-expanded="${!fold}" aria-label="${fold?"Expand":"Collapse"} ${esc(o.login)}" title="${fold?"Expand":"Collapse"}">${chev(!fold)}</span>${o.avatar?`<img src="${esc(o.avatar)}&s=40" alt="">`:'<i class="acv"></i>'}<span class="nm">${esc(ownName(o))}${o.error?' <span class="warn-ico" title="Could not read this account: see the warning at the top of the page">'+si("alert")+'</span>':""}</span>
+    return `<div class="own ${oh?"dim":""} ${cur==="o:"+o.login?"on":""}" data-go="o:${esc(o.login)}" role="link" tabindex="0" ${cur==="o:"+o.login?'aria-current="page"':""} title="Page for ${esc(o.login)}" aria-label="${esc(ownName(o))}${cnt?`, ${cnt} issue${cnt>1?"s":""}`:""}"><span class="ch" data-fold="${esc(o.login)}" role="button" tabindex="0" aria-expanded="${!fold}" aria-label="${fold?"Expand":"Collapse"} ${esc(o.login)}" title="${fold?"Expand":"Collapse"}">${chev(!fold)}</span>${o.avatar?`<img src="${esc(o.avatar)}&s=40" alt="">`:`<i class="acv avt" aria-hidden="true">${esc((ownName(o)||"?")[0].toUpperCase())}</i>`}<span class="nm">${esc(ownName(o))}${o.error?' <span class="warn-ico" title="Could not read this account: see the warning at the top of the page">'+si("alert")+'</span>':""}</span>
       ${editMode?`<button class="eye" data-hido="${esc(o.login)}" title="${oh?"Show this account":"Hide this account"}">${oh?si("eyeoff")+"Hidden":si("eye")+"Visible"}</button>`:cnt?`<small class="tot">${cnt}</small>`:""}</div>
       ${fold||oh?"":rs.map(r=>{const h=hidR(r);return `<div class="nav repo ${cur==="r:"+r.full?"on":""} ${h?"dim":""}" data-go="r:${esc(r.full)}" role="link" tabindex="0" title="${esc(r.desc||r.name)}" aria-label="${esc(r.name)}${r.open?`, ${r.open} issue${r.open>1?"s":""}`:""}${repoState(r.full)?", "+repoLabel(r.full):""}"><span>${ldot(r)}${esc(r.name)}${r.archived?", archived":r.fork?", fork":""}${tdot(repoState(r.full),repoWho(r.full))}</span>
         ${editMode?`<button class="eye" data-hidr="${esc(r.full)}" title="${h?"Show":"Hide"}" aria-label="${h?"Show":"Hide"} ${esc(r.name)}">${h?si("eyeoff"):si("eye")}</button>`:`${r.open?`<small>${r.open}</small>`:""}<span class="rowact">${locBtns(r,true)}</span>`}</div>`}).join("")}
@@ -1615,15 +1647,15 @@ const fromHash=()=>{let h=decodeURIComponent(location.hash.slice(1));const nh=OL
 function autSel(i,repo){const a=autOf(i);return pkHTML(AUT.map(([k,l])=>[k,k?l:"Who?"]),a,{id:`au|${repo}|${i.n}`,cls:`sel a-${a===L.ai?"ai":a===L.ai_me?"aime":a===L.me?"me":"none"}`,attrs:`data-grp="autonomy" data-n="${i.n}" data-repo="${esc(repo)}"`,title:"Who handles it?",label:"Who handles it?",cb:v=>setGroup(repo,i.n,"autonomy",v)})}
 function stSel(i,repo){const s=statOf(i),x=STK.indexOf(s)+1;return pkHTML(STAT,s,{id:`st|${repo}|${i.n}`,cls:`sel s${x}`,attrs:`data-grp="status" data-n="${i.n}" data-repo="${esc(repo)}"`,title:"Status",label:"Status",cb:v=>setGroup(repo,i.n,"status",v)})}
 const prioTag=i=>{const p=prioOf(i);return p?`<span class="tag ${p===L.high?"ph":"pl"}" title="Priority">${p===L.high?"High":"Low"}</span>`:""};
-const byTag=i=>i.author?`<span title="Created by ${esc(i.author)}">by ${esc(i.author)}</span>`:"";
-const otherTags=i=>i.labels.filter(l=>!OURS.includes(l.name)).map(l=>`<span class="tag"><i style="background:#${esc(l.color||"8e8e93")}"></i>${esc(l.name)}</span>`).join("");
+const byTag=i=>i.author?`<span title="Created by ${esc(i.author)}">${esc(i.author)}</span>`:"";
+function otherTags(i){const l=i.labels.filter(l=>!OURS.includes(l.name));if(!l.length)return"";const rest=l.slice(2);return l.slice(0,2).map(x=>`<span class="tag"><i style="background:#${esc(x.color||"8e8e93")}"></i>${esc(x.name)}</span>`).join("")+(rest.length?`<span class="tag" title="${esc(rest.map(x=>x.name).join(", "))}">+${rest.length}</span>`:"")}
 function issRow(i,repo,showRepo){
   const st=stKey(i),pr=prioOf(i),due=dueOf(i),late=due&&due<today(),a=autOf(i);
   const cls=pr===L.high||late?" is-hi":st==="doing"?" is-doing":st==="review"?" is-rev":(a===L.ai||i.labels.some(l=>l.name.toLowerCase()===READY))?" is-ok":"";
   return `<div class="iss${cls}" data-i="${i.n}" data-repo="${esc(repo)}"><button class="chk" data-close title="Close as done" aria-label="Close as done"></button><div class="tt">
     <div class="t" role="button" tabindex="0">${esc(i.title)}<small>#${i.n}</small></div>
     <div class="mt">${stSel(i,repo)}${autSel(i,repo)}${prioTag(i)}${dueTag(i)}${agentsTag(i,repo)}${showRepo?`<span class="tag" title="${esc(repo)}">${esc(repo.split("/")[1])}</span>`:""}${otherTags(i)}
-    ${byTag(i)}<span>updated ${ago(i.updated)}</span>${i.comments?`<span title="Comments">${si("chat")}${i.comments}</span>`:""}</div></div></div>`;
+    ${byTag(i)}<span title="Updated ${ago(i.updated)}">${agoS(i.updated)}</span>${i.comments?`<span title="${i.comments} comment${i.comments>1?"s":""}">${si("chat")}${i.comments}</span>`:""}</div></div></div>`;
 }
 const STALE=30*DAY;
 const isTriage=i=>!autOf(i)||Date.now()-new Date(i.updated)>STALE;
@@ -1636,18 +1668,20 @@ function sortL(l){const c=[...l],up=(a,b)=>b.updated.localeCompare(a.updated),du
   if(sortBy==="due")c.sort((a,b)=>du(a,b)||up(a,b));else if(sortBy==="prio")c.sort((a,b)=>prioRank(a)-prioRank(b)||du(a,b)||up(a,b));
   else if(sortBy==="created")c.sort((a,b)=>b.created.localeCompare(a.created));else c.sort(up);return c}
 function filters(issues,withOwners,side){
-  const chip=(attr,k,l,n,on,cls="",tip="")=>n||on?`<button class="tag ${cls} ${on?"on":""}" data-${attr}="${k}" ${tip?`title="${tip}"`:""}>${l} <span class="cnum">${n}</span></button>`:"";
+  const tot=issues.length;
+  const chip=(attr,k,l,n,on,cls="",tip="")=>(n||on)&&(on||n<tot)?`<button class="tag ${cls} ${on?"on":""}" data-${attr}="${k}" ${tip?`title="${tip}"`:""}>${l} <span class="cnum">${n}</span></button>`:"";
   const st=[["todo","To do",""],["doing","In progress","t-doing"],["review","To review","t-review"]].map(([k,l,c])=>chip("fst",k,l,issues.filter(i=>stKey(i)===k).length,filt.st.has(k),c)).join("");
   const au=AUT.map(([k,l])=>{const kk=k||"none",c=k===L.ai?"t-ai":k===L.ai_me?"t-tri":k===L.me?"t-doing":"";return chip("faut",kk,k?l:"Undecided",issues.filter(i=>(autOf(i)||"none")===kk).length,filt.aut.has(kk),c)}).join("");
   const tr=chip("ftri","1","To triage",issues.filter(isTriage).length,filt.triage,"t-tri","No one set to handle it, or not updated for 30 days");
-  const oc=withOwners?visOwners().filter(o=>o.repos.some(r=>!hidR(r)&&r.open)).map(o=>{const cnt=o.repos.filter(r=>!hidR(r)).reduce((s,r)=>s+r.open,0);return `<button class="tag ${filt.own.has(o.login)?"on":""}" data-fown="${esc(o.login)}">${esc(ownName(o))} <span class="cnum">${cnt}</span></button>`}).join(""):"";
+  const ownList=withOwners?visOwners().filter(o=>o.repos.some(r=>!hidR(r)&&r.open)):[];
+  const oc=ownList.length>1?ownList.map(o=>{const cnt=o.repos.filter(r=>!hidR(r)).reduce((s,r)=>s+r.open,0);return `<button class="tag ${filt.own.has(o.login)?"on":""}" data-fown="${esc(o.login)}">${esc(ownName(o))} <span class="cnum">${cnt}</span></button>`}).join(""):"";
   const on=filt.q||filt.aut.size||filt.own.size||filt.st.size||filt.triage;
-  const sortP=pkHTML(SORTS.map(([k,l])=>[k,"Sort: "+l]),sortBy,{id:"sortBy",cls:"block",title:"Sort",label:"Sort",cb:v=>{sortBy=v;try{localStorage.sortBy=sortBy}catch{}render()}});
+  const sortP=pkHTML(SORTS.map(([k,l])=>[k,"Sort: "+l]),sortBy,{id:"sortBy",cls:side?"block":"",title:"Sort",label:"Sort",cb:v=>{sortBy=v;try{localStorage.sortBy=sortBy}catch{}render()}});
   if(side)return `<section class="daybox fside"><h3>Filters${on?'<button class="tag t-clear clr" data-clear>Clear</button>':""}</h3>
     <input id="q" type="search" placeholder="Search issues… (press /)" value="${esc(filt.q)}" autocomplete="off" aria-label="Search issues">
     ${sortP}
     ${st?`<div class="fgrp"><span class="flbl">Status</span><div class="chips">${st}</div></div>`:""}
-    ${tr||au?`<div class="fgrp"><span class="flbl">Triage and owner</span><div class="chips">${tr}${au}</div></div>`:""}
+    ${tr||au?`<div class="fgrp"><span class="flbl">Owner</span><div class="chips">${tr}${au}</div></div>`:""}
     ${oc?`<div class="fgrp"><span class="flbl">Accounts</span><div class="chips">${oc}</div></div>`:""}
   </section>`;
   return `<div class="fbar"><div class="tools"><input id="q" type="search" placeholder="Search issues… (press /)" value="${esc(filt.q)}" autocomplete="off" aria-label="Search issues">
@@ -1675,7 +1709,7 @@ function needs(ow){
 function focusBlock(){
   const {due,review,doing,prs,n}=needs(curOwn()),rows=l=>l.map(x=>issRow(x.i,x.r.full,true)).join("");
   const sec=(t,l)=>l.length?`<h4>${t} <small class="pill">${l.length}</small></h4>${rows(l)}`:"";
-  const body=sec("Overdue or due within 7 days",due)+sec("To review",review)
+  const body=sec("Due within 7 days",due)+sec("To review",review)
     +(prs.length?`<h4>PRs with failing CI <small class="pill">${prs.length}</small></h4>${prs.map(prRow).join("")}`:"");
   return `<section class="daybox"><h3>Needs you${n?` <small class="pill">${n}</small>`:""}</h3>${body||'<p class="hint">Nothing needs you right now.</p>'}
   ${doing.length?`<details class="lgrp" data-ovd="doing" ${OV.doing?"open":""}><summary>In progress (${doing.length})</summary>${rows(doing)}</details>`:""}</section>`;
@@ -1689,7 +1723,7 @@ function weekStats(){
   if(!closedAll?.d)return "";
   const cl=closedAll.d.issues.filter(i=>vis.has(i.repo)),closed=cl.filter(i=>+new Date(i.closed)>=since).length;
   const created=sc.flatMap(x=>x.r.issues).filter(i=>+new Date(i.created)>=since).length+cl.filter(i=>+new Date(i.created)>=since).length;
-  return `<span class="wk">Last 7 days: ${closed} closed, ${created} created</span>`;
+  return `<span class="wk">${closed} closed, ${created} created in 7 days</span>`;
 }
 async function loadClosedAll(force){
   if(!force&&closedAll&&(closedAll.loading||Date.now()-closedAll.at<300000))return;
@@ -1701,7 +1735,7 @@ async function loadClosedAll(force){
 function allList(){
   const vr=allRepos(),tot=vr.reduce((a,x)=>a+x.r.issues.length,0);
   const shown=vr.map(x=>({...x,l:sortL(x.r.issues.filter(match))})).filter(x=>x.l.length),n=shown.reduce((a,x)=>a+x.l.length,0),hid=hiddenCount();
-  const head=`<p class="cnt">${n===tot?`${tot} open issue${tot!==1?"s":""}`:`${n} of ${tot} issues`}, ${vr.length} project${vr.length!==1?"s":""}${hid?`, <button class="lnk" data-edit title="Show / hide projects">${hid} in hidden projects</button>`:""}`;
+  const head=`<p class="cnt"><span>${n===tot?`${tot} open issue${tot!==1?"s":""}`:`${n} of ${tot} issues`}, ${vr.length} project${vr.length!==1?"s":""}</span>${hid?`<button class="lnk" data-edit title="Show / hide projects">${hid} in hidden projects</button>`:""}`;
   if(flat()){const l=sortL(shown.flatMap(x=>x.l)).map(i=>issRow(i,i.repo||"",true));
     return head+`</p>`+(l.join("")||`<p class="hint">${tot?"No issues match the filters.":"No open issues."}</p>`)}
   const F=db.ui.afold,byO=[];for(const x of shown){const g=byO.at(-1);g?.o===x.o?g.l.push(x):byO.push({o:x.o,l:[x]})}
@@ -1711,7 +1745,7 @@ function allList(){
       return `<section class="grp${fr?" fold":""}"><h3 data-go="r:${esc(r.full)}"><button class="fch" data-afold="r:${esc(r.full)}" aria-expanded="${!fr}" title="${fr?"Expand":"Collapse"} ${esc(r.name)}">${chev(!fr)}</button><span class="rn" role="link" tabindex="0">${ldot(r)}${esc(r.name)} <small>${r.private?"private":"public"}</small></span><span class="rowact">${locBtns(r,true)}</span><small class="pill">${l.length===r.open?r.open:l.length+" / "+r.open}</small></h3>${fr?"":l.map(i=>issRow(i,r.full)).join("")}</section>`}).join(""))}).join("");
   const keys=byO.flatMap(g=>["o:"+g.o.login,...g.l.map(x=>"r:"+x.r.full)]),anyF=keys.some(k=>F[k]);
   const empty=vr.length-shown.length,on=filt.q||filt.aut.size||filt.st.size||filt.triage;
-  return head+`${list?`<button class="lnk" data-afall="${anyF?0:1}">${anyF?"Expand all":"Collapse all"}</button>`:""}</p>`
+  return head+`${list?`<button class="lnk clr" data-afall="${anyF?0:1}">${anyF?"Expand all":"Collapse all"}</button>`:""}</p>`
     +(list||`<p class="hint">${tot?"No issues match the filters.":"No open issues in the shown projects."}</p>`)
     +(empty&&!on?`<p class="hint">${empty} project${empty>1?"s":""} with no open issues: see the left sidebar.</p>`:"");
 }
@@ -1723,8 +1757,8 @@ function renderAll(){
   const ttl=oo?`${oo.avatar?`<img class="acv" src="${esc(oo.avatar)}&s=64" alt="" style="width:26px;height:26px;border-radius:7px;vertical-align:-5px;margin-right:8px">`:""}${esc(ownName(oo))}`:ow?esc(ow):"All issues";
   const nr=oo?oo.repos.filter(r=>!hidR(r)).length:0;
   $("#main").innerHTML=`<div class="head"><h2>${ttl}</h2>${oo?`<a class="ib" href="https://github.com/${esc(oo.login)}" target="_blank" rel="noopener" title="View on GitHub" aria-label="View on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true">${IC.github}</svg></a>`:""}<button class="ghost" data-newrepo title="Create a GitHub repository in one of your accounts or organizations">${si("plus")}New repository</button><button class="pri" data-new title="New issue (press n)">${si("plus")}New issue</button></div>
-  <p class="sub"><span>${oo?`${nr} project${nr!==1?"s":""}, GitHub`:"GitHub"}</span><span id="fresh"></span>${weekStats()}</p>${errBox()}${gh?viewSeg(kb):""}
-  <div class="cols all ${kb?"k":""}"><div>${!gh?`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`:focusBlock()+(kb?filters(issues,!ow)+boardAll():ow?`<div id="res">${allList()}</div>`:fullList(issues))}</div>
+  <p class="sub">${oo?`<span>${nr} project${nr!==1?"s":""}</span>`:""}<span id="fresh"></span>${weekStats()}</p>${errBox()}${gh?viewSeg(kb):""}
+  <div class="cols all ${kb?"k":""}"><div>${!gh?`<p class="hint">${ghErr?"GitHub is not responding, retrying…":"Loading GitHub…"}</p>`:kb?filters(issues,!ow)+boardAll():focusBlock()+(ow?`<div id="res">${allList()}</div>`:fullList(issues))}</div>
   ${kb?"":`<div class="side">${gh?filters(issues,!ow,true):""}<div class="daybox">${agendaSec()}</div></div>`}</div>`;
   freshLbl();
 }
@@ -1733,7 +1767,7 @@ function boardAll(){
   const done=closedAll?.d?closedAll.d.issues.filter(i=>vis.has(i.repo)):null;
   return board(l,done,closedAll?.err||(closedAll?.d?"":"Loading…"),true,"Done (14 days)");
 }
-function freshLbl(){const e=$("#fresh");if(e)e.textContent=gh?.at?"updated "+ago(gh.at):""}
+function freshLbl(){const e=$("#fresh");if(e)e.textContent=gh?.at?"Updated "+ago(gh.at):""}
 setInterval(freshLbl,15000);
 async function localAct(b,extra){
   const a=b.dataset.loc,repo=b.dataset.repo,t=b.innerHTML;if(a==="terminal"&&isPhone()){closeNav();return newTerm("shell",b,repo)}
@@ -1752,7 +1786,7 @@ async function localAct(b,extra){
   b.disabled=false;b.style.opacity="";b.innerHTML=t}
 function renderPush(){
   const l=dirtyRepos();
-  $("#main").innerHTML=`<div class="head"><h2>To push</h2></div><p class="sub" title="Repos cloned on this PC with uncommitted changes or unpushed commits (hidden projects included).">Unsaved or unpushed changes</p>
+  $("#main").innerHTML=`<div class="head"><h2>To push</h2></div>${l.length?`<p class="sub" title="Repos cloned on this PC with uncommitted changes or unpushed commits (hidden projects included).">${l.length} project${l.length!==1?"s":""} with changes or commits not pushed yet</p>`:""}
   ${l.map(({o,r})=>`<div class="iss" data-go="r:${esc(r.full)}"><div class="tt"><div class="t">${ldot(r)}${esc(r.name)} <small>${esc(ownName(o))}${hidR(r)||hidO(o)?", hidden":""}</small></div><div class="mt"><span>last push ${ago(r.pushed)}</span></div></div>
     <span style="display:flex;gap:4px">${locBtns(r)}<a class="ib" href="${esc(r.url)}" target="_blank" rel="noopener" title="View on GitHub" aria-label="View on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true">${IC.github}</svg></a></span></div>`).join("")||'<p class="hint">Everything is pushed.</p>'}`;
 }
@@ -1929,7 +1963,7 @@ function renderRepo(){
   ${termOK===false?"":`<div><div class="seg ptabs" role="tablist" aria-label="Project view"><button data-rtab="tickets" class="${tm?"":"on"}" role="tab" aria-selected="${!tm}">Issues${r.open?` <small>${r.open}</small>`:""}</button><button data-rtab="term" class="${tm?"on":""}" role="tab" aria-selected="${tm}" title="Terminals open in the project folder on this PC">${termTabLabel(full)}</button></div></div>`}
   ${tm?termView(r):`${viewSeg(kb)}
   <div class="cols ${kb?"k":""}"><div>
-    ${r.issuesOn&&r.write===false?'<p class="hint">Read-only: your GitHub token cannot create issues in this repo.</p>':r.issuesOn?`<form class="add" id="quick"><input id="qTitle" placeholder="+ New issue: title, then Enter" autocomplete="off" aria-label="New issue title"><span class="duepick"><button type="button" class="ghost" id="qDueB" title="Due date (optional), shown in the calendar">${dueLabel("")}</button><input type="date" id="qDue" tabindex="-1" aria-label="Due date"></span>${pkHTML(AUT.map(([k,l])=>({v:k,l})),"",{id:"qAut",title:"Who handles it?",label:"Who handles it?"})}<button class="pri">Add</button><button type="button" data-new="${esc(full)}" class="ghost">With description…</button></form>`:'<p class="hint">Issues are turned off in this repo (GitHub settings).</p>'}
+    ${r.issuesOn&&r.write===false?'<p class="hint">Read-only: your GitHub token cannot create issues in this repo.</p>':r.issuesOn?`<form class="add" id="quick"><input id="qTitle" placeholder="+ New issue: title, then Enter" autocomplete="off" aria-label="New issue title"><span class="duepick"><button type="button" class="ghost" id="qDueB" title="Due date (optional), shown in the calendar">${dueLabel("")}</button><input type="date" id="qDue" tabindex="-1" aria-label="Due date"></span>${pkHTML(AUT.map(([k,l])=>({v:k,l})),"",{id:"qAut",title:"Who handles it?",label:"Who handles it?"})}<button class="pri">Add</button><button type="button" data-new="${esc(full)}" class="ghost" title="Open the full form: description, labels, status">Details</button></form>`:'<p class="hint">Issues are turned off in this repo (GitHub settings).</p>'}
     ${kb&&r.issues.length?filters(r.issues,false):""}
     ${kb?board(r.issues.filter(match),closedC[full]?.l||null,closedC[full]?.err||(closedC[full]?"":"Loading…"),false,"Done"):`<div id="res">${repoList(r)}</div>
     <details class="closed" id="closedBox" ${closedC.open===full?"open":""}><summary>Recently closed</summary><div id="closedL">${closedHTML(full)}</div></details>`}
@@ -1944,19 +1978,20 @@ function renderRepo(){
   if(tm)mountTerm(full);
 }
 function notesHTML(k){const t=db.notes[k]||"";
-  return notesEdit===k||!t.trim()?`<textarea id="notes" placeholder="Loose notes about this project (they stay in the dashboard, not on GitHub)…">${esc(t)}</textarea>`
+  return notesEdit===k||!t.trim()?`<textarea id="notes" placeholder="Notes for this project (kept here, not on GitHub)…">${esc(t)}</textarea>`
     :`<div class="mdv" id="notesView" role="button" tabindex="0" title="Click to edit">${md(t)}</div>`}
 function card(i,repo,done,showRepo){
   return `<div class="kc ${done?"done":""}" draggable="true" data-kn="${i.n}" data-krepo="${esc(repo)}" data-kdone="${done?1:0}">
     <button class="kx" data-kdel title="Delete this issue" aria-label="Delete this issue">${si("x")}</button><div class="t" role="button" tabindex="0">${esc(i.title)}<small>#${i.n}</small></div>
-    ${done?`<div class="mt">${showRepo?`<span class="tag">${esc(repo.split("/")[1])}</span>`:""}${byTag(i)}<span>${i.reason==="not_planned"?"abandoned":"done"} ${ago(i.closed)}</span><button class="lnk" data-reopen="${i.n}" data-repo="${esc(repo)}">Reopen</button></div>`
+    ${done?`<div class="mt">${showRepo?`<span class="tag">${esc(repo.split("/")[1])}</span>`:""}${byTag(i)}<span>${i.reason==="not_planned"?"abandoned":"done"} ${agoS(i.closed)}</span><button class="lnk" data-reopen="${i.n}" data-repo="${esc(repo)}">Reopen</button></div>`
       :`<div class="mt">${stSel(i,repo)}${autSel(i,repo)}${prioTag(i)}${dueTag(i)}${agentsTag(i,repo)}${showRepo?`<span class="tag">${esc(repo.split("/")[1])}</span>`:""}${otherTags(i)}${byTag(i)}${i.comments?`<span title="Comments">${si("chat")}${i.comments}</span>`:""}</div>`}</div>`;
 }
+const BCAP=25;
 function board(issues,done,note,showRepo,doneLabel){
   const cols=STAT.map(([k,l])=>({k,l,h:sortL(issues.filter(i=>statOf(i)===k)).map(i=>card(i,i.repo,false,showRepo))}));
   done=done&&done.filter(i=>!findIssue(i.repo,i.n));
   cols.push({k:"done",l:doneLabel,h:done?[...done].sort((a,b)=>String(b.closed).localeCompare(String(a.closed))).map(i=>card(i,i.repo,true,showRepo)):[],note});
-  return `<div class="board">${cols.map(x=>`<div class="kcol" data-kcol="${x.k}"><h4>${x.l} <small class="pill">${x.h.length}</small></h4><div class="kbody">${x.h.join("")||`<p class="hint">${x.note||(x.k==="done"?"No closed issues.":"Drag an issue here, or change its status.")}</p>`}</div></div>`).join("")}</div>`;
+  return `<div class="board">${cols.map(x=>{const shown=x.h.slice(0,BCAP),rest=x.h.length-shown.length;return `<div class="kcol" data-kcol="${x.k}"><h4>${x.l} <small class="pill">${x.h.length}</small></h4><div class="kbody">${shown.join("")||`<p class="hint">${x.note||(x.k==="done"?"No closed issues.":"Drag an issue here, or change its status.")}</p>`}${rest>0?`<button type="button" class="lnk boardmore" data-view="list">Show all ${x.h.length} in the list</button>`:""}</div></div>`}).join("")}</div>`;
 }
 async function moveCard(repo,n,done,col){
   if(done&&col==="done")return;
@@ -1978,7 +2013,7 @@ document.addEventListener("dragover",e=>{const c=dragK&&e.target.closest?.(".kco
 document.addEventListener("drop",e=>{const c=dragK&&e.target.closest?.(".kcol");if(!c)return;e.preventDefault();const d=dragK;dragK=null;moveCard(d.repo,d.n,d.done,c.dataset.kcol)});
 const repoList=r=>sortL(r.issues.filter(match)).map(i=>issRow(i,r.full)).join("")||`<p class="hint">${r.open?"No issues match the filters.":"No open issues."}</p>`;
 function closedHTML(full){const c=closedC[full];if(!c)return'<p class="hint">Loading…</p>';if(c.err)return`<p class="hint">${esc(c.err)}</p>`;
-  return c.l.map(i=>`<div class="crow"><span class="t"><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a> <small>#${i.n}, ${i.reason==="not_planned"?"abandoned":"done"} ${ago(i.closed)}</small></span><button data-reopen="${i.n}" data-repo="${esc(full)}">Reopen</button></div>`).join("")||'<p class="hint">No closed issues.</p>'}
+  return c.l.map(i=>`<div class="crow"><span class="t"><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a> <small>#${i.n}, ${i.reason==="not_planned"?"abandoned":"done"} ${agoS(i.closed)}</small></span><button data-reopen="${i.n}" data-repo="${esc(full)}">Reopen</button></div>`).join("")||'<p class="hint">No closed issues.</p>'}
 async function loadClosed(full){const r=await fetch("/api/gh/closed?repo="+encodeURIComponent(full)).catch(()=>null),d=r?await r.json().catch(()=>null):null;
   closedC[full]=r?.ok?{l:d}:{err:"Could not read: "+(d?.message||"server unreachable")};const e=$("#closedL");if(e&&cur==="r:"+full)e.innerHTML=closedHTML(full);else if(db.ui.view[full]==="kanban"&&cur==="r:"+full)render()}
 
@@ -2134,9 +2169,9 @@ function agentsTag(i,repo){const l=jlink(repo,i.n);if(!l)return"";
 function agentsBox(full){if(!jv.instances.length)return"";const ok=agentsOK(),v=projAgents(full);
   const n=Object.entries(jv.links).filter(([k,l])=>k.startsWith(full+"#")&&!l.ended).length;
   return `<div class="box" id="agentsbox"><h3>Browsie${n?` <small class="pill" title="Issues assigned to Browsie right now">${n}</small>`:""}</h3>
-    ${ok.length?`<label class="hint" style="display:block;margin:0 0 6px">Suggested profile for this project's issues</label>
-    ${pkHTML([{v:"",l:"None: choose for each issue"},...profOpts(v)],v,{id:"agentsProj",cls:"block",title:"Suggested profile for this project's issues",label:"Suggested profile for this project's issues",cb:val=>{const f=cur.slice(2);if(val)db.ui.agents[f]=val;else delete db.ui.agents[f];save();toast(val?`Project Browsie profile: ${val.split(":")[1]}.`:"This project no longer has a default Browsie profile.");render()}})}
-    <p class="hint" style="margin:8px 0 0">Open an issue, then choose “Assign to Browsie”: an agent follows its description in a browser signed in to the profile's accounts.</p>`
+    ${ok.length?`<label class="hint" style="display:block;margin:0 0 6px">Default profile</label>
+    ${pkHTML([{v:"",l:"Choose per issue"},...profOpts(v)],v,{id:"agentsProj",cls:"block",title:"Default Browsie profile for this project's issues",label:"Default Browsie profile for this project's issues",cb:val=>{const f=cur.slice(2);if(val)db.ui.agents[f]=val;else delete db.ui.agents[f];save();toast(val?`Default Browsie profile: ${val.split(":")[1]}.`:"No default Browsie profile for this project.");render()}})}
+    <p class="hint" style="margin:8px 0 0">Used when an issue is assigned to Browsie.</p>`
     :jv.instances.some(o=>o.error)?`<p class="hint err-txt">${esc(jv.instances.filter(o=>o.error).map(o=>o.error).join(", "))}</p>`:""}
     ${jv.instances.filter(o=>o.paused).map(o=>`<p class="hint" style="margin:8px 0 0"><b>${esc(o.label)}</b> is paused: ${esc(o.paused)}. Its profiles are not offered.</p>`).join("")}</div>`}
 function agentsSt(){const st=$("#iAgentsSt"),l=editI&&jlink(editI.repo,editI.n);
@@ -2289,11 +2324,12 @@ function syncHint(res,how){
   if(!res)return '<span class="hint">Loading the calendar…</span>';
   if(res.enabled===false)return "";
   if(res.error||res.sync?.ok===false)return `<span class="hint" style="color:var(--danger)">Calendar unreachable for now (${esc(res.error||res.sync.error||"")}).</span>`;
-  return mobile()?'<span class="hint">Tap an event to edit it, “+ Event” to add one.</span>':`<span class="hint">${how||"Double-click a day to add an event, click an event to edit it, drag to move it."} <kbd>n</kbd> new event.</span>`;
+  return mobile()?'<span class="hint">Tap an event to edit it.</span>':`<span class="hint">${how||"Double-click a day to add one, click an event to edit it."} <kbd>n</kbd> new event.</span>`;
 }
 const rName=f=>f?f.split("/")[1]:"";
-const evSub=e=>[e.repo?rName(e.repo):"",e.cal,e.where].filter(Boolean).join(", ");
-const evRow=(e,lead)=>`<div class="erow" role="button" tabindex="0" data-x="${reg(e)}" style="--cc:${esc(e.color)}"><b>${lead??(evTime(e)||"All day")}</b><div>${esc(e.title)}<small>${esc(evSub(e))}</small></div></div>`;
+const calShort=c=>!c?"":c.startsWith("Automatic reminder")?"Reminder":c.startsWith("Automatic · feed")?"Feed":c==="Issue due date"?"Due date":c.startsWith("Handled by an automation")?"Automation":c.startsWith("Browsie run")?"Browsie":c.startsWith("Automation")?c.replace(/^Automation\W+/,"Automation, ").replace(", system timer",""):c;
+const evSub=e=>[e.repo?rName(e.repo):"",calShort(e.cal),e.where].filter(Boolean).join(", ");
+const evRow=(e,lead)=>`<div class="erow" role="button" tabindex="0" data-x="${reg(e)}" style="--cc:${esc(e.color)}" title="${esc([e.title,e.cal,e.where].filter(Boolean).join(", "))}"><b>${lead??(evTime(e)||"All day")}</b><div><span class="ert">${esc(e.title)}</span><small>${esc(evSub(e))}</small></div></div>`;
 function agendaSec(){
   const T=today(),res=getEvents(T,addDay(T,2));if(res?.enabled===false)return "";
   const day=k=>(res?.events||[]).filter(e=>!e.rt&&!isDone(e)&&evDay(e,k));
@@ -2352,11 +2388,11 @@ function renderCal(){if(location.hash!==calHash())history.replaceState(null,"",l
   ${days.slice(0,n).map(d=>dayCell(d,evs,d.getMonth()!==mo-1,T)).join("")}</div>
   <p>${syncHint(res)}</p>`;
 }
-function dayCell(d,evs,out,T){const k=ymd(d),ex=evs.filter(e=>evDay(e,k));
+function dayCell(d,evs,out,T){const k=ymd(d),ex=evs.filter(e=>evDay(e,k)),shown=ex.slice(0,4),more=ex.length-shown.length;
   return `<div class="day ${out?"out":""} ${k===T?"now":""} ${k<T?"past":""} ${ex.length?"":"nil"}" data-day="${k}"><button class="dn" data-dayv="${k}" title="View the day"><span class="nb">${d.getDate()}</span><span class="wd">${d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</span></button>
-    ${ex.map(e=>{const s0=evStart(e),cont=k!==s0&&d.getDay()!==1,tip=esc([e.cal,evTime(e),e.title,e.repo&&rName(e.repo),e.where].filter(Boolean).join(", "));
+    ${shown.map(e=>{const s0=evStart(e),cont=k!==s0&&d.getDay()!==1,tip=esc([e.cal,evTime(e),e.title,e.repo&&rName(e.repo),e.where].filter(Boolean).join(", "));
       return cont?`<div class="ext cont" role="button" tabindex="0" data-x="${reg(e)}" style="--cc:${esc(e.color)}" title="${tip}" aria-label="${esc(e.title)} (continued)"><span>${esc(e.title)}</span></div>`
-        :`<div class="ext${dn(e)} k-${e.src}" role="button" tabindex="0" data-x="${reg(e)}" ${e.rec||e.shared||e.ro?"":'draggable="true"'} style="--cc:${esc(e.color)}" title="${tip}">${evTime(e)?`<b>${evTime(e)}</b> `:""}${esc(e.title)}${e.repo&&!calRepo?` <i class="rp">${esc(rName(e.repo))}</i>`:""}</div>`}).join("")}</div>`}
+        :`<div class="ext${dn(e)} k-${e.src}" role="button" tabindex="0" data-x="${reg(e)}" ${e.rec||e.shared||e.ro?"":'draggable="true"'} style="--cc:${esc(e.color)}" title="${tip}">${evTime(e)?`<b>${evTime(e)}</b> `:""}${esc(e.title)}${e.repo&&!calRepo?` <i class="rp">${esc(rName(e.repo))}</i>`:""}</div>`}).join("")}${more>0?`<button type="button" class="ext more" data-dayv="${k}" title="Show all ${ex.length} events">+${more} more</button>`:""}</div>`}
 const HH=44;
 const multi=e=>e.allDay||evStart(e)!==addDay(evEnd(e),-1);
 function timeGrid(keys,evs){
@@ -2388,7 +2424,7 @@ function listRows(evs){
 function listRow(g,T,past){const e=past?g[g.length-1]:g[0],d=new Date(evStart(e)+"T12:00"),last=addDay(evEnd(e),-1),n=dDiff(past?last:evStart(e),T),multiD=last>evStart(e),can=e.href&&!e.rt;
   const when=evStart(e)<=T&&last>T?"until "+fdate(last):evStart(e)<T&&last===T?"last day":n===0?(evTime(e)||"Today"):n===1?"Tomorrow"+(evTime(e)?" "+evTime(e):""):d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})+(evTime(e)&&e.src!=="check"?" "+evTime(e):"")+(multiD?" → "+fdate(last):"");
   return `<div class="lrow k-${e.src}${dn(e)}" style="--cc:${esc(e.color)}">${can?`<button class="lck" data-evdone="${reg(e)}" data-hrefs="${esc(J((past?g:[e]).map(x=>[x.href,evStart(x),x.recId||""])))}" role="checkbox" aria-checked="${isDone(e)}" aria-label="${isDone(e)?"Mark as not done":"Mark as done"}: ${esc(e.title)}" title="${isDone(e)?"Mark as not done":"Mark as done"}">${isDone(e)?si("check"):""}</button>`:'<span class="lck none"></span>'}
-    <div class="lmain" role="button" tabindex="0" data-x="${reg(e)}"><span class="lt">${esc(e.title)}${g.length>1?` <em>${past?"x"+g.length:"repeats"}</em>`:""}</span><small>${esc([e.repo&&rName(e.repo),{deadline:"Deadline",check:"Claude check"}[e.src]||SRC[e.src][0],e.src==="fail"?e.cal:""].filter(Boolean).join(" · "))}</small></div>
+    <div class="lmain" role="button" tabindex="0" data-x="${reg(e)}" title="${esc([e.cal,e.where,e.note].filter(Boolean).join(", "))}"><span class="lt">${esc(e.title)}${g.length>1?` <em>${past?"x"+g.length:"repeats"}</em>`:""}</span><small>${esc([e.repo&&rName(e.repo),{deadline:"Deadline",check:"Claude check",fail:"Failed automation"}[e.src]||SRC[e.src][0]].filter(Boolean).join(", "))}</small></div>
     ${e.src==="check"&&can&&orig(e)!=="auto"&&!isDone(e)?`<button class="lrun" data-evrun="${reg(e)}" title="Opens a terminal here with Claude and this event's instructions">${si("spark")}Run</button>`:""}<b class="lw">${past&&n<0?(-n)+" day"+(n<-1?"s":"")+" late":when}</b></div>`}
 function renderList(){
   const T=today(),res=getEvents(addDay(T,-120)<CAL_SINCE?CAL_SINCE:addDay(T,-120),addDay(T,lFar?400:75)),all=(res?.events||[]).filter(e=>e.rt?evStart(e)===T:evEnd(e)>CAL_SINCE),vis=calFilt(all).filter(e=>!e.rt||e.src==="fail"||!calOff.has("auto"));
@@ -2400,7 +2436,7 @@ function renderList(){
   const fresh=g=>evEnd(g[g.length-1])>addDay(T,-7),recent=late.filter(fresh),old=late.filter(g=>!fresh(g));
   const overdue=late.length?`<section class="lsec late"><h3>Overdue <small>${late.length}</small></h3>${old.length?`<details class="lold" ${lOld?"open":""}><summary>Older than a week, ${old.length}</summary>${old.map(g=>listRow(g,T,true)).join("")}</details>`:""}${recent.map(g=>listRow(g,T,true)).join("")}</section>`:"";
   $("#main").innerHTML=calHead("Agenda",res,all)+`<div class="lst">${!res?syncHint(res):overdue+sec("Today",now,false,"Nothing for you today.")+sec("Next 7 days",wk,false,"Nothing in the next 7 days.")+sec("Later",later,false,"")+`<button class="ghost" data-lfar="1">${lFar?"Show the next 75 days only":"Show later than "+fdate(addDay(T,75))}</button>`+
-    (did.length?`<details class="lsec ldone" ${lDone?"open":""}><summary>Done, ${did.length}</summary>${did.map(e=>listRow([e],T,false)).join("")}</details>`:"")}</div><p>${res?syncHint(res,"Tick a line when it is done, click it to edit it."):""}</p>`;
+    (did.length?`<details class="lsec ldone" ${lDone?"open":""}><summary>Done, ${did.length}</summary>${did.map(e=>listRow([e],T,false)).join("")}</details>`:"")}</div><p>${res?syncHint(res,"Click a line to edit it, tick it when done."):""}</p>`;
   const dd=document.querySelector(".ldone");if(dd)dd.ontoggle=()=>{lDone=dd.open};
   const od=document.querySelector(".lold");if(od)od.ontoggle=()=>{lOld=od.open};
 }
@@ -2430,7 +2466,7 @@ function renderDay(){
   const d=new Date(k+"T12:00"),rel=k===T?"Today, ":k===addDay(T,1)?"Tomorrow, ":k===addDay(T,-1)?"Yesterday, ":"";
   const withNotes=evs.filter(e=>!e.rt&&(e.note||e.where));
   $("#main").innerHTML=calHead(rel+d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),res,all)+`
-  <div class="dayv">${!res?syncHint(res):!evs.length?`<p class="hint" style="margin:8px 2px">Nothing planned that day${calRepo?" for "+esc(rName(calRepo)):""}. Double-click in the grid to add an event.</p>`:""}
+  <div class="dayv">${!res?syncHint(res):!evs.length?`<p class="hint" style="margin:8px 2px">Nothing planned${calRepo?" for "+esc(rName(calRepo)):""}. Double-click in the grid to add one.</p>`:""}
   ${timeGrid([k],evs.filter(e=>!e.rt||e.rt.fail))}
   ${(()=>{const r=all.filter(e=>e.rt&&!e.rt.fail&&(!calRepo||sameRepo(e.repo,calRepo))),ko=r.filter(e=>/failed$/i.test(e.title)).length;return r.length?`<details class="lsec" ${calOff.has("auto")&&!ko?"":"open"}><summary>Automations, ${r.length}${ko?`, ${ko} failed`:""}</summary><div class="rtlist">${r.map(e=>evRow(e)).join("")}</div></details>`:""})()}
   ${withNotes.length?`<h3>Details</h3>${withNotes.map(e=>`<div class="dcard" role="button" tabindex="0" data-x="${reg(e)}" style="--cc:${esc(e.color)}"><b>${e.allDay?"All day":evTime(e)}</b><div><span class="dt">${esc(e.title)}</span><small>${esc(evSub(e))}</small>${e.note?`<p class="dnote">${linkify(esc(e.note))}</p>`:""}</div></div>`).join("")}`:""}</div>
@@ -2942,12 +2978,12 @@ function termBar(full){const l=repoTerms(full),sel=selOf(full),where=full?"in th
 function termView(r){
   if(termOK===null)return '<p class="hint">Connecting to the terminals…</p>';
   if(!r)return `<div class="termhost"><div class="tbar" id="tbar" role="tablist" aria-label="Terminals of all projects">${termBar("")}</div>
-    ${TS.length?'<div id="tslot" class="tscreens"></div>':`<div class="tempty"><p>No terminal open.</p><div><button type="button" class="pri ph" data-tmenu>Choose a project</button> <button type="button" class="pri" data-tnew="${CFG.agent}">Run ${AGENTN[CFG.agent]||"agent"}</button> <button type="button" data-tnew="shell">Open a terminal</button></div><p>It opens in ~/repos on this PC and keeps running when you close the page. For a project, open it, then its “Terminals” tab.</p></div>`}
+    ${TS.length?'<div id="tslot" class="tscreens"></div>':`<div class="tempty"><p>No terminal open.</p><div><button type="button" class="pri ph" data-tmenu>Choose a project</button> <button type="button" class="pri" data-tnew="${CFG.agent}">Run ${AGENTN[CFG.agent]||"agent"}</button> <button type="button" data-tnew="shell">Open a terminal</button></div><p>Runs in ~/repos on this PC and keeps going when you close the page.</p></div>`}
     ${TS.length?tkeysHtml()+tbandHtml(""):""}</div>`;
-  if(!r.local)return `<div class="termhost"><div class="tempty"><p>This project is not cloned on this PC: clone it to open a terminal there.</p><button type="button" class="pri" data-loc="clone" data-repo="${esc(r.full)}">Clone on this PC</button></div></div>`;
+  if(!r.local)return `<div class="termhost"><div class="tempty"><p>Not cloned on this PC yet.</p><button type="button" class="pri" data-loc="clone" data-repo="${esc(r.full)}">Clone on this PC</button></div></div>`;
   const l=repoTerms(r.full);
   return `<div class="termhost"><div class="tbar" id="tbar" role="tablist" aria-label="Terminals of the project">${termBar(r.full)}</div>
-    ${l.length?'<div id="tslot" class="tscreens"></div>':`<div class="tempty"><p>No terminal open on this project.</p><div><button type="button" class="pri" data-tnew="${CFG.agent}">Run ${AGENTN[CFG.agent]||"agent"}</button> <button type="button" data-tnew="shell">Open a terminal</button></div><p>It opens in the project folder on this PC and keeps running when you close the page.</p></div>`}
+    ${l.length?'<div id="tslot" class="tscreens"></div>':`<div class="tempty"><p>No terminal open on this project.</p><div><button type="button" class="pri" data-tnew="${CFG.agent}">Run ${AGENTN[CFG.agent]||"agent"}</button> <button type="button" data-tnew="shell">Open a terminal</button></div><p>Runs in the project folder on this PC and keeps going when you close the page.</p></div>`}
     ${l.length?tkeysHtml()+tbandHtml(r.full):""}</div>`}
 function tsize(){const h=document.querySelector(".termhost");if(!h)return;
   if(!matchMedia("(max-width:800px)").matches||isPhone()){h.style.height="";return}

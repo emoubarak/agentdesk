@@ -10,8 +10,8 @@ colors:
   border-hairline: { light: "rgba(20,20,20,0.075)", dark: "rgba(255,255,255,0.065)" }
   border-strong: { light: "rgba(20,20,20,0.13)", dark: "rgba(255,255,255,0.11)" }
   text-primary: { light: "#1c1c1e", dark: "#f2f2f2" }
-  text-secondary: { light: "#66666b", dark: "#9b9b9f" }
-  text-faint: { light: "#8a8a90", dark: "#76767a" }
+  text-secondary: { light: "#5f5f64", dark: "#a3a3a7" }
+  text-faint: { light: "#6c6c71", dark: "#8c8c91" }
   action-primary: { light: "#1a1a1a", dark: "#f0f0f0" }
   action-primary-ink: { light: "#ffffff", dark: "#141414" }
   accent: { light: "#0071e3", dark: "#2f8fff" }
@@ -62,3 +62,4 @@ A calm workbench: neutral chrome, dense but scannable rows, one place where colo
 - Zero Unicode glyph or emoji as a UI icon; zero native `<select>` or visible file input.
 - Zero uppercase + tracked eyebrows, zero weight 800/900, zero em-dash in UI copy, no "A · B · C" chains as design.
 - Zero card-in-card, zero colored left stripe, zero shadow on dark cards.
+- Text stays readable: muted and faint text are calibrated to at least 4.5:1 on canvas and card, both themes; nothing below 12 px.

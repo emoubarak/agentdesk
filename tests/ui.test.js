@@ -106,15 +106,15 @@ test("All issues: Needs you, status on every card, filters, hidden issues counte
   const main = p.d.querySelector("#main").textContent;
   assert.deepStrictEqual(p.errors, []);
   assert.match(main, /Needs you 3/);
-  assert.match(main, /Overdue or due within 7 days/);
+  assert.match(main, /Due within 7 days/);
   assert.match(main, /To review/);
   assert.match(main, /PRs with failing CI/);
   assert.match(main, /1 in hidden projects/);
-  assert.match(main, /Last 7 days: 1 closed/);
+  assert.match(main, /1 closed, \d+ created in 7 days/);
   const st = [...p.d.querySelectorAll("#res [data-grp=status]")].map(s => s.value);
   assert.deepStrictEqual(st.sort(), ["", "", "status:in-progress", "status:to-review"]);
   assert.ok(!/Backlog|Kanban/.test(p.d.body.textContent), "no jargon in the labels");
-  assert.match(main, /updated \d+ (min|h|days) ago|updated yesterday|updated just now/);
+  assert.match(main, /Updated (just now|\d+ (min|h|days)|yesterday)/);
   assert.ok(!p.d.body.textContent.includes("AGENCY-ACME"));
   const nav = p.d.querySelector("#views [data-go='@all']");
   assert.strictEqual(nav.querySelector("small.has").textContent, "3");
@@ -687,7 +687,7 @@ test("Terminals: device without access has no tab; project not cloned offers to 
   assert.ok(!p.d.querySelector('[data-go="@term"]'));
   const q = page({ hash: "#demo-user/cache/terminal", term: [] });
   await q.settle(); await q.settle();
-  assert.match(q.d.querySelector(".termhost").textContent, /not cloned on this PC/);
+  assert.match(q.d.querySelector(".termhost").textContent, /Not cloned on this PC/);
   assert.deepStrictEqual([p.errors, q.errors], [[], []]);
 });
 
