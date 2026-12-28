@@ -3994,6 +3994,7 @@ function talkMsg(data){
   let m;try{m=JSON.parse(data)}catch{return}
   if(m.type==="ready"){TALK.ready=true;TALK.st="on";if(TALK.ctx?.state==="suspended")TALK.ctx.resume().catch(()=>{});TALK.out?.resume().catch(()=>{});
     for(const b of TALK.q){try{TALK.ws?.send(b)}catch{}}TALK.q=[];talkPaint()}
+  else if(m.type==="reset"){talkBarge();TALK.ready=false;TALK.st="connecting";TALK.user="";TALK.bot="";TALK.tool="";TALK.busy=false;TALK.q=[];toast("New conversation");talkPaint()}
   else if(m.type==="user_delta"||m.type==="user_text"){TALK.user=m.text||"";talkPaint()}
   else if(m.type==="assistant_delta"){TALK.bot+=m.text||"";talkPaint()}
   else if(m.type==="assistant_done"){TALK.bot=m.text||TALK.bot;talkPaint()}

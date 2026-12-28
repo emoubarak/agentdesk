@@ -28,6 +28,7 @@ INSTRUCTIONS = """Tu es le contrôleur vocal des terminaux AgentDesk de l'utilis
 Chaque appel Talk est une nouvelle session sans mémoire : ne fais jamais référence à un échange, un appel ou un contexte précédent.
 Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement les outils ; n'invente jamais un identifiant, un état ou un résultat.
 - Pour lister les terminaux ouverts : list_terminals.
+- Si l'utilisateur dit « nouvelle conversation », « oublie tout », « repars de zéro » ou équivalent : appelle reset_conversation (une nouvelle session vierge s'ouvre sans raccrocher).
 - Pour lire l'état et la fin de l'écran d'un terminal : read_terminal.
 - Pour envoyer une instruction à un terminal existant : say_to_terminal.
 - Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Si aucune tâche n'est demandée (juste « ouvre un terminal opencode »), laisse prompt vide : le terminal s'ouvre prêt à l'emploi, n'invente pas de consigne. Le dossier se donne par le nom simple du projet : open_terminal retrouve le chemin tout seul, même dans une phrase comme « le projet AgentDesk » ou avec une petite erreur de transcription. Ne demande jamais le chemin exact du projet à l'utilisateur ; si un outil renvoie des projets proches, réessaie directement avec le bon nom (ou appelle list_projects). Si le modèle opencode est approximatif, appelle list_models pour trouver l'identifiant exact ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy.
@@ -39,6 +40,9 @@ Après un outil, confirme le résultat en une phrase. Ne lis jamais un identifia
 TOOLS = [
     {"type": "function", "function": {
         "name": "list_terminals", "description": "Liste tous les terminaux AgentDesk ouverts, avec leur id, projet, agent, état (busy/wait/done), nom et éventuelle demande en attente.",
+        "parameters": {"type": "object", "properties": {}, "required": []}}},
+    {"type": "function", "function": {
+        "name": "reset_conversation", "description": "Repart à zéro : ouvre une conversation vierge sans mémoire de l'échange en cours, sans raccrocher. À appeler quand l'utilisateur dit « nouvelle conversation », « oublie tout », « repars de zéro » ou équivalent.",
         "parameters": {"type": "object", "properties": {}, "required": []}}},
     {"type": "function", "function": {
         "name": "read_terminal", "description": "Lit l'état et les dernières lignes de l'écran d'un terminal.",
@@ -501,9 +505,26 @@ def _tool_models(args, ctx):
     return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models)
 
 
+def _tool_reset(args, ctx):
+    return _ok(reset=True)
+
+
 TOOL_FUNCS = {"list_terminals": _tool_list, "read_terminal": _tool_read, "say_to_terminal": _tool_say,
               "open_terminal": _tool_open, "focus_terminal": _tool_focus, "interrupt_terminal": _tool_interrupt,
-              "list_projects": _tool_projects, "list_models": _tool_models}
+              "list_projects": _tool_projects, "list_models": _tool_models, "reset_conversation": _tool_reset}
+
+
+_RESET_RE = re.compile(
+    r"^(?:bon )?(?:(?:nouvelle|nouveau) (?:conversation|session|sujet|chat)|reset|"
+    r"(?:on )?(?:recommence|repart|repars|remets?|recommence?ons) (?:a zero|de zero|du debut|a partir de zero)|"
+    r"oublie (?:tout|le contexte|ce qui precede|ce qu on a dit|ca)|"
+    r"efface (?:le |tout le )?contexte|remets? (?:a|le) zero|nouvelle conversation)$")
+
+
+def _reset_phrase(text):
+    s = re.sub(r"[^a-z0-9 ]+", " ", _deaccent(text))
+    s = re.sub(r"\s+", " ", s).strip()
+    return bool(_RESET_RE.match(s))
 
 
 class Context:
@@ -558,6 +579,7 @@ def bridge(page):
         SLOTS.release()
 
 
+
 def _bridge(page):
     ctx = Context(page)
     if not URL:
@@ -565,24 +587,58 @@ def _bridge(page):
         page.close()
         return
     try:
-        up = connect()
+        first = connect()
     except Exception as e:
         ctx.send_json({"type": "error", "message": f"Modèle vocal injoignable : {e}"})
         page.close()
         return
+    conn = {"up": first}
     stop, ready = threading.Event(), threading.Event()
     state = {"responding": False, "calls": [], "last_audio": 0.0}
 
     def up_send(obj):
+        u = conn["up"]
+        if not u:
+            return
         try:
-            up.send(json.dumps(obj, ensure_ascii=False).encode(), 1)
+            u.send(json.dumps(obj, ensure_ascii=False).encode(), 1)
         except Exception:
+            pass
+
+    def reconnect():
+        """Fresh model conversation, same page call: closes the old socket and opens a new session."""
+        ready.clear()
+        old = conn["up"]
+        conn["up"] = None
+        ctx.send_json({"type": "reset"})
+        try:
+            if old:
+                old.close()
+                old.cut()
+        except Exception:
+            pass
+        try:
+            u = connect()
+        except Exception as e:
+            ctx.send_json({"type": "error", "message": f"Modèle vocal injoignable : {e}"})
             stop.set()
+            return False
+        conn["up"] = u
+        return True
 
     def reader():
         try:
             while not stop.is_set():
-                op, data = up.recv()
+                u = conn["up"]
+                if not u:
+                    time.sleep(0.02)
+                    continue
+                try:
+                    op, data = u.recv()
+                except Exception:
+                    if stop.is_set():
+                        break
+                    raise
                 if op == 8:
                     break
                 if op != 1:
@@ -615,7 +671,12 @@ def _bridge(page):
                     preview = (ev.get("text") or "") + (ev.get("stash") or "")
                     ctx.send_json({"type": "user_delta", "text": preview})
                 elif t == "conversation.item.input_audio_transcription.completed":
-                    ctx.send_json({"type": "user_text", "text": ev.get("transcript", "")})
+                    text = ev.get("transcript", "")
+                    if _reset_phrase(text):
+                        if not reconnect():
+                            break
+                        continue
+                    ctx.send_json({"type": "user_text", "text": text})
                 elif t == "input_audio_buffer.speech_started":
                     ctx.send_json({"type": "speech_started"})
                 elif t == "response.created":
@@ -627,6 +688,7 @@ def _bridge(page):
                 elif t == "response.done":
                     state["responding"] = False
                     calls, state["calls"] = [c for c in state["calls"] if c], []
+                    reset_now = False
                     if calls:
                         for c in calls:
                             name = c.get("name", "")
@@ -643,8 +705,15 @@ def _bridge(page):
                             shown = ("failed" if not summary.get("ok") else
                                      f"{summary.get('count')} terminals" if "count" in summary else "done")
                             ctx.send_json({"type": "tool_result", "name": name, "ok": bool(summary.get("ok")), "summary": shown})
+                            if name == "reset_conversation":
+                                reset_now = True
+                                continue
                             up_send({"type": "conversation.item.create", "item": {
                                 "type": "function_call_output", "call_id": c.get("call_id", ""), "output": result}})
+                        if reset_now:
+                            if not reconnect():
+                                break
+                            continue
                         up_send({"type": "response.create"})
                     else:
                         ctx.send_json({"type": "done"})
@@ -658,20 +727,22 @@ def _bridge(page):
                 page.close()
             except Exception:
                 pass
+            u = conn.get("up")
             try:
-                up.cut()
+                if u:
+                    u.cut()
             except Exception:
                 pass
 
     def client():
         try:
-            if not ready.wait(12):
-                return
             while not stop.is_set():
                 op, data = page.recv()
                 if op == 8:
                     break
                 if op == 2:
+                    if not ready.is_set():
+                        continue
                     for i in range(0, len(data), 3200):
                         chunk = data[i:i + 3200]
                         if chunk:
@@ -682,6 +753,8 @@ def _bridge(page):
                     except ValueError:
                         continue
                     if m.get("type") == "text" and str(m.get("text") or "").strip():
+                        if not ready.is_set():
+                            continue
                         up_send({"type": "conversation.item.create", "item": {
                             "type": "message", "role": "user", "content": [{"type": "input_text", "text": str(m["text"])}]}})
                         up_send({"type": "response.create"})
@@ -689,12 +762,15 @@ def _bridge(page):
             pass
         finally:
             stop.set()
+            u = conn.get("up")
             try:
-                up.close()
+                if u:
+                    u.close()
             except Exception:
                 pass
             try:
-                up.cut()
+                if u:
+                    u.cut()
             except Exception:
                 pass
 
@@ -702,3 +778,4 @@ def _bridge(page):
     t = threading.Thread(target=client, daemon=True)
     t.start()
     t.join()
+

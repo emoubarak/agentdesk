@@ -156,6 +156,12 @@ class Tools(unittest.TestCase):
             self.assertEqual(got, "")
             self.assertIn("introuvable", err)
 
+    def test_reset_phrases(self):
+        for phrase in ("Nouvelle conversation.", "nouvelle conversation", "Oublie tout", "on repart de zéro", "recommence à zéro", "reset", "efface le contexte", "oublie ce qu'on a dit"):
+            self.assertTrue(talk._reset_phrase(phrase), phrase)
+        for phrase in ("ouvre un terminal", "liste mes terminaux", "recommence l'ouverture du terminal"):
+            self.assertFalse(talk._reset_phrase(phrase), phrase)
+
     def test_opencode_interactive_command(self):
         with mock.patch.object(talk.shutil, "which", return_value="/bin/opencode"):
             cmd = talk._opencode_interactive_cmd("", "opencode-go/deepseek-v4.1-flash")
