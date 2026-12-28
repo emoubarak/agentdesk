@@ -1066,7 +1066,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, b"{}")
 
     def _agents(self):
-        """Assign an issue to browser-agents, or stop its schedule."""
+        """Assign an issue to browsie, or stop its schedule."""
         d = self._json()
         if not isinstance(d, dict) or not github.REPO.match(str(d.get("repo", ""))) or type(d.get("n")) is not int:
             return self._msg(400, "invalid issue")
@@ -1081,11 +1081,11 @@ class Handler(BaseHTTPRequestHandler):
             if not i:
                 return self._msg(404, "issue not found in the last read (or the repo is read-only)")
             if not me or i.get("author") != me:
-                return self._msg(403, "only an issue you opened can be assigned to browser-agents")
+                return self._msg(403, "only an issue you opened can be assigned to browsie")
             now = GH.current(repo, n)
             by = sorted(now["by"] - {me})
             if by:
-                return self._msg(403, f"the title or description was last edited by {', '.join(by)}: check it and edit it yourself on GitHub before assigning it to browser-agents")
+                return self._msg(403, f"the title or description was last edited by {', '.join(by)}: check it and edit it yourself on GitHub before assigning it to browsie")
             if (now["title"], now["body"].replace("\r\n", "\n")) != (i["title"], (i.get("body") or "").replace("\r\n", "\n")):
                 return self._msg(409, "this issue changed on GitHub since the page read it: reload it, check it, then assign it")
             return self._send(200, json.dumps(agents.send(GH, {**i, "repo": repo, "private": r.get("private", True)}, d), ensure_ascii=False).encode())

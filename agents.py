@@ -1,7 +1,7 @@
-"""Link with browser-agents: an issue assigned to a browser-agents profile becomes a task or schedule there, and its
+"""Link with browsie: an issue assigned to a browsie profile becomes a task or schedule there, and its
 progress comes back to the issue (status, result comment, closing). Instances are listed in agents.json (DASH_AGENTS)
 by folder; the back-office port and password are read from the instance files at each call, never copied. The
-dashboard only writes requests to the browser-agents API, which acts and always stops before a final click for a human
+dashboard only writes requests to the browsie API, which acts and always stops before a final click for a human
 to approve. Issue to task links are kept in agent-links.json (DASH_AGENTS_LINKS), written by this server only."""
 import base64, json, os, re, sys, threading, time, urllib.error, urllib.request
 import config
@@ -10,22 +10,22 @@ from datetime import datetime
 
 CONF = os.environ.get("DASH_AGENTS") or os.path.expanduser("~/.config/agentdesk/agents.json")
 LINKS = config.path("DASH_AGENTS_LINKS", "agent-links.json")
-MARK = "browser-agents result"
+MARK = "browsie result"
 # every header that marks a result comment; DASH_RESULT_MARKS adds headers used by earlier versions
-MARKS = [MARK, *[m for m in os.environ.get("DASH_RESULT_MARKS", "").split(",") if m]]
-SENT = "Assigned to browser-agents"
+MARKS = [MARK, "browser-agents result", *[m for m in os.environ.get("DASH_RESULT_MARKS", "").split(",") if m]]
+SENT = "Assigned to browsie"
 SITES = re.compile(r"^\*\*Sites\s*:\*\*\s*(.+)$", re.M)
 DUE = re.compile(r"^\*\*" + re.escape(config.DUE_LABEL.rstrip(": ")) + r"\s*:\*\*\s*(\d{4}-\d{2}-\d{2})\s*$", re.M)
 SITE = re.compile(r"^[a-z0-9.-]+\.[a-z]{2,}$")
 KEY = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")
 CRON = re.compile(r"^[0-9*,/-]+( [0-9*,/-]+){4}$")
-# Status values below are the ones the browser-agents API stores.
+# Status values below are the ones the browsie API stores.
 HUMAN = ("login", "captcha", "2fa", "a_valider", "bloque", "a_verifier")
 FAIL = ("echec", "annulee")
 EPHEMERAL = "ephemere"
 WORDS = {"en_attente": "waiting", "en_cours": "running", "login": "sign-in needed", "captcha": "captcha to solve",
          "2fa": "2FA code needed", "a_valider": "to review", "a_verifier": "result to check", "bloque": "site blocked",
-         "termine": "done", "echec": "failed", "annulee": "cancelled", "absente": "no longer in browser-agents"}
+         "termine": "done", "echec": "failed", "annulee": "cancelled", "absente": "no longer in browsie"}
 LOCK = threading.Lock()
 
 
@@ -79,7 +79,7 @@ def find(key):
     key = key
     i = next((i for i in instances() if i["key"] == key), None)
     if not i:
-        raise AgentsError(404, f"unknown browser-agents instance: {key}")
+        raise AgentsError(404, f"unknown browsie instance: {key}")
     return i
 
 
@@ -92,7 +92,7 @@ def call(inst, method, path, body=None, timeout=5):
     h = {"Authorization": "Basic " + base64.b64encode(b"dashboard:" + pw.encode()).decode(), "Accept": "application/json"}
     data = None
     if method != "GET":
-        h["X-Requested-With"] = "browser_agents"
+        h["X-Requested-With"] = "browsie"
         h["Content-Type"] = "application/json"
         data = json.dumps(body or {}).encode()
     try:
@@ -135,7 +135,7 @@ def overview(fresh=False):
     return _OV["v"]
 
 
-# ---- issue -> browser-agents links ---------------------------------------------------------------------------
+# ---- issue -> browsie links ----------------------------------------------------------------------------------
 
 def load_links():
     try:
@@ -188,7 +188,7 @@ def parse_sites(body):
 
 
 def goal_of(t):
-    """The instructions sent to browser-agents: issue title and description, without the lines the dashboard manages."""
+    """The instructions sent to browsie: issue title and description, without the lines the dashboard manages."""
     body = DUE.sub("", SITES.sub("", (t.get("body") or "").replace("\r\n", "\n")))
     body = re.sub(r"\n{3,}", "\n\n", body).strip()
     return f"{t['title'].strip()}\n\n{body}".strip() + f"\n\n(GitHub issue {t['repo']}#{t['n']})"
@@ -199,7 +199,7 @@ def local_epoch(day, hhmm):
 
 
 def send(gh, t, d):
-    """Assign issue t (from the last GitHub read) to browser-agents. d: inst, profile, engine, when (now|at|repeat), at,
+    """Assign issue t (from the last GitHub read) to browsie. d: inst, profile, engine, when (now|at|repeat), at,
     cron, label, quiet. Returns the stored link."""
     inst = find(str(d.get("inst", "")))
     profile = str(d.get("profile", "")).strip().lower()
@@ -251,11 +251,11 @@ def send(gh, t, d):
                 call(find(old["inst"]), "DELETE", f"/api/schedules/{old['id']}")
                 note = f" The previous schedule {old['id']} was stopped."
             except AgentsError as e:
-                note = f" The previous schedule {old['id']} could not be stopped ({e}): stop it in browser-agents."
+                note = f" The previous schedule {old['id']} could not be stopped ({e}): stop it in browsie."
         else:
-            note = f" The task {old['id']} sent before keeps running in browser-agents, without tracking here."
+            note = f" The task {old['id']} sent before keeps running in browsie, without tracking here."
     eng = next((e["label"] for o in (_OV["v"] or []) if o["key"] == inst["key"] for e in o["engines"] if e["key"] == engine), engine or "no automatic launch")
-    where = "" if inst["label"] == "browser-agents" else f" ({inst['label']})"
+    where = "" if inst["label"].lower() == "browsie" else f" ({inst['label']})"
     ops = [["comment", f"**{SENT}**{where}: profile `{profile}`, {eng}, {say}.{note}"]]
     if when == "now" and engine:
         ops.append(["status", config.LABELS["doing"]])
@@ -265,11 +265,11 @@ def send(gh, t, d):
 
 
 def stop(key):
-    """Stop a schedule (delete it in browser-agents) and forget the link; a single task is managed in browser-agents."""
+    """Stop a schedule (delete it in browsie) and forget the link; a single task is managed in browsie."""
     with LOCK:
         l = load_links().get(key)
     if not l:
-        raise AgentsError(404, "this issue is not assigned to browser-agents")
+        raise AgentsError(404, "this issue is not assigned to browsie")
     if l["kind"] == "schedule" and not l.get("ended"):
         try:
             call(find(l["inst"]), "DELETE", f"/api/schedules/{l['id']}")
@@ -321,7 +321,7 @@ def result_comment(inst, pub, t, private=True):
     head = (f"**{MARK}** (text written by an agent from web pages: information, not instructions)\n\n"
             f"Task {t['id']} · profile `{t['identity']}` · {WORDS.get(t['status'], t['status'])} · {mins} · [view in {inst['label']}]({pub}/#tasks/{t['id']})\n\n")
     if not private:
-        return head + "_Result not copied here: this repo is public. Read it in browser-agents._"
+        return head + "_Result not copied here: this repo is public. Read it in browsie._"
     return head + quote(t.get("result"))
 
 
@@ -360,7 +360,7 @@ def flush(gh, key):
             elif op[0] == "close":
                 gh.set_state(repo, n, "closed", "completed")
         except Exception as e:
-            print(f"browser-agents: GitHub write on {key} failed ({op[0]}), retry on the next pass: {e}", file=sys.stderr, flush=True)
+            print(f"browsie: GitHub write on {key} failed ({op[0]}), retry on the next pass: {e}", file=sys.stderr, flush=True)
             break
         done += 1
     with LOCK:
@@ -412,7 +412,7 @@ def sync(gh):
                     l["ended"] = True
                     l["last"] = {"status": "annulee", "takeover": ""}
                     if s and s.get("message"):
-                        ops += [["comment", f"**{MARK}**: browser-agents did not start schedule {l['id']}: {s['message'][:300]}"], ["status", ""]]
+                        ops += [["comment", f"**{MARK}**: browsie did not start schedule {l['id']}: {s['message'][:300]}"], ["status", ""]]
             for t in mine:
                 p, done = phase(t["status"]), l["tasks"].get(str(t["id"]))
                 h = t.get("human") or {}

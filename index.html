@@ -753,7 +753,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 
 <dialog id="iDlg">
   <form method="dialog" id="iForm">
-    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a browser-agents profile, using the issue description as its instructions">🤖 Assign to browser-agents</button><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">✦ Assign to agent</button></span></div>
+    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">🤖 Assign to Browsie</button><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">✦ Assign to agent</button></span></div>
     <div id="iRepoBox"><label for="iRepo">Project</label><select id="iRepo"></select></div>
     <label for="iTitle">Title</label><input id="iTitle" required autocomplete="off">
     <div class="lbh"><label for="iBody">Description</label><div class="seg" id="iMode"><button type="button" data-md="edit" class="on">Write</button><button type="button" data-md="prev">Preview</button></div></div>
@@ -767,7 +767,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
     <p class="hint" id="iAutHint"></p>
     <div id="iAgentsBox" class="jvbox" hidden><div class="jvst" id="iAgentsSt" aria-live="polite"></div><div id="iAgentsForm" hidden>
       <div class="three">
-        <div><label for="jProf">browser-agents profile</label><select id="jProf"></select></div>
+        <div><label for="jProf">Browsie profile</label><select id="jProf"></select></div>
         <div><label for="jEng">Model that runs it</label><select id="jEng"></select></div>
         <div><label for="jWhen">When</label><select id="jWhen"><option value="now">Now</option><option value="at">On a date</option><option value="repeat">On a schedule</option></select></div>
         <div id="jAtBox"><label for="jAt">Date</label><input type="date" id="jAt"></div>
@@ -780,8 +780,8 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
       </div>
       <div class="three" id="jAtTBox" hidden><div><label for="jAtT">Time</label><select id="jAtT"></select></div></div>
       <label class="ck" style="margin-top:10px"><input type="checkbox" id="jQuiet"> Do not notify me on my phone</label>
-      <p class="hint">The issue description is used as the instructions. browser-agents stops before any final click (Publish, Send): you approve from Telegram or with “Take over”. To limit the sites visited, add a line <code>**Sites:** linkedin.com</code>.</p>
-      <div style="text-align:right;margin-top:8px"><button type="button" id="jCancel" class="ghost">Cancel</button> <button type="button" class="pri" id="jSend">Send to browser-agents</button></div>
+      <p class="hint">The issue description is used as the instructions. Browsie stops before any final click (Publish, Send): you approve from Telegram or with “Take over”. To limit the sites visited, add a line <code>**Sites:** linkedin.com</code>.</p>
+      <div style="text-align:right;margin-top:8px"><button type="button" id="jCancel" class="ghost">Cancel</button> <button type="button" class="pri" id="jSend">Send to Browsie</button></div>
     </div></div>
     <div id="iLblBox"><label for="iLblIn">Labels</label><div class="lbls" id="iLbls"></div></div>
     <div id="iCmtBox"><label>Comments <small class="hint" id="iCmtN"></small></label><div class="cmts" id="iCmts"></div>
@@ -1401,7 +1401,7 @@ function loopStatsOnly(){const d=LOOP.d,b=d?.loop;
 function loopProjectsOnly(){const d=LOOP.d;
   if(!d)return `<h3>Projects</h3>${LOOP.err?`<p class="hint">Could not be read: ${esc(LOOP.err)}</p>`:'<p class="hint">Loading…</p>'}`;
   const rs=visRepos().map(x=>x.r.full).map(f=>[f,loopOf(f)]).filter(([,s])=>s),on=rs.filter(([,s])=>s.on),off=rs.filter(([,s])=>!s.on);
-  const caps=s=>{const t=s.v.tools||{};return (t.graphify?'<span class="vtag cap" title="graphify code graph injected into fix brief">Graph</span>':"")+(t.ui_check?'<span class="vtag cap-ok" title="Automated UI / shots check enabled">UI</span>':"")+(t.browser_profile?`<span class="vtag cap" title="browser-agents profile: ${esc(t.browser_profile)}">Jev</span>`:"")};
+  const caps=s=>{const t=s.v.tools||{};return (t.graphify?'<span class="vtag cap" title="graphify code graph injected into fix brief">Graph</span>':"")+(t.ui_check?'<span class="vtag cap-ok" title="Automated UI / shots check enabled">UI</span>':"")+(t.browser_profile?`<span class="vtag cap" title="Browsie profile: ${esc(t.browser_profile)}">Browsie</span>`:"")};
   const row=([f,s])=>`<div class="lrow loop"><a href="#${esc(f)}">${esc(f)}</a><span class="vtag ${s.v.private===false?"pub":""}">${s.v.private===false?"Public":"Private"}</span>${caps(s)}<small title="${esc(s.why)}">${esc(s.why)}</small>${s.v.candidates?`<span class="pill">${s.v.candidates} next</span>`:""}${s.on&&!s.lock?`<input class="lbase" data-loop-base="${esc(f)}" value="${esc(s.base||"")}" placeholder="default" title="Target base branch (e.g. develop for MEP repos)">`:""}<select class="lmode m-${esc(s.mode)}" data-loop-mode="${esc(f)}" ${s.lock?"disabled":""} aria-label="Loop mode for ${esc(f)}"><option value="off" ${s.mode==="off"?"selected":""}>Off</option><option value="auto-merge" ${s.mode==="auto-merge"?"selected":""}>Auto-merge</option><option value="pr-only" ${s.mode==="pr-only"?"selected":""}>PR only (MEP)</option></select></div>`;
   return `<div class="lgrid2">
     <section class="daybox"><h3>In the loop <small class="pill" style="background:var(--okb);color:var(--ok)">${on.length}</small></h3>${on.map(row).join("")||'<p class="hint">None.</p>'}</section>
@@ -1412,7 +1412,7 @@ function loopSec(){const d=LOOP.d,b=d?.loop;
   if(!d)return `<h3>Agent loop</h3>${LOOP.err?`<p class="hint">Could not be read: ${esc(LOOP.err)} <button class="ghost" data-loopre>Retry</button></p>`:'<p class="hint">Loading…</p>'}`;
   const rs=visRepos().map(x=>x.r.full).map(f=>[f,loopOf(f)]).filter(([,s])=>s),on=rs.filter(([,s])=>s.on),off=rs.filter(([,s])=>!s.on),p=b.last_run,pr=b.prs||{};
   const t=x=>x?new Date(x).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"}):"–";
-  const caps=s=>{const t=s.v.tools||{};return (t.graphify?'<span class="vtag cap" title="graphify code graph injected into fix brief">Graph</span>':"")+(t.ui_check?'<span class="vtag cap-ok" title="Automated UI / shots check enabled">UI</span>':"")+(t.browser_profile?`<span class="vtag cap" title="browser-agents profile: ${esc(t.browser_profile)}">Jev</span>`:"")};
+  const caps=s=>{const t=s.v.tools||{};return (t.graphify?'<span class="vtag cap" title="graphify code graph injected into fix brief">Graph</span>':"")+(t.ui_check?'<span class="vtag cap-ok" title="Automated UI / shots check enabled">UI</span>':"")+(t.browser_profile?`<span class="vtag cap" title="Browsie profile: ${esc(t.browser_profile)}">Browsie</span>`:"")};
   const row=([f,s])=>`<div class="lrow loop"><a href="#${esc(f)}">${esc(f)}</a><span class="vtag ${s.v.private===false?"pub":""}">${s.v.private===false?"Public":"Private"}</span>${caps(s)}<small title="${esc(s.why)}">${esc(s.why)}</small>${s.v.candidates?`<span class="pill" title="Issues the agent will try next">${s.v.candidates} next</span>`:""}${s.on&&!s.lock?`<input class="lbase" data-loop-base="${esc(f)}" value="${esc(s.base||"")}" placeholder="default" title="Target base branch (e.g. develop for MEP repos)">`:""}<select class="lmode m-${esc(s.mode)}" data-loop-mode="${esc(f)}" ${s.lock?"disabled":""} aria-label="Loop mode for ${esc(f)}"><option value="off" ${s.mode==="off"?"selected":""}>Off</option><option value="auto-merge" ${s.mode==="auto-merge"?"selected":""}>Auto-merge</option><option value="pr-only" ${s.mode==="pr-only"?"selected":""}>PR only (MEP)</option></select></div>`;
   return `<h3>Agent loop <small class="pill" style="background:var(--okb);color:var(--ok)" title="Visible projects the loop works on">${on.length} active</small> <button type="button" class="ghost" data-loop-cfg style="margin-left:auto;font-size:12.5px">Models &amp; fallbacks…</button></h3>
   <div class="lstat"><span class="${p?.running?"run":""}" title="${p?.running?"Pass running since this time":"Last pass ended "+t(p?.ended)}"><b>${p?.running?"Running":t(p?.ended)}</b>${p?.running?"since "+t(p.started):"last pass"}</span>
@@ -1631,31 +1631,31 @@ const profName=v=>{const n=String(v).split(":")[1]||"";return n===EPH?"Ephemeral
 function profOpts(sel){const ins=agentsOK();let found=false;
   const h=ins.map(o=>{const os=o.profiles.map(p=>{const v=o.key+":"+p.name;if(v===sel)found=true;return `<option value="${esc(v)}" ${v===sel?"selected":""} title="${esc(p.notes)}">${esc(profName(v))}</option>`}).join("");
     return ins.length>1?`<optgroup label="${esc(o.label)}">${os}</optgroup>`:os}).join("");
-  return (sel&&!found?`<option value="${esc(sel)}" selected disabled>${esc(profName(sel))} (not found in browser-agents)</option>`:"")+h}
+  return (sel&&!found?`<option value="${esc(sel)}" selected disabled>${esc(profName(sel))} (not found in Browsie)</option>`:"")+h}
 function canAgents(repo,i){return !!(i&&agentsOK().length&&findRepo(repo)?.r.write!==false&&i.author===owners().find(o=>o.me)?.login)}
 function agentsTag(i,repo){const l=jlink(repo,i.n);if(!l)return"";
   const p=l.status==="planifiee"?"run":jPhase(l.status),rec=l.kind==="schedule"&&!l.ended;
-  const txt=`🤖 browser-agents · ${esc(l.word)}${rec&&l.status==="planifiee"?" · "+esc(l.when):""}`;
-  if(p==="human"&&l.takeover)return `<a class="tag jv human" href="${esc(l.takeover)}" target="_blank" rel="noopener" title="browser-agents is waiting for you${l.question?": "+esc(l.question):""}">${txt} · Take over ↗</a>`;
-  const tip=`Assigned to browser-agents, profile ${esc(profName(l.inst+":"+l.profile))}${l.kind==="schedule"?", "+esc(l.when):""}`;
-  return l.url?`<a class="tag jv ${p}" href="${esc(l.url)}" target="_blank" rel="noopener" title="${tip}. Opens the task in browser-agents.">${txt}</a>`:`<span class="tag jv ${p}" title="${tip}">${txt}</span>`}
+  const txt=`🤖 Browsie · ${esc(l.word)}${rec&&l.status==="planifiee"?" · "+esc(l.when):""}`;
+  if(p==="human"&&l.takeover)return `<a class="tag jv human" href="${esc(l.takeover)}" target="_blank" rel="noopener" title="Browsie is waiting for you${l.question?": "+esc(l.question):""}">${txt} · Take over ↗</a>`;
+  const tip=`Assigned to Browsie, profile ${esc(profName(l.inst+":"+l.profile))}${l.kind==="schedule"?", "+esc(l.when):""}`;
+  return l.url?`<a class="tag jv ${p}" href="${esc(l.url)}" target="_blank" rel="noopener" title="${tip}. Opens the task in Browsie.">${txt}</a>`:`<span class="tag jv ${p}" title="${tip}">${txt}</span>`}
 function agentsBox(full){if(!jv.instances.length)return"";const ok=agentsOK(),v=projAgents(full);
   const n=Object.entries(jv.links).filter(([k,l])=>k.startsWith(full+"#")&&!l.ended).length;
-  return `<div class="box" id="agentsbox"><h3>Browser agents${n?` <small class="pill" title="Issues assigned to browser-agents right now">${n}</small>`:""}</h3>
+  return `<div class="box" id="agentsbox"><h3>Browsie${n?` <small class="pill" title="Issues assigned to Browsie right now">${n}</small>`:""}</h3>
     ${ok.length?`<label for="agentsProj" class="hint" style="display:block;margin:0 0 6px">Suggested profile for this project's issues</label>
     <select id="agentsProj" style="width:100%"><option value="" ${v?"":"selected"}>None: choose for each issue</option>${profOpts(v)}</select>
-    <p class="hint" style="margin:8px 0 0">Open an issue, then choose “Assign to browser-agents”: an agent follows its description in a browser signed in to the profile's accounts.</p>`
+    <p class="hint" style="margin:8px 0 0">Open an issue, then choose “Assign to Browsie”: an agent follows its description in a browser signed in to the profile's accounts.</p>`
     :jv.instances.some(o=>o.error)?`<p class="hint" style="color:var(--danger)">${esc(jv.instances.filter(o=>o.error).map(o=>o.error).join(" · "))}</p>`:""}
     ${jv.instances.filter(o=>o.paused).map(o=>`<p class="hint" style="margin:8px 0 0"><b>${esc(o.label)}</b> is paused: ${esc(o.paused)}. Its profiles are not offered.</p>`).join("")}</div>`}
 function agentsSt(){const st=$("#iAgentsSt"),l=editI&&jlink(editI.repo,editI.n);
   if(!l)st.innerHTML="";
   else{const p=l.status==="planifiee"?"run":jPhase(l.status),nx=l.next&&!l.ended?new Date(l.next*1e3):null;
-    st.innerHTML=`<div>🤖 <b>${l.ended?"Last sent to browser-agents":"Assigned to browser-agents"}</b> · profile ${esc(profName(l.inst+":"+l.profile))} · ${esc(l.when)} · <span class="tag jv ${p}">${esc(l.word)}</span></div>
+    st.innerHTML=`<div>🤖 <b>${l.ended?"Last sent to Browsie":"Assigned to Browsie"}</b> · profile ${esc(profName(l.inst+":"+l.profile))} · ${esc(l.when)} · <span class="tag jv ${p}">${esc(l.word)}</span></div>
       ${nx?`<div class="hint">Next run: ${esc(nx.toLocaleString("en-GB",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",hour12:false}))}</div>`:""}
-      ${l.question&&p==="human"?`<div class="hint">browser-agents asks: ${esc(l.question)}</div>`:""}
-      <div class="acts">${p==="human"&&l.takeover?`<a class="btn pri" href="${esc(l.takeover)}" target="_blank" rel="noopener">Take over ↗</a>`:""}${l.url?`<a class="btn ghost" href="${esc(l.url)}" target="_blank" rel="noopener">View in browser-agents ↗</a>`:""}
+      ${l.question&&p==="human"?`<div class="hint">Browsie asks: ${esc(l.question)}</div>`:""}
+      <div class="acts">${p==="human"&&l.takeover?`<a class="btn pri" href="${esc(l.takeover)}" target="_blank" rel="noopener">Take over ↗</a>`:""}${l.url?`<a class="btn ghost" href="${esc(l.url)}" target="_blank" rel="noopener">View in Browsie ↗</a>`:""}
       ${l.kind==="schedule"&&!l.ended?`<button type="button" class="ghost danger" id="jStop">Stop the schedule</button>`:""}</div>`}
-  $("#iAgentsBox").hidden=!l&&$("#iAgentsForm").hidden;$("#iAgents").textContent=l&&!l.ended?"🤖 Assign to browser-agents again":"🤖 Assign to browser-agents";
+  $("#iAgentsBox").hidden=!l&&$("#iAgentsForm").hidden;$("#iAgents").textContent=l&&!l.ended?"🤖 Assign to Browsie again":"🤖 Assign to Browsie";
 }
 const DOW=[["1","Monday"],["2","Tuesday"],["3","Wednesday"],["4","Thursday"],["5","Friday"],["6","Saturday"],["0","Sunday"]];
 $("#jDow").innerHTML=DOW.map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
