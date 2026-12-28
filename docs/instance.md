@@ -36,6 +36,10 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | `DASH_SCRUB_PREFIXES`, `DASH_SCRUB_DIR` | | variables and PATH entries that must not reach a terminal |
 | `DASH_OPENER` | | command that opens links printed in a terminal |
 | `DASH_STT` | `ws://127.0.0.1:8093/...` | streaming transcription server for dictation |
+| `DASH_TALK_URL` | off | realtime voice model WebSocket for the Talk button (OpenAI-compatible, e.g. Qwen Omni Realtime `wss://<workspace>…/api-ws/v1/realtime?model=qwen3.8-omni-flash-realtime`); empty hides the button |
+| `DASH_TALK_VOICE` | `Tina` | voice of the spoken replies |
+| `DASH_TALK_KEY_FILE` | `$DASH_SECRETS/qwen-api-key` | API key file for the voice model (else `DASHSCOPE_API_KEY`) |
+| `DASH_TALK_DEFAULT_<HARNESS>_MODEL` | `opencode-go/deepseek-v4.1-flash` (opencode), `gemini-4-carbon-medium` (agy) | model used by `open_terminal` when the voice request names none |
 | `DASH_LIMIT_SCRIPT`, `DASH_RESUME_MESSAGE` | off | resume a terminal after a usage limit resets (script contract below) |
 | `DASH_AGENT_CHAIN` | | ordered fallbacks for tasks launched from outside the page (`term.py agy …`, e.g. alert repairs): `agy[:model[:thinking]]`, `opencode[:provider/model[#thinking]]` or a bare `provider/model[#thinking]` (OpenCode). An `agy` entry is skipped while its quota is exhausted (`agy usage`); an `opencode` entry is probed with one tiny `opencode run` and skipped when it does not answer. The first entry that answers opens the terminal (Antigravity interactive, thinking as `--effort`; OpenCode via `opencode run -m provider/model#thinking`); when none does, Antigravity opens as usual. Editable in the page (⚙ dialog, "Repair agents": per entry a harness select, a provider select for OpenCode, a model select and a thinking select, the model lists fed by `agy models` and `opencode models --standalone`), which rewrites this line of the settings file; a read-only file is shown but cannot be saved |
 | `DASH_SKILL_SUMMARIES` | | JSON file of skill summaries for the "/" menu |

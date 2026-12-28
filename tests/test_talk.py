@@ -1,0 +1,168 @@
+"""talk.py: voice control relay between the page and the realtime voice model (both faked)."""
+import base64, json, os, queue, sys, tempfile, threading, time, unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+try:
+    import talk  # noqa: E402
+except ImportError:
+    raise unittest.SkipTest("copy without voice control")
+
+
+class FakeWS:
+    def __init__(self, incoming=()):
+        self.q, self.sent, self.closed, self.heard = queue.Queue(), [], False, time.time()
+        for m in incoming:
+            self.q.put(m)
+
+    def recv(self):
+        m = self.q.get(timeout=5)
+        if m is None:
+            raise EOFError
+        return m
+
+    def send(self, data, op=2):
+        if not self.closed:
+            self.sent.append((op, data if isinstance(data, bytes) else data.encode()))
+
+    def close(self):
+        self.closed = True
+
+    def cut(self):
+        self.q.put(None)
+
+
+class FakeUp(FakeWS):
+    """Fake realtime model: replies session.updated to session.update and runs scripts on later events."""
+
+    def __init__(self, incoming=(), on=None):
+        super().__init__(incoming)
+        self.on = on or {}
+
+    def send(self, data, op=2):
+        super().send(data, op)
+        if op != 1:
+            return
+        try:
+            ev = json.loads(data)
+        except ValueError:
+            return
+        for item in self.on.get(ev.get("type"), []):
+            self.q.put((1, json.dumps(item).encode()))
+
+
+def msgs(ws):
+    return [json.loads(d) for op, d in ws.sent if op == 1]
+
+
+def wait_for(cond, timeout=3):
+    end = time.time() + timeout
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+class Relay(unittest.TestCase):
+    def run_bridge(self, up, page):
+        with mock.patch.object(talk, "connect", return_value=up), mock.patch.object(talk, "URL", "wss://example.test/rt?model=x"):
+            t = threading.Thread(target=talk.bridge, args=(page,))
+            t.start()
+            return t
+
+    def finish(self, t, page):
+        page.q.put(None)
+        t.join(5)
+        self.assertFalse(t.is_alive(), "the relay did not end")
+
+    def test_audio_forwarded_and_reply_played(self):
+        script = {"session.update": [
+            {"type": "session.updated"},
+            {"type": "response.audio.delta", "delta": base64.b64encode(b"\x01\x02\x03\x04").decode()},
+            {"type": "response.done"},
+        ]}
+        page, up = FakeWS(), None
+        up = FakeUp([(1, b'{"type":"session.created"}')], script)
+        t = self.run_bridge(up, page)
+        self.assertTrue(wait_for(lambda: any(op == 1 and json.loads(d).get("type") == "ready" for op, d in page.sent)))
+        page.q.put((2, b"\x10\x00" * 1600))
+        self.assertTrue(wait_for(lambda: any(op == 2 and d == b"\x01\x02\x03\x04" for op, d in page.sent)))
+        self.finish(t, page)
+        sent = msgs(up)
+        self.assertEqual(sent[0]["type"], "session.update")
+        self.assertIn("open_terminal", [x["function"]["name"] for x in sent[0]["session"]["tools"]])
+        self.assertEqual(sent[0]["session"]["turn_detection"]["type"], "server_vad")
+        app = [x for x in sent if x["type"] == "input_audio_buffer.append"]
+        self.assertEqual(base64.b64decode(app[0]["audio"]), b"\x10\x00" * 1600)
+        done = [json.loads(d) for op, d in page.sent if op == 1 and json.loads(d).get("type") == "done"]
+        self.assertTrue(done)
+
+    def test_tool_call_returns_result_and_focus(self):
+        tid = "t00000001"
+        rows = [{"id": tid, "repo": "x", "agent": "opencode", "kind": "opencode", "state": "busy", "name": "agent", "ask": False, "msg": "", "queue": []}]
+        script = {"session.update": [
+            {"type": "session.updated"},
+            {"type": "response.function_call_arguments.done", "name": "focus_terminal", "arguments": json.dumps({"terminal": tid}), "call_id": "call_1"},
+            {"type": "response.done"},
+        ], "response.create": [
+            {"type": "response.audio_transcript.delta", "delta": "C'est affiché."},
+            {"type": "response.audio_transcript.done", "transcript": "C'est affiché."},
+            {"type": "response.done"},
+        ]}
+        page = FakeWS()
+        up = FakeUp([(1, b'{"type":"session.created"}')], script)
+        with mock.patch.object(talk.term, "sessions", return_value=rows), mock.patch.object(talk.term, "find", side_effect=lambda x: next((r for r in rows if r["id"] == x), None)):
+            t = self.run_bridge(up, page)
+            self.assertTrue(wait_for(lambda: any(op == 1 and json.loads(d).get("type") == "focus" for op, d in page.sent)))
+            self.assertTrue(wait_for(lambda: any(op == 1 and json.loads(d).get("type") == "assistant_done" for op, d in page.sent)))
+            self.finish(t, page)
+        sent = msgs(up)
+        out = [x for x in sent if x.get("item", {}).get("type") == "function_call_output"]
+        self.assertEqual(len(out), 1)
+        self.assertEqual(json.loads(out[0]["item"]["output"])["ok"], True)
+        self.assertTrue(any(x["type"] == "response.create" for x in sent))
+        types = [json.loads(d)["type"] for op, d in page.sent if op == 1]
+        self.assertIn("tool_start", types)
+        self.assertIn("tool_result", types)
+        self.assertIn("focus", types)
+
+    def test_missing_settings_reports_error(self):
+        page = FakeWS()
+        with mock.patch.object(talk, "URL", ""):
+            talk.bridge(page)
+        self.assertEqual(json.loads(page.sent[0][1])["type"], "error")
+        self.assertTrue(page.closed)
+
+
+class Tools(unittest.TestCase):
+    def test_resolve_folder_absolute_and_ambiguous(self):
+        with tempfile.TemporaryDirectory() as d:
+            got, err = talk._resolve_folder(d)
+            self.assertEqual((got, err), (os.path.realpath(d), ""))
+
+    def test_pick_model_requires_exact_or_unique(self):
+        with mock.patch.object(talk, "_opencode_models", return_value=["opencode-go/deepseek-v4.1-flash", "opencode-go/deepseek-v4.1-flash-fast", "other"]):
+            self.assertEqual(talk._pick_model("opencode", "opencode-go/deepseek-v4.1-flash"), ("opencode-go/deepseek-v4.1-flash", ""))
+            self.assertEqual(talk._pick_model("opencode", "other"), ("other", ""))
+            m, err = talk._pick_model("opencode", "deepseek")
+            self.assertEqual(m, "")
+            self.assertIn("ambigu", err)
+            m, err = talk._pick_model("opencode", "nope")
+            self.assertEqual(m, "")
+            self.assertIn("inconnu", err)
+            self.assertEqual(talk._pick_model("opencode", "")[0], talk.DEFAULT_MODEL["opencode"])
+
+    def test_resolve_terminal_by_name_or_candidates(self):
+        rows = [{"id": "t00000001", "name": "widgets", "repo": "acme/widgets", "agent": "opencode", "kind": "opencode-auto", "state": "busy"}]
+        with mock.patch.object(talk.term, "sessions", return_value=rows), mock.patch.object(talk.term, "find", side_effect=lambda x: rows[0] if x == "t00000001" else None):
+            self.assertEqual(talk._resolve("widgets"), ("t00000001", ""))
+            self.assertEqual(talk._resolve("t00000001"), ("t00000001", ""))
+            self.assertEqual(talk._resolve("tffffffff")[0], "")
+        rows = [{"id": "t79e3608b", "name": "ba", "repo": "~/repos", "agent": "Antigravity", "kind": "agy-auto", "state": "busy"}]
+        with mock.patch.object(talk.term, "sessions", return_value=rows), mock.patch.object(talk.term, "find", side_effect=lambda x: rows[0] if x == "t79e3608b" else None):
+            self.assertEqual(talk._resolve("T79 3608B"), ("t79e3608b", ""))
+
+
+if __name__ == "__main__":
+    unittest.main()

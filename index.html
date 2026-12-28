@@ -1262,6 +1262,29 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 .ricrow .pick{width:190px;max-width:44%;min-height:30px;font-size:12.5px}
 #ricQ{margin:0 0 8px}
 @media(max-width:520px){.ricrow{flex-wrap:wrap}.ricrow .pick{width:100%;max-width:none;flex:1 1 100%}}
+/* voice control */
+.tbar .talkbar{display:flex;align-items:center;gap:5px;color:var(--th-mut)}
+.tbar .talkbar svg.i{width:14px;height:14px}
+.tbar .talkbar.on{background:var(--th-bad)!important;color:var(--th-bg)!important;font-weight:600}
+#talkPanel{position:fixed;right:16px;bottom:16px;z-index:80;width:min(360px,calc(100vw - 24px));background:var(--menu);color:var(--text);border-radius:var(--r);box-shadow:var(--menu-sh);padding:10px 12px 11px;font-size:13px}
+#talkPanel[hidden]{display:none}
+.tkHead{display:flex;align-items:center;gap:7px}
+.tkHead b{font-size:13px}
+.tkHead span{color:var(--muted);font-size:12px;flex:1;min-width:0}
+.tkDot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none;animation:tpulse 1.4s ease-in-out infinite}
+.tkDot.conn{background:var(--warn)}
+.tkBtn{background:transparent;border:0;color:var(--muted);font-size:12px;font-weight:500;padding:4px 7px;min-height:26px;border-radius:var(--r-s);cursor:pointer}
+.tkBtn:hover{background:var(--bg2);color:var(--text)}
+.tkLine{display:flex;gap:7px;margin-top:7px;line-height:1.4}
+.tkLine b{flex:none;width:42px;color:var(--muted);font-size:11.5px;font-weight:600;padding-top:1px}
+.tkLine span{min-width:0;overflow-wrap:anywhere}
+.tkLine.tkTool span{color:var(--muted);font-size:12px}
+@media(max-width:800px),(max-device-height:500px) and (pointer:coarse){
+  .tbar .talkbar{width:44px;min-height:44px;padding:0;justify-content:center;background:var(--th-surf2);color:var(--th-fg);border-radius:12px}
+  .tbar .talkbar .lb{display:none}
+  .tbar .talkbar svg.i{width:18px;height:18px}
+  #talkPanel{right:12px;bottom:calc(68px + env(safe-area-inset-bottom))}
+}
 </style>
 </head>
 <body>
@@ -1281,6 +1304,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 </aside>
 <button id="sideShow" aria-controls="side" aria-expanded="false"></button>
 <main id="main"></main>
+<div id="talkPanel" hidden role="region" aria-label="Voice control"></div>
 
 <dialog id="iDlg">
   <form method="dialog" id="iForm">
@@ -3275,7 +3299,7 @@ function termBar(full){const l=repoTerms(full),sel=selOf(full),where=full?"in th
   const c=l.find(s=>s.id===sel),w=l.filter(s=>s.id!==sel&&s.state==="wait").length;
   return `<button type="button" class="tcur" data-tlist aria-haspopup="dialog" aria-label="${c?esc(termName(c,repoTerms(c.repo)))+", ":""}${l.length} terminals open: show the list">${c?ricT(c.repo,"ri-t")+tdot(tstate(c),tWho(c))+`<b>${esc(termName(c,repoTerms(c.repo)))}</b>`+hostTag(c):"<b>Terminals</b>"}${si("chev")}${l.length>1?`<small class="${w?"wait":""}" title="${w?w+" waiting for you":l.length+" open"}">${w?w+" waiting":l.length}</small>`:""}</button><div class="ttabs">`+l.map(s=>{const n=esc(termName(s,repoTerms(s.repo)));return `<div class="tab ${s.id===sel?"on":""}" role="tab" tabindex="0" draggable="true" aria-selected="${s.id===sel}" data-tsel="${s.id}" title="${esc(tProj(s)+termText(s))}${s.host===RID?`. Runs on ${RL}`:""}. Drag to move it, double-click (or F2) to rename it. On the PC: tmux -L dashboard attach -t ${s.id}">${ricT(s.repo,"ri-t")}${tdot(tstate(s),tWho(s))}<span>${n}</span>${hostTag(s)}<button type="button" class="tx ${armKill===s.id?"sure":""}" data-tkill="${s.id}" aria-label="Close ${n}" title="Close this terminal: whatever runs in it will stop">${armKill===s.id?"Close?":si("x")}</button></div>`}).join("")+`</div>`
     +`<div class="tctl"><div class="tctlr"><span class="ph">${tviewSeg(sel)}</span><button type="button" class="tadd tnew" data-tmenu aria-haspopup="menu" aria-expanded="${!!$("#tmenu")}" aria-label="Open a new terminal ${where}" title="Open a new terminal ${where}">${si("plus")}<span class="lb">New</span>${si("chev")}</button>`
-    +`${notifBtn()}</div></div>`}
+    +`${notifBtn()}${talkBarBtn()}</div></div>`}
 function termView(r){
   if(termOK===null)return '<p class="hint">Connecting to the terminals…</p>';
   if(!r)return `<div class="termhost"><div class="tbar" id="tbar" role="tablist" aria-label="Terminals of all projects">${termBar("")}</div>
@@ -3643,7 +3667,7 @@ function termInit(){
     es.onerror=()=>{if(!esRetry&&!document.hidden)esRetry=setTimeout(()=>{esRetry=0;if(!document.hidden&&es?.readyState!==1)esOpen()},5000)}};
   const startTerm=()=>fetch("/api/term",{cache:"no-store",signal:AbortSignal.timeout?.(15000)}).then(r=>r.status===403?{denied:true}:r.ok?r.json():Promise.reject(new Error("http "+r.status))).then(d=>{
     if(d?.denied){termOK=false;return render()}
-    termOK=true;sttOK=d.stt!==false;termHttps=d.https||"";TS=d.sessions;paintTerm();loadHosts();chatPrune();esOpen();
+    termOK=true;sttOK=d.stt!==false;talkOK=d.talk!==false;termHttps=d.https||"";TS=d.sessions;paintTerm();loadHosts();chatPrune();talkPaint();esOpen();
     document.addEventListener("visibilitychange",()=>{if(document.hidden)gone=Date.now();else if(gone&&Date.now()-gone>15000)esOpen()});
     addEventListener("online",esOpen)})
   .catch(()=>{setTimeout(()=>{if(termOK===null)startTerm()},5000)});
@@ -3935,6 +3959,79 @@ if(onTerm&&Object.values(tView).includes("chat"))loadMd().catch(()=>{});
 const firstGH=onTerm?new Promise(r=>setTimeout(()=>loadGH().then(r,r),900)):loadGH();loadAgents();loadCU();termInit();
 fetch("/api/data",{cache:"no-store"}).then(r=>r.json()).then(async d=>{db=d;norm();base=J(db.ui);let c;try{c=localStorage.cur}catch{}cur=location.hash?fromHash():c&&(c==="@cal"||c==="@push"||c==="@term"||c.startsWith("r:")||c.startsWith("o:"))?c:"@all";
   if(cur!=="@term")await Promise.race([firstGH,new Promise(r=>setTimeout(r,1500))]);ready=true;render()});
+
+// Voice control: one session for all the terminals (navigate, read, say, open with harness + model).
+let talkOK=true;
+const TALK={st:"",ws:null,ctx:null,out:null,stream:null,node:null,q:[],ready:false,muted:false,next:0,sources:new Set(),user:"",bot:"",tool:"",busy:false};
+function talkBarBtn(){if(!termOK||!talkOK)return "";const on=!!TALK.st;
+  const tip=on?"Voice control is on: click to hang up":"Voice control: talk to your terminals, switch tabs, delegate to a new terminal";
+  return `<button type="button" class="tadd talkbar${on?" on":""}" data-talk aria-pressed="${on}" title="${tip}" aria-label="${tip}">${si("mic")}<span class="lb">${on?"Hang up":"Talk"}</span></button>`}
+function talkBarge(){for(const s of TALK.sources){try{s.stop()}catch{}}TALK.sources.clear();TALK.next=0}
+function talkPlay(ab){const ctx=TALK.out;if(!ctx)return;const i16=new Int16Array(ab),n=i16.length;if(!n)return;
+  if(ctx.state==="suspended")ctx.resume().catch(()=>{});
+  const buf=ctx.createBuffer(1,n,24000),ch=buf.getChannelData(0);for(let i=0;i<n;i++)ch[i]=i16[i]/32768;
+  const src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);
+  const t=Math.max(ctx.currentTime+.03,TALK.next||0);src.start(t);TALK.next=t+n/24000;TALK.sources.add(src);src.onended=()=>TALK.sources.delete(src)}
+function talkFocus(id){const show=()=>{const s=TS.find(x=>x.id===id);openTerm(s?.repo||TERM_HOME,id)};
+  if(TS.some(x=>x.id===id))show();else setTimeout(show,350)}
+function talkPaint(){
+  const p=$("#talkPanel");
+  if(p){p.hidden=!TALK.st;if(TALK.st){const st=TALK.busy?"Working…":TALK.st==="connecting"?"Connecting…":"Listening";
+    p.innerHTML=`<div class="tkHead"><i class="tkDot${TALK.st==="connecting"?" conn":""}"></i><b>Talk</b><span>${esc(st)}</span><button type="button" class="tkBtn" data-talk-mute>${TALK.muted?"Unmute":"Mute"}</button><button type="button" class="tkBtn" data-talk-end>End</button></div>`
+      +(TALK.user?`<div class="tkLine"><b>You</b><span>${esc(TALK.user)}</span></div>`:"")
+      +(TALK.tool?`<div class="tkLine tkTool"><b>Tool</b><span>${esc(TALK.tool)}</span></div>`:"")
+      +(TALK.bot?`<div class="tkLine"><b>Agent</b><span>${esc(TALK.bot)}</span></div>`:"")}}
+  for(const b of document.querySelectorAll("[data-talk]")){const on=!!TALK.st;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));
+    const lb=b.querySelector(".lb");if(lb)lb.textContent=on?"Hang up":"Talk"}
+}
+function talkMsg(data){
+  if(data instanceof ArrayBuffer){talkPlay(data);return}
+  let m;try{m=JSON.parse(data)}catch{return}
+  if(m.type==="ready"){TALK.ready=true;TALK.st="on";if(TALK.ctx?.state==="suspended")TALK.ctx.resume().catch(()=>{});TALK.out?.resume().catch(()=>{});
+    for(const b of TALK.q){try{TALK.ws?.send(b)}catch{}}TALK.q=[];talkPaint()}
+  else if(m.type==="user_delta"||m.type==="user_text"){TALK.user=m.text||"";talkPaint()}
+  else if(m.type==="assistant_delta"){TALK.bot+=m.text||"";talkPaint()}
+  else if(m.type==="assistant_done"){TALK.bot=m.text||TALK.bot;talkPaint()}
+  else if(m.type==="responding"){TALK.busy=true;TALK.bot="";talkPaint()}
+  else if(m.type==="speech_started"){talkBarge();TALK.busy=false;TALK.bot="";talkPaint()}
+  else if(m.type==="tool_start"){const n={list_terminals:"Listing terminals",read_terminal:"Reading terminal",say_to_terminal:"Sending to terminal",open_terminal:"Opening a terminal",focus_terminal:"Showing a terminal",interrupt_terminal:"Interrupting",list_models:"Finding a model"}[m.name]||m.name;
+    TALK.tool=n+(m.args?.terminal?` · ${m.args.terminal}`:"");TALK.busy=true;talkPaint()}
+  else if(m.type==="tool_result"){TALK.tool=`${TALK.tool||m.name} · ${m.summary||(m.ok?"done":"failed")}`;TALK.busy=false;talkPaint()}
+  else if(m.type==="focus")talkFocus(m.id);
+  else if(m.type==="done"){TALK.busy=false;talkPaint()}
+  else if(m.type==="error"){toast(m.message||"Voice control error");TALK.tool=m.message||"error";talkPaint()}
+}
+function talkStop(){const ws=TALK.ws;TALK.ws=null;TALK.st="";TALK.ready=false;TALK.busy=false;TALK.q=[];
+  try{ws?.close()}catch{}
+  try{TALK.stream?.getTracks().forEach(x=>x.stop())}catch{}
+  try{TALK.ctx?.close()}catch{}
+  try{TALK.out?.close()}catch{}
+  talkBarge();TALK.stream=TALK.ctx=TALK.out=TALK.node=null;talkPaint()}
+async function talkStart(){
+  if(TALK.st)return;
+  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode){toast("Voice control needs the dashboard’s https address (browser microphone)");return}
+  TALK.st="connecting";TALK.user="";TALK.bot="";TALK.tool="";TALK.busy=false;TALK.q=[];TALK.ready=false;TALK.muted=false;
+  try{TALK.out=new (window.AudioContext||window.webkitAudioContext)()}catch{TALK.out=null}
+  talkPaint();
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){talkStop();toast(e.name==="NotAllowedError"?"Microphone refused: allow it for the dashboard":"Microphone unavailable: "+e.message);return}
+  TALK.stream=stream;
+  try{const ctx=new AudioContext({sampleRate:16000});TALK.ctx=ctx;
+    const url=URL.createObjectURL(new Blob([PCM16],{type:"text/javascript"}));await ctx.audioWorklet.addModule(url);URL.revokeObjectURL(url);
+    const src=ctx.createMediaStreamSource(stream),node=new AudioWorkletNode(ctx,"pcm16");src.connect(node);
+    node.port.onmessage=e=>{if(!TALK.st)return;if(TALK.ws?.readyState===1&&TALK.ready&&!TALK.muted)TALK.ws.send(e.data);else if(TALK.q.length<100)TALK.q.push(e.data)};
+    TALK.node=node;if(ctx.state==="suspended")await ctx.resume()}
+  catch(e){talkStop();toast("Voice control failed: "+e.message);return}
+  const ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/api/term/talk`);ws.binaryType="arraybuffer";TALK.ws=ws;
+  ws.onmessage=e=>talkMsg(e.data);
+  ws.onclose=()=>{if(TALK.ws===ws&&TALK.st)talkStop()};
+  ws.onerror=()=>{if(TALK.ws===ws&&TALK.st==="connecting"){toast("Voice control: the dashboard is not responding.");talkStop()}}
+}
+document.addEventListener("click",e=>{const t=e.target.closest?.("[data-talk],[data-talk-end],[data-talk-mute]");if(!t)return;
+  if(t.matches("[data-talk]")){if(TALK.st)talkStop();else talkStart()}
+  else if(t.matches("[data-talk-end]"))talkStop();
+  else if(t.matches("[data-talk-mute]")){TALK.muted=!TALK.muted;if(TALK.stream)TALK.stream.getAudioTracks().forEach(x=>x.enabled=!TALK.muted);talkPaint()}});
 </script>
 </body>
 </html>

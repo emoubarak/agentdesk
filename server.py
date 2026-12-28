@@ -11,6 +11,10 @@ try:
     import stt
 except ImportError:
     stt = None
+try:
+    import talk
+except ImportError:
+    talk = None
 import datetime as dt
 
 DIR = os.path.dirname(os.path.abspath(__file__))
@@ -634,7 +638,7 @@ class Handler(BaseHTTPRequestHandler):
                 https = os.environ.get("DASH_HTTPS") or "https://" + tailnet()["Self"]["DNSName"].rstrip(".") + ":8443"
             except Exception:
                 https = ""
-            return self._send(200, json.dumps({"sessions": term.sessions(), "sock": term.SOCK, "https": https, "stt": bool(stt)}, ensure_ascii=False).encode())
+            return self._send(200, json.dumps({"sessions": term.sessions(), "sock": term.SOCK, "https": https, "stt": bool(stt), "talk": bool(talk)}, ensure_ascii=False).encode())
         if path == "/api/term/hosts":
             return self._send(200, json.dumps(term.hosts_info(), ensure_ascii=False).encode())
         if path == "/api/term/chat":
@@ -695,6 +699,16 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
             self.close_connection = True
             return stt.bridge(term.WS(self.rfile, self.wfile, self.connection))
+        if path == "/api/term/talk":
+            if not talk:
+                return self._msg(404, "voice control is not installed here")
+            if self.headers.get("Upgrade", "").lower() != "websocket" or not self.headers.get("Origin"):
+                return self._msg(400, "voice control: WebSocket expected")
+            self.wfile.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                              f"Sec-WebSocket-Accept: {term.accept_key(self.headers.get('Sec-WebSocket-Key', ''))}\r\n\r\n").encode())
+            self.wfile.flush()
+            self.close_connection = True
+            return talk.bridge(term.WS(self.rfile, self.wfile, self.connection))
         return self._send(404, b"{}")
 
     def _term_events(self, page="", notif=False):

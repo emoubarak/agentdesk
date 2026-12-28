@@ -1,0 +1,607 @@
+"""Voice control of the dashboard's terminals through a realtime voice model (Qwen Omni Realtime over an
+OpenAI-compatible WebSocket). The page sends microphone audio (16 kHz PCM16, binary frames); this relay opens the
+model session, exposes the terminal tools below, plays the spoken reply back as 24 kHz PCM (binary frames) and sends
+control events as JSON: ready, user_delta/user_text, assistant_delta, tool_start/tool_result, focus, speech_started,
+done, error.
+
+Settings: DASH_TALK_URL (required, e.g. wss://<workspace>.ap-southeast-1.maas.aliyuncs.com/api-ws/v1/realtime?model=qwen3.8-omni-flash-realtime),
+DASH_TALK_VOICE (default Tina), DASH_TALK_KEY_FILE or DASHSCOPE_API_KEY, DASH_TALK_DEFAULT_<HARNESS>_MODEL.
+"""
+import base64, difflib, json, os, re, secrets, shutil, socket, ssl, struct, subprocess, threading, time, urllib.parse
+
+import config, term
+
+URL = os.environ.get("DASH_TALK_URL", "")
+VOICE = os.environ.get("DASH_TALK_VOICE", "Tina")
+DEFAULT_MODEL = {
+    "opencode": os.environ.get("DASH_TALK_DEFAULT_OPENCODE_MODEL", "opencode-go/deepseek-v4.1-flash"),
+    "agy": os.environ.get("DASH_TALK_DEFAULT_AGY_MODEL", "gemini-4-carbon-medium"),
+    "claude": os.environ.get("DASH_TALK_DEFAULT_CLAUDE_MODEL", ""),
+}
+SLOTS = threading.BoundedSemaphore(2)
+ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)")
+EDITORS = ("shell", "opencode", "opencode-auto", "claude", "claude-ask", "pi", "agy", "agy-auto")
+HARNESSES = {"opencode": "opencode", "open code": "opencode", "claude": "claude", "claude code": "claude",
+             "agy": "agy", "antigravity": "agy", "gemini": "agy"}
+
+INSTRUCTIONS = """Tu es le contrôleur vocal des terminaux AgentDesk de l'utilisateur. Réponds toujours en français, une phrase courte et directe.
+Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement les outils ; n'invente jamais un identifiant, un état ou un résultat.
+- Pour lister les terminaux ouverts : list_terminals.
+- Pour lire l'état et la fin de l'écran d'un terminal : read_terminal.
+- Pour envoyer une instruction à un terminal existant : say_to_terminal.
+- Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Si le modèle opencode est approximatif, appelle list_models pour trouver l'identifiant exact ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy.
+- Pour afficher un terminal à l'écran : focus_terminal.
+- Pour interrompre un terminal : interrupt_terminal, seulement si l'utilisateur le demande.
+- Si plusieurs terminaux correspondent ou si le dossier/harness est ambigu, nomme brièvement les choix et demande lequel.
+Après un outil, confirme le résultat en une phrase. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande."""
+
+TOOLS = [
+    {"type": "function", "function": {
+        "name": "list_terminals", "description": "Liste tous les terminaux AgentDesk ouverts, avec leur id, projet, agent, état (busy/wait/done), nom et éventuelle demande en attente.",
+        "parameters": {"type": "object", "properties": {}, "required": []}}},
+    {"type": "function", "function": {
+        "name": "read_terminal", "description": "Lit l'état et les dernières lignes de l'écran d'un terminal.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant du terminal (ex. t1a2b3c4) ou son nom."},
+            "lines": {"type": "integer", "description": "Nombre de lignes à lire, 25 par défaut."}},
+            "required": ["terminal"]}}},
+    {"type": "function", "function": {
+        "name": "say_to_terminal", "description": "Envoie un message ou une instruction à un terminal agent déjà ouvert (opencode, claude, agy).",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "message": {"type": "string", "description": "Message à envoyer, dans la langue de l'utilisateur."}},
+            "required": ["terminal", "message"]}}},
+    {"type": "function", "function": {
+        "name": "open_terminal", "description": "Ouvre un nouveau terminal AgentDesk et lui donne une instruction initiale, avec le harness et le modèle demandés.",
+        "parameters": {"type": "object", "properties": {
+            "harness": {"type": "string", "enum": ["opencode", "claude", "agy"], "description": "Harness de l'agent : opencode, claude ou agy (Antigravity)."},
+            "folder": {"type": "string", "description": "Dossier de travail : ~/repos, un chemin, ou le nom d'un dépôt (ex. piktechs, emoubarak/agentdesk)."},
+            "prompt": {"type": "string", "description": "Tâche à déléguer au nouvel agent."},
+            "model": {"type": "string", "description": "Identifiant exact du modèle pour ce harness (ex. opencode-go/deepseek-v4.1-flash). Vide = modèle par défaut."},
+            "name": {"type": "string", "description": "Nom court de l'onglet (optionnel)."}},
+            "required": ["harness", "folder", "prompt"]}}},
+    {"type": "function", "function": {
+        "name": "focus_terminal", "description": "Affiche un terminal à l'écran et passe l'onglet au premier plan.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."}},
+            "required": ["terminal"]}}},
+    {"type": "function", "function": {
+        "name": "interrupt_terminal", "description": "Interrompt l'agent qui travaille dans un terminal (touche Échap).",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."}},
+            "required": ["terminal"]}}},
+    {"type": "function", "function": {
+        "name": "list_models", "description": "Liste les modèles disponibles pour un harness, avec l'identifiant exact à passer à open_terminal.",
+        "parameters": {"type": "object", "properties": {
+            "harness": {"type": "string", "enum": ["opencode", "claude", "agy"], "description": "Harness concerné."},
+            "keyword": {"type": "string", "description": "Filtre optionnel sur le nom du modèle."}},
+            "required": ["harness"]}}},
+]
+
+_MODELS = {"at": 0.0, "lines": []}
+_MODELS_LOCK = threading.Lock()
+
+
+def _key():
+    k = os.environ.get("DASHSCOPE_API_KEY", "").strip()
+    if k:
+        return k
+    paths = []
+    if os.environ.get("DASH_TALK_KEY_FILE"):
+        paths.append(os.path.expanduser(os.environ["DASH_TALK_KEY_FILE"]))
+    sec = config.path("DASH_SECRETS", "secrets")
+    paths += [os.path.join(sec, "qwen-api-key"), os.path.join(sec, "talk-api-key")]
+    for p in paths:
+        try:
+            with open(p, encoding="utf-8") as f:
+                k = f.read().strip().strip('"').strip("'")
+            if k:
+                return k
+        except OSError:
+            pass
+    return ""
+
+
+class Upstream(term.WS):
+    """Client side of the model WebSocket: client frames must be masked."""
+
+    def send(self, data, op=2):
+        if isinstance(data, str):
+            data = data.encode()
+        n, mask = len(data), secrets.token_bytes(4)
+        head = (bytes([0x80 | op]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n)
+                if n < 65536 else bytes([0x80 | 127]) + struct.pack(">Q", n)))
+        body = (int.from_bytes(data, "big") ^ int.from_bytes((mask * (n // 4 + 1))[:n], "big")).to_bytes(n, "big") if n else b""
+        with self.lock:
+            if self.closed:
+                return
+            try:
+                self.w.write(head + mask + body)
+                self.w.flush()
+            except OSError:
+                self.closed = True
+
+
+def connect(url=None, key=None, timeout=8):
+    u = urllib.parse.urlparse(url or URL)
+    if u.scheme not in ("ws", "wss") or not u.hostname:
+        raise OSError("invalid talk URL")
+    raw = socket.create_connection((u.hostname, u.port or (443 if u.scheme == "wss" else 80)), timeout=timeout)
+    if u.scheme == "wss":
+        raw = ssl.create_default_context().wrap_socket(raw, server_hostname=u.hostname)
+    path = (u.path or "/") + ("?" + u.query if u.query else "")
+    k = key if key is not None else _key()
+    ws_key = base64.b64encode(secrets.token_bytes(16)).decode()
+    req = (f"GET {path} HTTP/1.1\r\nHost: {u.hostname}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+           f"Sec-WebSocket-Key: {ws_key}\r\nSec-WebSocket-Version: 13\r\nAuthorization: Bearer {k}\r\n\r\n")
+    raw.sendall(req.encode())
+    r = raw.makefile("rb")
+    status = r.readline()
+    if b" 101 " not in status:
+        raw.close()
+        raise OSError("response " + status.decode("latin-1").strip())
+    while r.readline() not in (b"\r\n", b"\n", b""):
+        pass
+    raw.settimeout(None)
+    return Upstream(r, raw.makefile("wb"), raw)
+
+
+def _err(msg):
+    return json.dumps({"ok": False, "error": msg}, ensure_ascii=False)
+
+
+def _ok(**kw):
+    return json.dumps({"ok": True, **kw}, ensure_ascii=False)
+
+
+def _plain(text):
+    return ANSI.sub("", text or "").replace("\r", "")
+
+
+def _resolve(ref):
+    """Terminal id from an id (tolerating speech recognition slips), a name, a repo or an agent name.
+    Returns (id, error message)."""
+    ref = str(ref or "").strip()
+    if not ref:
+        return "", "précise quel terminal"
+    if term.TID.match(ref) and term.find(ref):
+        return ref, ""
+    rows = term.sessions()
+    low = re.sub(r"[^a-z0-9]+", "", ref.casefold())
+    if low.startswith("t") and len(low) >= 6:
+        ids = [s["id"] for s in rows]
+        close = difflib.get_close_matches(low[:9], ids, n=3, cutoff=0.64)
+        if close and (len(close) == 1 or difflib.SequenceMatcher(None, low, close[0]).ratio() - difflib.SequenceMatcher(None, low, close[1]).ratio() >= 0.05):
+            return close[0], ""
+    low = ref.casefold()
+    hits = []
+    for s in rows:
+        labels = [s.get("id", ""), s.get("name", ""), os.path.basename(str(s.get("repo", ""))), s.get("repo", ""),
+                  s.get("agent", ""), s.get("kind", "")]
+        if any(low == str(x).casefold() or low in str(x).casefold() for x in labels if x):
+            hits.append(s)
+    if len(hits) == 1:
+        return hits[0]["id"], ""
+    if not hits:
+        return "", f"aucun terminal ne correspond à « {ref} »"
+    names = ", ".join(f"{x['id']} ({x.get('name') or os.path.basename(x.get('repo', '')) or x.get('kind')})" for x in hits[:6])
+    return "", f"plusieurs terminaux correspondent à « {ref} » : {names}"
+
+
+def _resolve_folder(folder):
+    f = str(folder or "").strip()
+    home = os.path.expanduser("~/repos")
+    if not f or f in ("~", "repos", "~/repos", "mes repos"):
+        return home, ""
+    p = os.path.realpath(os.path.expanduser(f))
+    if os.path.isdir(p):
+        return p, ""
+    if os.path.isdir(os.path.join(home, f)):
+        return os.path.realpath(os.path.join(home, f)), ""
+    if os.path.isdir(os.path.join(home, "~", f)):
+        return os.path.realpath(os.path.join(home, "~", f)), ""
+    want = f.casefold().strip("/")
+    if len(f.split("/")) == 2:
+        p = os.path.join(home, f)
+        if os.path.isdir(p):
+            return os.path.realpath(p), ""
+    exact, sub = [], []
+    try:
+        owners = sorted(os.listdir(home))
+    except OSError:
+        owners = []
+    for o in owners:
+        od = os.path.join(home, o)
+        if not os.path.isdir(od) or o.startswith("."):
+            continue
+        try:
+            repos = os.listdir(od)
+        except OSError:
+            continue
+        for r in repos:
+            p = os.path.join(od, r)
+            if not os.path.isdir(p):
+                continue
+            low = r.casefold()
+            if low == want or f"{o}/{r}".casefold() == want:
+                exact.append(p)
+            elif want in low:
+                sub.append(p)
+    cand = exact or sub
+    if len(cand) == 1:
+        return os.path.realpath(cand[0]), ""
+    if len(cand) > 1:
+        return "", "plusieurs dossiers correspondent : " + ", ".join(os.path.relpath(x, home) for x in cand[:8])
+    return "", f"dossier introuvable : {folder}"
+
+
+def _normal_harness(h):
+    x = str(h or "").strip().casefold()
+    return HARNESSES.get(x, x if x in DEFAULT_MODEL else "")
+
+
+def _opencode_models(fresh=False):
+    with _MODELS_LOCK:
+        if not fresh and _MODELS["lines"] and time.time() - _MODELS["at"] < 300:
+            return list(_MODELS["lines"])
+    exe = shutil.which("opencode") or os.path.expanduser("~/.local/bin/opencode")
+    try:
+        r = subprocess.run([exe, "models"], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+        lines = [l.strip() for l in r.stdout.splitlines() if l.strip() and not l.startswith("[")] if r.returncode == 0 else []
+    except (OSError, subprocess.SubprocessError):
+        lines = []
+    if lines:
+        with _MODELS_LOCK:
+            _MODELS.update(at=time.time(), lines=lines)
+    return lines
+
+
+def _pick_model(harness, model):
+    model = str(model or "").strip()
+    default = DEFAULT_MODEL.get(harness, "")
+    if not model:
+        return default, ""
+    if harness != "opencode":
+        return model, ""
+    models = _opencode_models()
+    if not models:
+        return model, ""
+    if model in models:
+        return model, ""
+    low = model.casefold()
+    hits = [m for m in models if low == m.casefold() or low in m.casefold()]
+    if len(hits) == 1:
+        return hits[0], ""
+    if hits:
+        return "", f"modèle ambigu « {model} » : " + ", ".join(hits[:8])
+    return "", f"modèle inconnu « {model} »"
+
+
+def _tool_list(_args, ctx):
+    rows = term.sessions()
+    out = [{"id": s["id"], "repo": s.get("repo", ""), "agent": s.get("agent") or s.get("kind") or "shell",
+            "state": s.get("state") or "idle", "name": s.get("name", ""), "ask": bool(s.get("ask")),
+            "msg": (s.get("msg") or "")[:160], "queue": len(s.get("queue") or [])} for s in rows]
+    return _ok(count=len(out), terminals=out)
+
+
+def _tool_read(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    s = term.find(tid)
+    if not s:
+        return _err("terminal introuvable")
+    try:
+        n = int(args.get("lines") or 25)
+    except (TypeError, ValueError):
+        n = 25
+    n = max(5, min(n, 80))
+    screen = _plain(term._screen(tid, back=n))
+    lines = [l for l in screen.splitlines()]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    text = "\n".join(lines[-n:])
+    if len(text) > 3000:
+        text = text[-3000:]
+    return _ok(terminal=tid, repo=s.get("repo", ""), agent=s.get("agent") or s.get("kind"), state=s.get("state") or "idle",
+               ask=bool(s.get("ask")), msg=s.get("msg") or "", screen=text)
+
+
+def _tool_say(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    msg = str(args.get("message") or "").strip()
+    if not msg:
+        return _err("message vide")
+    if not term.find(tid):
+        return _err("terminal introuvable")
+    if not term.agent_running(tid):
+        return _err(f"aucun agent actif dans {tid} (terminal shell ou agent terminé)")
+    if term.asking(tid):
+        return _err(f"{tid} attend une réponse ou une permission : réponds directement dans ce terminal")
+    why = term.too_long(tid, msg) if hasattr(term, "too_long") else ""
+    if why:
+        return _err(why)
+    ok = term.say(tid, msg)
+    if not ok:
+        return _err(f"l'envoi dans {tid} a été refusé (agent occupé ou en attente)")
+    return _ok(terminal=tid, sent=msg)
+
+
+def _tool_open(args, ctx):
+    harness = _normal_harness(args.get("harness"))
+    if not harness:
+        return _err("harness invalide : choisir opencode, claude ou agy")
+    folder, err = _resolve_folder(args.get("folder"))
+    if err:
+        return _err(err)
+    prompt = str(args.get("prompt") or "").strip() or "Présente-toi en une phrase puis attends mes ordres."
+    if len(prompt) > 4000:
+        return _err("consigne trop longue")
+    model, err = _pick_model(harness, args.get("model"))
+    if err:
+        return _err(err)
+    name = term.clean_name(str(args.get("name") or "")) if hasattr(term, "clean_name") else str(args.get("name") or "")
+    try:
+        if harness == "opencode":
+            tid = term.opencode_task(folder, prompt, name, model)
+        elif harness == "agy":
+            tid = term.agy_task(folder, prompt, name, model)
+        else:
+            tid = term.claude_task(folder, prompt, name, model)
+    except Exception as e:
+        return _err(f"ouverture impossible : {e}")
+    try:
+        term.WATCH.poke()
+    except Exception:
+        pass
+    ctx.focus(tid)
+    return _ok(id=tid, harness=harness, model=model, folder=folder, name=name)
+
+
+def _tool_focus(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    ctx.focus(tid)
+    return _ok(terminal=tid, shown=True)
+
+
+def _tool_interrupt(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    if not term.find(tid):
+        return _err("terminal introuvable")
+    if not term.agent_running(tid):
+        return _err(f"aucun agent actif dans {tid}")
+    r = term.interrupt(tid)
+    if not r:
+        return _err("interruption refusée")
+    try:
+        term.WATCH.poke()
+    except Exception:
+        pass
+    return _ok(terminal=tid, interrupted=True)
+
+
+def _tool_models(args, ctx):
+    harness = _normal_harness(args.get("harness"))
+    if not harness:
+        return _err("harness invalide : choisir opencode, claude ou agy")
+    kw = str(args.get("keyword") or "").strip().casefold()
+    if harness == "opencode":
+        models = [m for m in _opencode_models() if not kw or kw in m.casefold()][:80]
+        if not models:
+            return _err("aucun modèle OpenCode trouvé" + (f" pour « {kw} »" if kw else ""))
+        return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models)
+    if harness == "agy":
+        models = [m for m in [DEFAULT_MODEL.get("agy", "gemini-4-carbon-medium"), "gemini-4-neon-high"] if not kw or kw in m.casefold()]
+        return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models)
+    models = [m for m in ["sonnet", "opus", "fable"] if not kw or kw in m.casefold()]
+    return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models)
+
+
+TOOL_FUNCS = {"list_terminals": _tool_list, "read_terminal": _tool_read, "say_to_terminal": _tool_say,
+              "open_terminal": _tool_open, "focus_terminal": _tool_focus, "interrupt_terminal": _tool_interrupt,
+              "list_models": _tool_models}
+
+
+class Context:
+    def __init__(self, page):
+        self.page = page
+
+    def send_json(self, obj):
+        try:
+            self.page.send(json.dumps(obj, ensure_ascii=False).encode(), 1)
+        except Exception:
+            pass
+
+    def focus(self, tid):
+        self.send_json({"type": "focus", "id": tid})
+
+
+def run_tool(name, args, ctx):
+    fn = TOOL_FUNCS.get(name)
+    if not fn:
+        return _err(f"outil inconnu : {name}")
+    try:
+        return fn(args if isinstance(args, dict) else {}, ctx)
+    except Exception as e:
+        return _err(f"erreur de l'outil {name} : {e}")
+
+
+def _session_update():
+    return {"type": "session.update", "session": {
+        "modalities": ["text", "audio"],
+        "instructions": INSTRUCTIONS,
+        "turn_detection": {"type": "server_vad", "threshold": 0.3, "prefix_padding_ms": 300, "silence_duration_ms": 600},
+        "audio": {"input": {"format": {"type": "pcm", "sample_rate": 16000, "sample_format": "s16le", "channels": 1,
+                                       "packing": "interleaved", "channel_layout": "mono"}},
+                  "output": {"voice": VOICE, "format": {"type": "pcm", "sample_rate": 24000}}},
+        "input_audio_transcription": {"model": "qwen3-asr-flash-realtime"},
+        "tools": TOOLS,
+    }}
+
+
+def bridge(page):
+    """Relay one voice session between the page and the realtime model."""
+    if not SLOTS.acquire(blocking=False):
+        try:
+            page.send(json.dumps({"type": "error", "message": "Deux sessions Talk sont déjà ouvertes : réessaie dans un instant."}).encode(), 1)
+            page.close()
+        except Exception:
+            pass
+        return
+    try:
+        _bridge(page)
+    finally:
+        SLOTS.release()
+
+
+def _bridge(page):
+    ctx = Context(page)
+    if not URL:
+        ctx.send_json({"type": "error", "message": "Voix non configurée (DASH_TALK_URL manquant)."})
+        page.close()
+        return
+    try:
+        up = connect()
+    except Exception as e:
+        ctx.send_json({"type": "error", "message": f"Modèle vocal injoignable : {e}"})
+        page.close()
+        return
+    stop, ready = threading.Event(), threading.Event()
+    state = {"responding": False, "calls": [], "last_audio": 0.0}
+
+    def up_send(obj):
+        try:
+            up.send(json.dumps(obj, ensure_ascii=False).encode(), 1)
+        except Exception:
+            stop.set()
+
+    def reader():
+        try:
+            while not stop.is_set():
+                op, data = up.recv()
+                if op == 8:
+                    break
+                if op != 1:
+                    continue
+                try:
+                    ev = json.loads(data)
+                except ValueError:
+                    continue
+                t = ev.get("type", "")
+                if t == "session.created":
+                    up_send(_session_update())
+                elif t == "session.updated":
+                    ready.set()
+                    ctx.send_json({"type": "ready"})
+                elif t == "error":
+                    e = ev.get("error") or {}
+                    msg = e.get("message") if isinstance(e, dict) else str(e)
+                    ctx.send_json({"type": "error", "message": str(msg or "erreur du modèle vocal")})
+                elif t == "response.audio.delta":
+                    try:
+                        page.send(base64.b64decode(ev.get("delta", "")), 2)
+                        state["last_audio"] = time.time()
+                    except Exception:
+                        pass
+                elif t in ("response.audio_transcript.delta", "response.text.delta"):
+                    ctx.send_json({"type": "assistant_delta", "text": ev.get("delta", "")})
+                elif t in ("response.audio_transcript.done", "response.text.done"):
+                    ctx.send_json({"type": "assistant_done", "text": ev.get("transcript") or ev.get("text") or ""})
+                elif t == "conversation.item.input_audio_transcription.delta":
+                    preview = (ev.get("text") or "") + (ev.get("stash") or "")
+                    ctx.send_json({"type": "user_delta", "text": preview})
+                elif t == "conversation.item.input_audio_transcription.completed":
+                    ctx.send_json({"type": "user_text", "text": ev.get("transcript", "")})
+                elif t == "input_audio_buffer.speech_started":
+                    ctx.send_json({"type": "speech_started"})
+                elif t == "response.created":
+                    state["responding"] = True
+                    state["calls"] = []
+                    ctx.send_json({"type": "responding"})
+                elif t == "response.function_call_arguments.done":
+                    state["calls"].append(ev)
+                elif t == "response.done":
+                    state["responding"] = False
+                    calls, state["calls"] = [c for c in state["calls"] if c], []
+                    if calls:
+                        for c in calls:
+                            name = c.get("name", "")
+                            try:
+                                args = json.loads(c.get("arguments") or "{}")
+                            except ValueError:
+                                args = {}
+                            ctx.send_json({"type": "tool_start", "name": name, "args": args})
+                            result = run_tool(name, args, ctx)
+                            try:
+                                summary = json.loads(result)
+                            except ValueError:
+                                summary = {"ok": False, "error": "résultat illisible"}
+                            shown = ("failed" if not summary.get("ok") else
+                                     f"{summary.get('count')} terminals" if "count" in summary else "done")
+                            ctx.send_json({"type": "tool_result", "name": name, "ok": bool(summary.get("ok")), "summary": shown})
+                            up_send({"type": "conversation.item.create", "item": {
+                                "type": "function_call_output", "call_id": c.get("call_id", ""), "output": result}})
+                        up_send({"type": "response.create"})
+                    else:
+                        ctx.send_json({"type": "done"})
+        except Exception as e:
+            if not stop.is_set():
+                ctx.send_json({"type": "error", "message": f"Session vocale interrompue : {e}"})
+        finally:
+            ready.set()
+            stop.set()
+            try:
+                page.close()
+            except Exception:
+                pass
+            try:
+                up.cut()
+            except Exception:
+                pass
+
+    def client():
+        try:
+            if not ready.wait(12):
+                return
+            while not stop.is_set():
+                op, data = page.recv()
+                if op == 8:
+                    break
+                if op == 2:
+                    for i in range(0, len(data), 3200):
+                        chunk = data[i:i + 3200]
+                        if chunk:
+                            up_send({"type": "input_audio_buffer.append", "audio": base64.b64encode(chunk).decode("ascii")})
+                elif op == 1:
+                    try:
+                        m = json.loads(data)
+                    except ValueError:
+                        continue
+                    if m.get("type") == "text" and str(m.get("text") or "").strip():
+                        up_send({"type": "conversation.item.create", "item": {
+                            "type": "message", "role": "user", "content": [{"type": "input_text", "text": str(m["text"])}]}})
+                        up_send({"type": "response.create"})
+        except Exception:
+            pass
+        finally:
+            stop.set()
+            try:
+                up.close()
+            except Exception:
+                pass
+            try:
+                up.cut()
+            except Exception:
+                pass
+
+    threading.Thread(target=reader, daemon=True).start()
+    t = threading.Thread(target=client, daemon=True)
+    t.start()
+    t.join()
