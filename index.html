@@ -690,6 +690,7 @@ body.side-off main.tmall{padding:0}
 .cm.a blockquote{margin:0 0 12px;padding:8px 12px;border-left:2px solid var(--accent);border-radius:0 var(--r-s) var(--r-s) 0;background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--th-fg2)}
 .cm.a blockquote>:last-child{margin-bottom:0}
 .acts{border-radius:var(--r-m);background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line);font-size:12.5px;color:var(--th-fg2)}
+.tchat .acts{display:block}
 .acts>summary{display:flex;align-items:center;gap:8px;padding:7px 11px;cursor:pointer;list-style:none;border-radius:var(--r-m);min-width:0}
 .acts>summary::-webkit-details-marker{display:none}
 .acts>summary .chv{width:12px;height:12px;stroke-width:2;color:var(--th-faint);transition:transform .2s var(--ease);transform:rotate(-90deg);flex:none}
@@ -700,17 +701,18 @@ body.side-off main.tmall{padding:0}
 .spin{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--th-line2);border-top-color:var(--th-link);animation:cspin .8s linear infinite;flex:none}
 @keyframes cspin{to{transform:rotate(360deg)}}
 .acts .al{padding:2px 6px 6px;display:flex;flex-direction:column}
+.act{min-width:0}
 .act>summary{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:7px;cursor:pointer;list-style:none;min-width:0}
 .act>summary::-webkit-details-marker{display:none}
 .act svg.i{width:13px;height:13px;color:var(--th-faint)}
 .act .acv{color:var(--th-fg);font-weight:500;flex:none}
-.act .acg{color:var(--th-mut);font:12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act .acg{color:var(--th-mut);font:12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .act .tst{width:6px;height:6px;border-radius:50%;flex:none;background:var(--th-ok)}
 .act .tst.run{background:var(--th-link);animation:tpulse 1.4s ease-in-out infinite}
 .act .tst.ko{background:var(--th-bad)}.act .tst.off{background:var(--th-faint)}
 .act .tb{padding:0 6px 8px 27px}
 .act .tb pre{margin:6px 0 0;max-height:320px;overflow:auto;font-size:12px}
-.act .tb .fp{color:var(--th-mut);font-size:12px;margin-top:4px}
+.act .tb .fp{color:var(--th-mut);font-size:12px;margin-top:4px;overflow-wrap:anywhere}
 .act pre.del{background:var(--th-del-bg);box-shadow:inset 2px 0 0 var(--th-del-line)}
 .act pre.add{background:var(--th-add-bg);box-shadow:inset 2px 0 0 var(--th-add-line)}
 .act pre.ko{color:var(--th-bad)}
