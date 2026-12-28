@@ -110,8 +110,8 @@ test("All issues: Needs you, status on every card, filters, hidden issues counte
   assert.match(main, /To review/);
   assert.match(main, /PRs with failing CI/);
   assert.match(main, /1 in hidden projects/);
-  assert.match(main, /last 7 days: 1 closed/);
-  const st = [...p.d.querySelectorAll("#res select[data-grp=status]")].map(s => s.value);
+  assert.match(main, /Last 7 days: 1 closed/);
+  const st = [...p.d.querySelectorAll("#res [data-grp=status]")].map(s => s.value);
   assert.deepStrictEqual(st.sort(), ["", "", "status:in-progress", "status:to-review"]);
   assert.ok(!/Backlog|Kanban/.test(p.d.body.textContent), "no jargon in the labels");
   assert.match(main, /updated \d+ (min|h|days) ago|updated yesterday|updated just now/);
@@ -196,12 +196,12 @@ test("New repository: in the chosen org, name cleaned, then the project opens", 
   await p.settle(); await p.settle();
   p.d.querySelector("#repoBtn").click(); await p.settle();
   assert.ok(p.d.querySelector("#rDlg").open);
-  assert.deepStrictEqual([...p.d.querySelectorAll("#rOwner option")].map(o => o.value), ["demo-user", "Acme-Agency"]);
+  assert.deepStrictEqual(p.w.eval('pkOpts("rOwner").map(o => o.v)'), ["demo-user", "Acme-Agency"]);
   assert.strictEqual(p.d.querySelector("#rOwner").value, "Acme-Agency", "the account of the viewed project is offered");
   const name = p.d.querySelector("#rName");
   name.value = "my project"; name.dispatchEvent(new p.w.Event("input", { bubbles: true }));
   assert.strictEqual(name.value, "my-project", "a space becomes \"-\"");
-  assert.match(p.d.querySelector("#rPrev").textContent, /https:\/\/github\.com\/Acme-Agency\/my-project · private/);
+  assert.match(p.d.querySelector("#rPrev").textContent, /https:\/\/github\.com\/Acme-Agency\/my-project, private/);
   p.d.querySelector("#rDesc").value = "Site client";
   p.d.querySelector("#rSave").click(); await p.settle(); await p.settle();
   const c = p.calls.find(x => x.path === "/api/gh/new-repo");
@@ -215,7 +215,7 @@ test("New repository: in the chosen org, name cleaned, then the project opens", 
   const q = page({ gh });
   await q.settle(); await q.settle();
   q.d.querySelector("[data-newrepo]").click(); await q.settle();
-  assert.deepStrictEqual([...q.d.querySelectorAll("#rOwner option")].map(o => o.value), ["demo-user"]);
+  assert.deepStrictEqual(q.w.eval('pkOpts("rOwner").map(o => o.v)'), ["demo-user"]);
   assert.deepStrictEqual(p.errors.concat(q.errors), []);
 });
 
@@ -245,7 +245,7 @@ test("Account page: the name shows its issues only, the chevron folds, the addre
 });
 
 test("Calendar: day, week, month, 6 months, aliased addresses redirected", async () => {
-  const T = [["day", "daily", "2026-10-17", /^Today · Saturday,? 17 October 2026$/], ["week", "weekly", "2026-10-12", /^12–18 October 2026$/],
+  const T = [["day", "daily", "2026-10-17", /^Today, Saturday,? 17 October 2026$/], ["week", "weekly", "2026-10-12", /^12–18 October 2026$/],
              ["month", "monthly", "2026-10", /^October 2026$/], ["6months", "halfyear", "2026-10", /^October 2026 – March 2027$/]];
   for (const [en, alias, d, re] of T) {
     for (const h of [`#calendar/${en}/${d}`, `#planner/${alias}/${d}`]) {
@@ -362,7 +362,7 @@ test("browsie: profile per project, issue assigned, state on the row, run in the
   assert.match(p.d.querySelector("#iAgentsSt").textContent, /Assigned to Browsie/);
   p.d.querySelector("#iDlg").close();
   p.w.scrollTo = () => {}; p.w.location.hash = "#calendar/week/2026-10-19"; await p.settle(); await p.settle();
-  assert.match(p.d.querySelector("#main").textContent, /🤖 Old issue #3/);
+  assert.match(p.d.querySelector("#main").textContent, /Browsie: Old issue #3/);
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -398,7 +398,7 @@ test("browsie: a paused instance is shown as paused, never red", async () => {
   const box = p.d.querySelector("#agentsbox");
   assert.match(box.textContent, /second-instance is paused: paused on purpose since 17\/11\/2026\. Its profiles are not offered\./);
   assert.strictEqual(box.querySelector('[style*="--danger"]'), null);
-  assert.ok(![...box.querySelectorAll("option")].some(o => /second-instance/.test(o.value)));
+  assert.ok(!p.w.eval('pkOpts("agentsProj").map(o => o.v)').some(v => /second-instance/.test(v)));
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -888,7 +888,7 @@ test("#overview goes to All issues; #loop is a dedicated tab with PRs and ready 
   assert.match(txt, /PR locale/); assert.doesNotMatch(txt, /Hidden PR|Hidden/);
   assert.match(txt, /Fixes issue #35/); assert.match(txt, /2 points to check/);
   assert.strictEqual(m.querySelector(".ovpr .tag.mdl").textContent, "Qwen4 Heretic");
-  assert.match(m.querySelector(".ovpr summary").textContent, /Pre-review · qwen4-35b-heretic · 2 points to check/);
+  assert.match(m.querySelector(".ovpr summary").textContent, /Pre-review, qwen4-35b-heretic, 2 points to check/);
   assert.strictEqual(m.querySelectorAll(".iss").length, 10);
   assert.match(m.querySelector(".iss .t").textContent, /^T11/);
 });
@@ -959,7 +959,7 @@ test("Chat: Antigravity items", async () => {
   assert.ok(uimg && uimg.getAttribute("src").includes("shot.png"), "user image thumbnail shown");
   const acts = [...c.querySelectorAll(".act:not(.thk)")];
   assert.strictEqual(acts[0].querySelector(".acv").textContent, "Task list");
-  assert.strictEqual(acts[0].querySelector(".acg").textContent, "1/4 · Step 2");
+  assert.strictEqual(acts[0].querySelector(".acg").textContent, "1/4, Step 2");
   const tlis = [...acts[0].querySelectorAll(".ctodos li")];
   assert.deepStrictEqual(tlis.map(x => [x.className, x.textContent]), [["done", "✓Step 1"], ["run", "▸Step 2"], ["ko", "✗Step 3"], ["", "·Step 4"]]);
   // MultiEdit: two del/add pairs
@@ -968,7 +968,7 @@ test("Chat: Antigravity items", async () => {
   assert.strictEqual(acts[2].querySelector(".acg").textContent, "~/a.py:10-25");
   assert.strictEqual(acts[2].querySelector(".tb .fp").textContent, "~/a.py (L10–25)");
   assert.strictEqual(acts[3].querySelector(".acv").textContent, "Background task");
-  assert.strictEqual(acts[4].querySelector(".acv").textContent, "fal-ai · search_models");
+  assert.strictEqual(acts[4].querySelector(".acv").textContent, "fal-ai search_models");
   const msg = c.querySelector(".cm.a");
   const cfiles = [...msg.querySelectorAll(".cfile")];
   assert.strictEqual(cfiles.length, 2);
@@ -990,4 +990,40 @@ test("default settings: no bypass kinds, no machine picker, the run button names
   assert.match(w.document.querySelector("#iClaude").textContent, /Assign to Claude/);
   assert.strictEqual(w.eval("CFG.remote"), null);
   w.close();
+});
+
+test("Pickers: menu opens, mouse pick, keyboard pick, row status picker", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  const sort = p.d.querySelector("#sortBy");
+  const click = el => el.dispatchEvent(new p.w.MouseEvent("click", { bubbles: true, cancelable: true }));
+  click(sort);
+  let menu = p.d.querySelector("#pickMenu");
+  assert.ok(menu, "the picker menu opens on click");
+  const opts = [...menu.querySelectorAll(".popt")];
+  assert.deepStrictEqual(opts.map(o => o.textContent.trim()), ["Sort: Recently updated", "Sort: Due date", "Sort: Priority", "Sort: Recently created"]);
+  click(opts[1]);
+  await p.settle();
+  assert.strictEqual(p.d.querySelector("#pickMenu"), null, "menu closes after a pick");
+  assert.strictEqual(p.d.querySelector("#res .iss").dataset.i, "1", "picking due date re-sorts the list");
+  // keyboard: open with Enter, move down, confirm with Enter
+  const s2 = p.d.querySelector("#sortBy");
+  s2.focus();
+  s2.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  assert.ok(p.d.querySelector("#pickMenu"), "Enter opens the menu");
+  p.d.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  p.d.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  await p.settle();
+  assert.strictEqual(p.d.querySelector("#pickMenu"), null, "Enter confirms the option");
+  // row status picker: pick In progress on the first issue
+  const row = p.d.querySelector('#res .iss[data-i="1"]');
+  const stPick = row.querySelector("[data-grp=status]");
+  click(stPick);
+  const m2 = p.d.querySelector("#pickMenu");
+  assert.ok(m2, "row picker opens");
+  const prog = [...m2.querySelectorAll(".popt")].find(o => /To review/.test(o.textContent));
+  click(prog);
+  await new Promise(r => setTimeout(r, 400)); await p.settle();
+  assert.ok(p.calls.some(c => c.path === "/api/gh/status" && JSON.parse(c.body).status === "status:to-review"), "status saved on GitHub");
+  assert.deepStrictEqual(p.errors, []);
 });
