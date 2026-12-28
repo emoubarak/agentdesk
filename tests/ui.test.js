@@ -991,7 +991,7 @@ test("Chat: bare file names under a folder cited apart are shown", async () => {
   assert.deepStrictEqual(u[1].getAll("d"), [], "absolute path: no folder");
 });
 
-test("Chat: the same image is not shown twice (file links, two spellings of one path)", async () => {
+test("Chat: linked images preview inline, plain paths are shown once (two spellings of one path)", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "agy-auto", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "agy" }] });
   p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
   p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
@@ -1004,10 +1004,32 @@ test("Chat: the same image is not shown twice (file links, two spellings of one 
   const c = p.d.querySelector(".tchat");
   assert.strictEqual(c.querySelectorAll(".cm.u .bimgs img").length, 1, "same user image in ~/ and /home/ spellings: one thumbnail");
   const a = [...c.querySelectorAll(".cm.a")];
-  assert.strictEqual(a[0].querySelectorAll(".cmed img").length, 0, "file-linked images: chips in the text only, no inline copies at the end");
-  assert.deepStrictEqual([...a[0].querySelectorAll(".cfile")].map(x => x.textContent), ["hero.png", "browsie.png"]);
+  assert.strictEqual(a[0].querySelectorAll(".cfile").length, 0, "media file links become previews, not chips");
+  const inl = [...a[0].querySelectorAll(".cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
+  assert.deepStrictEqual(inl, ["/home/dev/repos/browsie/docs/assets/hero.png", "/home/dev/repos/emoubarak/assets/browsie.png"], "file-linked images preview below the message, once each");
+  assert.ok(!/\/home\/dev\/repos/.test(a[0].textContent), "linked image paths stay hidden from the text");
   const meds = [...a[1].querySelectorAll(".cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
   assert.deepStrictEqual(meds, ["~/src/x/docs/shot.png", "/tmp/view.png"], "one path in two spellings shown once; a markdown image still previews");
+  assert.ok(!/\/home\/dev\/src\/x\/docs\//.test(a[1].textContent), "plain media paths are hidden from the text");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: ouvre-dossier commands and raw paths are not shown; the file is a clickable chip", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  await p.settle(); await p.settle();
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "assistant", text: "Alternatives classées : détail dans `/home/dev/scratch/voix-agentdesk-alternatives.md` (`ouvre-dossier /home/dev/scratch/voix-agentdesk-alternatives.md` ; Surface : `/mnt/laptop/home/dev/scratch/voix-agentdesk-alternatives.md`), liens versés au registre." }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a");
+  assert.ok(!/ouvre-dossier/.test(msg.textContent), "no ouvre-dossier command in the chat");
+  assert.ok(!/\/home\/dev|\/mnt\/laptop/.test(msg.textContent), "no raw paths in the text");
+  const chips = [...msg.querySelectorAll(".cfile")];
+  assert.ok(chips.length >= 1 && chips.every(x => x.textContent === "voix-agentdesk-alternatives.md"), "file chips show the file name only");
+  assert.ok(!/\[.*\]\(file:/.test(msg.textContent), "no raw markdown left in the text");
+  chips[0].click(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").open, "clicking the chip opens the file preview");
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -1049,15 +1071,44 @@ test("Chat: Antigravity items", async () => {
   assert.strictEqual(acts[4].querySelector(".acv").textContent, "fal-ai search_models");
   const msg = c.querySelector(".cm.a");
   const cfiles = [...msg.querySelectorAll(".cfile")];
-  assert.strictEqual(cfiles.length, 2);
+  assert.strictEqual(cfiles.length, 1);
   assert.strictEqual(cfiles[0].textContent, "term.py");
   assert.strictEqual(cfiles[0].getAttribute("title"), "~/repos/dashboard/term.py:10-20");
+  assert.ok(cfiles[0].querySelector("svg.i"), "file chip carries a file-type icon");
   const links = [...msg.querySelectorAll("a:not(.mdl):not(.cmed a)")];
   assert.deepStrictEqual(links.map(a => a.getAttribute("href")), ["https://example.com", "https://evil.example/x.png"]);
   assert.ok(links.every(a => a.getAttribute("target") === "_blank" && a.getAttribute("href").startsWith("https://")));
   const meds = [...msg.querySelectorAll(".cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
-  assert.deepStrictEqual(meds, [], "file:// linked media stays the clickable chip in the text, not a second inline copy");
-  assert.strictEqual(cfiles[1].textContent, "shot.png", "the linked image is still clickable in place");
+  assert.deepStrictEqual(meds, ["/home/dev/scratch/shot.png"], "file:// linked image previews below the message");
+  assert.ok(!msg.textContent.includes("/home/dev/scratch"), "linked image path stays hidden");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: linked video previews inline; documents show type icon and file name only", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "agy-auto", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "agy" }] });
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  await p.settle(); await p.settle();
+  const V = "/home/dev/repos/browsie/browsie-videos/launch-trailer/rendu/2026-12-28-browsie-launch-trailer.mp4";
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "assistant", text: "Fait : trailer dans [2026-12-28-browsie-launch-trailer.mp4](file://" + V + ") (`Surface : /mnt/laptop/repos/browsie/browsie-videos/launch-trailer/rendu/2026-12-28-browsie-launch-trailer.mp4`), rapport [~/src/x/out/rapport.pdf](file:///home/dev/src/x/out/rapport.pdf) et [/home/dev/out/notes.md](file:///home/dev/out/notes.md)." }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a");
+  const vids = [...msg.querySelectorAll(".cmed video")];
+  assert.strictEqual(vids.length, 1, "the video previews below the message, once even with a mounted spelling and a copy");
+  assert.strictEqual(new URL(vids[0].getAttribute("src"), "http://x").searchParams.get("p"), "/home/dev/repos/browsie/browsie-videos/launch-trailer/rendu/2026-12-28-browsie-launch-trailer.mp4");
+  assert.strictEqual(msg.querySelectorAll(".cfile.k-video").length, 0, "the media link is not also a chip");
+  assert.ok(!/\/mnt\/laptop|\/home\/dev\/repos/.test(msg.textContent), "no raw paths left in the visible text");
+  assert.match(msg.textContent, /2026-12-28-browsie-launch-trailer\.mp4/, "the file name stays readable in the sentence");
+  const pdf = msg.querySelector(".cfile.k-pdf"), md = msg.querySelector(".cfile.k-markdown");
+  assert.ok(pdf && md, "documents stay clickable chips");
+  assert.strictEqual(pdf.textContent, "rapport.pdf", "pdf chip shows the file name only");
+  assert.strictEqual(md.textContent, "notes.md", "markdown chip shows the file name only");
+  assert.ok(pdf.querySelector("svg.i") && md.querySelector("svg.i"), "each document chip carries its type icon");
+  assert.notStrictEqual(pdf.querySelector("svg.i").innerHTML, md.querySelector("svg.i").innerHTML, "pdf and markdown icons differ");
+  pdf.click(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").open, "clicking the chip opens the preview");
+  assert.match(p.d.querySelector("#fBody .fpdf").getAttribute("src"), /rapport\.pdf/);
   assert.deepStrictEqual(p.errors, []);
 });
 
