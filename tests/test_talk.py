@@ -156,6 +156,14 @@ class Tools(unittest.TestCase):
             self.assertEqual(got, "")
             self.assertIn("introuvable", err)
 
+    def test_opencode_interactive_command(self):
+        with mock.patch.object(talk.shutil, "which", return_value="/bin/opencode"):
+            cmd = talk._opencode_interactive_cmd("", "opencode-go/deepseek-v4.1-flash")
+            self.assertEqual(cmd, ["/bin/opencode", "mini", "--standalone", "-m", "opencode-go/deepseek-v4.1-flash"])
+            cmd = talk._opencode_interactive_cmd("corrige les tests", "opencode-go/deepseek-v4.1-flash")
+            self.assertIn("--prompt", cmd)
+            self.assertEqual(cmd[-1], "corrige les tests")
+
     def test_pick_model_requires_exact_or_unique(self):
         with mock.patch.object(talk, "_opencode_models", return_value=["opencode-go/deepseek-v4.1-flash", "opencode-go/deepseek-v4.1-flash-fast", "other"]):
             self.assertEqual(talk._pick_model("opencode", "opencode-go/deepseek-v4.1-flash"), ("opencode-go/deepseek-v4.1-flash", ""))

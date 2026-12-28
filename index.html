@@ -3972,8 +3972,13 @@ function talkPlay(ab){const ctx=TALK.out;if(!ctx)return;const i16=new Int16Array
   const buf=ctx.createBuffer(1,n,24000),ch=buf.getChannelData(0);for(let i=0;i<n;i++)ch[i]=i16[i]/32768;
   const src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);
   const t=Math.max(ctx.currentTime+.03,TALK.next||0);src.start(t);TALK.next=t+n/24000;TALK.sources.add(src);src.onended=()=>TALK.sources.delete(src)}
-function talkFocus(id){const show=()=>{const s=TS.find(x=>x.id===id);openTerm(s?.repo||TERM_HOME,id)};
-  if(TS.some(x=>x.id===id))show();else setTimeout(show,350)}
+function talkFocus(id){let tries=0;
+  const show=()=>{const s=TS.find(x=>x.id===id);
+    if(!s&&tries++<8){setTimeout(show,250);return}
+    const k=viewKey();
+    if(k===null){termSel[""]=id;go("@term");requestAnimationFrame(()=>tfocus(id));return}
+    if(k===""||repoTerms(k).some(x=>x.id===id)){termSel[k]=id;paintTerm();tfocus(id)}}
+  show()}
 function talkPaint(){
   const p=$("#talkPanel");
   if(p){p.hidden=!TALK.st;if(TALK.st){const st=TALK.busy?"Working…":TALK.st==="connecting"?"Connecting…":"Listening";

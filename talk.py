@@ -29,7 +29,7 @@ Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement le
 - Pour lister les terminaux ouverts : list_terminals.
 - Pour lire l'état et la fin de l'écran d'un terminal : read_terminal.
 - Pour envoyer une instruction à un terminal existant : say_to_terminal.
-- Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Le dossier se donne par le nom simple du projet : open_terminal retrouve le chemin tout seul, même dans une phrase comme « le projet AgentDesk » ou avec une petite erreur de transcription. Ne demande jamais le chemin exact du projet à l'utilisateur ; si un outil renvoie des projets proches, réessaie directement avec le bon nom (ou appelle list_projects). Si le modèle opencode est approximatif, appelle list_models pour trouver l'identifiant exact ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy.
+- Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Si aucune tâche n'est demandée (juste « ouvre un terminal opencode »), laisse prompt vide : le terminal s'ouvre prêt à l'emploi, n'invente pas de consigne. Le dossier se donne par le nom simple du projet : open_terminal retrouve le chemin tout seul, même dans une phrase comme « le projet AgentDesk » ou avec une petite erreur de transcription. Ne demande jamais le chemin exact du projet à l'utilisateur ; si un outil renvoie des projets proches, réessaie directement avec le bon nom (ou appelle list_projects). Si le modèle opencode est approximatif, appelle list_models pour trouver l'identifiant exact ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy.
 - Pour afficher un terminal à l'écran : focus_terminal.
 - Pour interrompre un terminal : interrupt_terminal, seulement si l'utilisateur le demande.
 - Si plusieurs terminaux correspondent ou si le dossier/harness est ambigu, nomme brièvement les choix et demande lequel.
@@ -56,10 +56,10 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {
             "harness": {"type": "string", "enum": ["opencode", "claude", "agy"], "description": "Harness de l'agent : opencode, claude ou agy (Antigravity)."},
             "folder": {"type": "string", "description": "Projet ou dossier de travail : nom simple du projet (ex. agentdesk, piktechs) ; le chemin est retrouvé automatiquement."},
-            "prompt": {"type": "string", "description": "Tâche à déléguer au nouvel agent."},
+            "prompt": {"type": "string", "description": "Tâche initiale à déléguer ; vide ou absente pour ouvrir le terminal sans consigne."},
             "model": {"type": "string", "description": "Identifiant exact du modèle pour ce harness (ex. opencode-go/deepseek-v4.1-flash). Vide = modèle par défaut."},
             "name": {"type": "string", "description": "Nom court de l'onglet (optionnel)."}},
-            "required": ["harness", "folder", "prompt"]}}},
+            "required": ["harness", "folder"]}}},
     {"type": "function", "function": {
         "name": "focus_terminal", "description": "Affiche un terminal à l'écran et passe l'onglet au premier plan.",
         "parameters": {"type": "object", "properties": {
@@ -392,6 +392,27 @@ def _tool_say(args, ctx):
     return _ok(terminal=tid, sent=msg)
 
 
+def _opencode_interactive_cmd(prompt, model):
+    """Interactive OpenCode terminal: the full TUI takes no model flag in OpenCode 2, `mini` does and stays open."""
+    exe = shutil.which("opencode") or os.path.expanduser("~/.local/bin/opencode")
+    cmd = [exe, "mini", "--standalone"]
+    if model:
+        cmd += ["-m", model]
+    if prompt:
+        cmd += ["--prompt", prompt]
+    return cmd
+
+
+def _open_opencode(folder, prompt, name, model):
+    env = dict(os.environ)
+    for k in ("TMUX", "TMUX_PANE", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
+        env.pop(k, None)
+    tid = term.create(term.repo_of(folder), folder, "opencode", env, _opencode_interactive_cmd(prompt, model))
+    if name:
+        term.rename(tid, name)
+    return tid
+
+
 def _tool_open(args, ctx):
     harness = _normal_harness(args.get("harness"))
     if not harness:
@@ -399,7 +420,9 @@ def _tool_open(args, ctx):
     folder, err = _resolve_folder(args.get("folder"))
     if err:
         return _err(err)
-    prompt = str(args.get("prompt") or "").strip() or "Présente-toi en une phrase puis attends mes ordres."
+    prompt = str(args.get("prompt") or "").strip()
+    if not prompt and harness != "opencode":
+        prompt = "Présente-toi en une phrase puis attends mes ordres."
     if len(prompt) > 4000:
         return _err("consigne trop longue")
     model, err = _pick_model(harness, args.get("model"))
@@ -408,7 +431,7 @@ def _tool_open(args, ctx):
     name = term.clean_name(str(args.get("name") or "")) if hasattr(term, "clean_name") else str(args.get("name") or "")
     try:
         if harness == "opencode":
-            tid = term.opencode_task(folder, prompt, name, model)
+            tid = _open_opencode(folder, prompt, name, model)
         elif harness == "agy":
             tid = term.agy_task(folder, prompt, name, model)
         else:
