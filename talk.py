@@ -25,7 +25,8 @@ RULE_MAX = 300
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)")
 EDITORS = ("shell", "opencode", "opencode-auto", "claude", "claude-ask", "pi", "agy", "agy-auto")
 HARNESSES = {"opencode": "opencode", "open code": "opencode", "claude": "claude", "claude code": "claude",
-             "agy": "agy", "antigravity": "agy", "gemini": "agy"}
+             "agy": "agy", "antigravity": "agy", "gemini": "agy", "shell": "shell", "bash": "shell",
+             "terminal": "shell", "sh": "shell"}
 
 INSTRUCTIONS = """Tu es le contrôleur vocal des terminaux AgentDesk de l'utilisateur. Réponds toujours en français, une phrase courte et directe.
 Chaque appel Talk est une nouvelle session sans mémoire de l'échange précédent : ne fais jamais référence à un échange antérieur ; seules les règles persistantes apprises de l'utilisateur comptent.
@@ -38,8 +39,11 @@ Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement le
 - Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Si aucune tâche n'est demandée (juste « ouvre un terminal opencode »), laisse prompt vide : le terminal s'ouvre prêt à l'emploi, n'invente pas de consigne. Le dossier se donne par le nom simple du projet : open_terminal retrouve le chemin tout seul, même dans une phrase comme « le projet AgentDesk » ou avec une petite erreur de transcription. Ne demande jamais le chemin exact du projet à l'utilisateur ; si un outil renvoie des projets proches, réessaie directement avec le bon nom (ou appelle list_projects). Si le modèle opencode est approximatif, appelle list_models pour trouver l'identifiant exact ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy.
 - Pour afficher un terminal à l'écran : focus_terminal.
 - Pour interrompre un terminal : interrupt_terminal, seulement si l'utilisateur le demande.
+- Pour fermer un terminal : close_terminal, seulement si l'utilisateur demande explicitement de le fermer ; ne ferme jamais un terminal de toi-même.
+- Pour renommer un terminal : rename_terminal. Pour envoyer tout de suite les messages en attente d'un agent occupé : send_now_terminal. Pour déplacer un onglet en premier ou en dernier : move_terminal.
+- Pour ouvrir un simple terminal shell (sans agent) : open_terminal avec harness « shell ».
 - Si plusieurs terminaux correspondent ou si le dossier/harness est ambigu, nomme brièvement les choix et demande lequel.
-Après un outil, confirme le résultat en une phrase. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande."""
+Après un outil, confirme le résultat en une phrase. N'annonce jamais qu'une action est faite (ouvrir, renommer, fermer, envoyer, déplacer) sans avoir appelé l'outil et reçu ok. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande."""
 
 TOOLS = [
     {"type": "function", "function": {
@@ -76,7 +80,7 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "open_terminal", "description": "Ouvre un nouveau terminal AgentDesk et lui donne une instruction initiale, avec le harness et le modèle demandés.",
         "parameters": {"type": "object", "properties": {
-            "harness": {"type": "string", "enum": ["opencode", "claude", "agy"], "description": "Harness de l'agent : opencode, claude ou agy (Antigravity)."},
+            "harness": {"type": "string", "enum": ["opencode", "claude", "agy", "shell"], "description": "Harness de l'agent : opencode, claude, agy (Antigravity) ou shell (terminal simple sans agent)."},
             "folder": {"type": "string", "description": "Projet ou dossier de travail : nom simple du projet (ex. agentdesk, piktechs) ; le chemin est retrouvé automatiquement."},
             "prompt": {"type": "string", "description": "Tâche initiale à déléguer ; vide ou absente pour ouvrir le terminal sans consigne."},
             "model": {"type": "string", "description": "Identifiant exact du modèle pour ce harness (ex. opencode-go/deepseek-v4.1-flash). Vide = modèle par défaut."},
@@ -92,6 +96,28 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {
             "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."}},
             "required": ["terminal"]}}},
+    {"type": "function", "function": {
+        "name": "close_terminal", "description": "Ferme un terminal AgentDesk (arrête tout ce qui tourne dedans). Uniquement si l'utilisateur demande explicitement de fermer ce terminal.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."}},
+            "required": ["terminal"]}}},
+    {"type": "function", "function": {
+        "name": "rename_terminal", "description": "Renomme l'onglet d'un terminal.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "name": {"type": "string", "description": "Nouveau nom court de l'onglet."}},
+            "required": ["terminal", "name"]}}},
+    {"type": "function", "function": {
+        "name": "send_now_terminal", "description": "Envoie tout de suite les messages en attente d'un terminal dont l'agent est occupé.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."}},
+            "required": ["terminal"]}}},
+    {"type": "function", "function": {
+        "name": "move_terminal", "description": "Déplace l'onglet d'un terminal en premier ou en dernier dans la liste.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "to": {"type": "string", "enum": ["first", "last"], "description": "Nouvelle place : first (premier) ou last (dernier)."}},
+            "required": ["terminal", "to"]}}},
     {"type": "function", "function": {
         "name": "list_projects", "description": "Liste les projets clonés localement (~/repos) pour trouver le nom exact d'un projet à donner à open_terminal.",
         "parameters": {"type": "object", "properties": {
@@ -450,9 +476,18 @@ def _tool_open(args, ctx):
     model, err = _pick_model(harness, args.get("model"))
     if err:
         return _err(err)
+    if harness == "shell":
+        model = ""
     name = term.clean_name(str(args.get("name") or "")) if hasattr(term, "clean_name") else str(args.get("name") or "")
     try:
-        if harness == "opencode":
+        if harness == "shell":
+            env = dict(os.environ)
+            for k in ("TMUX", "TMUX_PANE", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
+                env.pop(k, None)
+            tid = term.create(term.repo_of(folder), folder, "shell", env, None)
+            if name:
+                term.rename(tid, name)
+        elif harness == "opencode":
             tid = _open_opencode(folder, prompt, name, model)
         elif harness == "agy":
             tid = term.agy_task(folder, prompt, name, model)
@@ -520,6 +555,84 @@ def _tool_models(args, ctx):
         return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models)
     models = [m for m in ["sonnet", "opus", "fable"] if not kw or kw in m.casefold()]
     return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models)
+
+
+def _tool_close(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    s = term.find(tid)
+    if not s:
+        return _err("terminal introuvable")
+    label = s.get("name") or os.path.basename(str(s.get("repo", ""))) or tid
+    term.kill(tid)
+    try:
+        term.WATCH.poke()
+    except Exception:
+        pass
+    return _ok(terminal=tid, closed=True, name=label)
+
+
+def _tool_rename(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    if not term.find(tid):
+        return _err("terminal introuvable")
+    name = str(args.get("name") or "").strip()
+    if not name:
+        return _err("nom vide")
+    name = term.clean_name(name) if hasattr(term, "clean_name") else name
+    if not name:
+        return _err("nom invalide")
+    new = term.rename(tid, name)
+    try:
+        term.WATCH.poke()
+    except Exception:
+        pass
+    return _ok(terminal=tid, name=new or name)
+
+
+def _tool_send_now(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    if not term.find(tid):
+        return _err("terminal introuvable")
+    if not term.agent_running(tid):
+        return _err(f"aucun agent actif dans {tid}")
+    if term.asking(tid):
+        return _err(f"{tid} attend une réponse ou une permission")
+    if not term.send_now(tid):
+        return _err(f"aucun message en attente dans {tid}")
+    try:
+        term.WATCH.poke()
+    except Exception:
+        pass
+    return _ok(terminal=tid, sent_now=True)
+
+
+def _tool_move(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    if not term.find(tid):
+        return _err("terminal introuvable")
+    to = str(args.get("to") or "").strip().casefold()
+    if to in ("first", "top", "premier", "premiere", "debut", "début", "start"):
+        where = "first"
+    elif to in ("last", "bottom", "dernier", "derniere", "dernière", "fin", "end"):
+        where = "last"
+    else:
+        return _err("place invalide : first ou last")
+    ids = [s["id"] for s in term.sessions() if s.get("id") != tid]
+    ids = [tid] + ids if where == "first" else ids + [tid]
+    term.reorder(ids)
+    try:
+        term.WATCH.poke()
+    except Exception:
+        pass
+    return _ok(terminal=tid, to=where)
 
 
 def _tool_reset(args, ctx):
@@ -615,6 +728,8 @@ def _tool_rules(args, ctx):
 
 TOOL_FUNCS = {"list_terminals": _tool_list, "read_terminal": _tool_read, "say_to_terminal": _tool_say,
               "open_terminal": _tool_open, "focus_terminal": _tool_focus, "interrupt_terminal": _tool_interrupt,
+              "close_terminal": _tool_close, "rename_terminal": _tool_rename, "send_now_terminal": _tool_send_now,
+              "move_terminal": _tool_move,
               "list_projects": _tool_projects, "list_models": _tool_models, "reset_conversation": _tool_reset,
               "remember_rule": _tool_remember, "forget_rule": _tool_forget, "list_rules": _tool_rules}
 

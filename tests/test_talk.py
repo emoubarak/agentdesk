@@ -156,6 +156,27 @@ class Tools(unittest.TestCase):
             self.assertEqual(got, "")
             self.assertIn("introuvable", err)
 
+    def test_terminal_management_tools(self):
+        rows = [{"id": "t00000001", "name": "widgets", "repo": "acme/widgets", "agent": "opencode", "kind": "opencode", "state": "busy"},
+                {"id": "t00000002", "name": "other", "repo": "acme/other", "agent": "opencode", "kind": "opencode", "state": "busy"}]
+        find = lambda x: next((r for r in rows if r["id"] == x), None)
+        order = []
+        with mock.patch.object(talk.term, "sessions", return_value=rows), mock.patch.object(talk.term, "find", side_effect=find), \
+             mock.patch.object(talk.term, "kill") as kill, mock.patch.object(talk.term, "rename", side_effect=lambda tid, n: n) as ren, \
+             mock.patch.object(talk.term, "send_now", return_value=True) as send_now, mock.patch.object(talk.term, "agent_running", return_value=True), \
+             mock.patch.object(talk.term, "asking", return_value=False), mock.patch.object(talk.term, "reorder", side_effect=lambda ids: order.extend(ids)), \
+             mock.patch.object(talk.term, "WATCH", mock.Mock()):
+            r = json.loads(talk.run_tool("close_terminal", {"terminal": "widgets"}, None))
+            self.assertTrue(r["ok"]); kill.assert_called_with("t00000001")
+            r = json.loads(talk.run_tool("rename_terminal", {"terminal": "widgets", "name": "new name"}, None))
+            self.assertTrue(r["ok"]); ren.assert_called_with("t00000001", "new name")
+            r = json.loads(talk.run_tool("send_now_terminal", {"terminal": "widgets"}, None))
+            self.assertTrue(r["ok"]); send_now.assert_called_with("t00000001")
+            r = json.loads(talk.run_tool("move_terminal", {"terminal": "t00000001", "to": "last"}, None))
+            self.assertTrue(r["ok"]); self.assertEqual(order, ["t00000002", "t00000001"])
+            self.assertEqual(talk._normal_harness("shell"), "shell")
+            self.assertEqual(talk._normal_harness("terminal"), "shell")
+
     def test_persistent_rules_remember_forget_and_instructions(self):
         with tempfile.TemporaryDirectory() as d:
             with mock.patch.object(talk, "MEMORY_FILE", os.path.join(d, "talk-memory.md")):
