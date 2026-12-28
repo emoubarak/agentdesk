@@ -1024,6 +1024,7 @@ test("Chat: ouvre-dossier commands and raw paths are not shown; the file is a cl
   p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const msg = p.d.querySelector(".tchat .cm.a");
   assert.ok(!/ouvre-dossier/.test(msg.textContent), "no ouvre-dossier command in the chat");
+  assert.ok(!/Surface/.test(msg.textContent), "the Surface clause is hidden too");
   assert.ok(!/\/home\/dev|\/mnt\/laptop/.test(msg.textContent), "no raw paths in the text");
   const chips = [...msg.querySelectorAll(".cfile")];
   assert.ok(chips.length >= 1 && chips.every(x => x.textContent === "voix-agentdesk-alternatives.md"), "file chips show the file name only");
@@ -1033,7 +1034,7 @@ test("Chat: ouvre-dossier commands and raw paths are not shown; the file is a cl
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("Chat: a Surface path inside inline code shows the file name only, no markdown", async () => {
+test("Chat: Surface clauses are hidden, no path and no markdown", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "agy-auto", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "agy" }] });
   p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
   p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
@@ -1045,7 +1046,9 @@ test("Chat: a Surface path inside inline code shows the file name only, no markd
   assert.ok(!/\/home\/dev|\/mnt\/laptop/.test(msg.textContent), "no raw path in the visible text");
   assert.ok(!/\]\(file:/.test(msg.textContent), "no raw markdown link in the visible text");
   assert.strictEqual(msg.querySelectorAll(".cfile").length, 1, "the file link is a chip");
-  assert.match(msg.textContent, /Surface : script-et-devis\.md/, "the Surface clause keeps only the file name");
+  assert.ok(!/Surface/.test(msg.textContent), "the Surface clause is hidden entirely");
+  assert.ok(!/\(\)/.test(msg.textContent), "no empty parentheses left behind");
+  assert.match(msg.textContent, /script-et-devis\.md/, "the file name stays in the link");
   assert.deepStrictEqual(p.errors, []);
 });
 

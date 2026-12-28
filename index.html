@@ -3142,6 +3142,8 @@ function docPaths(t){const DOCX="pdf|md|markdown|txt|csv|tsv|json|yaml|yml|toml|
   while((m=rp.exec(s))&&out.length<8){const p=m[2];if(/:\/\//.test(p)||/^https?/i.test(p)||out.includes(p)||out.some(x=>x.endsWith("/"+p)))continue;out.push(p)}
   return out}
 const cleanCmd=t=>String(t||"").replace(/`ouvre-dossier\s+((?:~|\/)[^`\n]+)`/g,"$1").replace(/\bouvre-dossier\s+((?:~|\/)[^\s`)]+)/g,"$1");
+const cleanSurface=t=>String(t||"").replace(/`\s*Surface\s*:[^`\n]*`/gi,"").replace(/\bSurface\s*:\s*`[^`\n]*`/gi,"").replace(/\bSurface\s*:\s*(?:~|\/)[^\s`),;]+/gi,"")
+  .replace(/\s*;\s*(?=\))/g,"").replace(/\(\s*\)/g,"").replace(/[ \t]+([.,;:!?])/g,"$1").replace(/[ \t]{2,}/g," ");
 function linkDocs(t,skip=[]){
   const ps=docPaths(t).filter(p=>!skip.includes(p)&&!skip.some(s=>canonP(s)===canonP(p))).sort((a,b)=>b.length-a.length);
   if(!ps.length)return t;
@@ -3176,7 +3178,7 @@ function chatRender(c,items){
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
-    else if(it.role==="assistant"){raw=cleanCmd(it.text);const dirs=mediaDirs(raw),mp=mediaPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,mp):raw;
+    else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mediaDirs(raw),mp=mediaPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,mp):raw;
       h=`<div class="cm a">${chatMd(src).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}${mediaHtml(c,mp,dirs)}</div>`}
     else if(it.role==="thinking")h=`<div class="cm th"><div class="thl">Thinking</div>${chatMd(it.text)}</div>`;
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;
