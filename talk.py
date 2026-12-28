@@ -7,7 +7,7 @@ done, error.
 Settings: DASH_TALK_URL (required, e.g. wss://<workspace>.ap-southeast-1.maas.aliyuncs.com/api-ws/v1/realtime?model=qwen3.8-omni-flash-realtime),
 DASH_TALK_VOICE (default Tina), DASH_TALK_KEY_FILE or DASHSCOPE_API_KEY, DASH_TALK_DEFAULT_<HARNESS>_MODEL.
 """
-import base64, difflib, json, os, re, secrets, shutil, socket, ssl, struct, subprocess, threading, time, urllib.parse
+import base64, difflib, json, os, re, secrets, shutil, socket, ssl, struct, subprocess, threading, time, unicodedata, urllib.parse
 
 import config, term
 
@@ -29,7 +29,7 @@ Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement le
 - Pour lister les terminaux ouverts : list_terminals.
 - Pour lire l'état et la fin de l'écran d'un terminal : read_terminal.
 - Pour envoyer une instruction à un terminal existant : say_to_terminal.
-- Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Si le modèle opencode est approximatif, appelle list_models pour trouver l'identifiant exact ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy.
+- Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Le dossier se donne par le nom simple du projet : open_terminal retrouve le chemin tout seul, même dans une phrase comme « le projet AgentDesk » ou avec une petite erreur de transcription. Ne demande jamais le chemin exact du projet à l'utilisateur ; si un outil renvoie des projets proches, réessaie directement avec le bon nom (ou appelle list_projects). Si le modèle opencode est approximatif, appelle list_models pour trouver l'identifiant exact ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy.
 - Pour afficher un terminal à l'écran : focus_terminal.
 - Pour interrompre un terminal : interrupt_terminal, seulement si l'utilisateur le demande.
 - Si plusieurs terminaux correspondent ou si le dossier/harness est ambigu, nomme brièvement les choix et demande lequel.
@@ -55,7 +55,7 @@ TOOLS = [
         "name": "open_terminal", "description": "Ouvre un nouveau terminal AgentDesk et lui donne une instruction initiale, avec le harness et le modèle demandés.",
         "parameters": {"type": "object", "properties": {
             "harness": {"type": "string", "enum": ["opencode", "claude", "agy"], "description": "Harness de l'agent : opencode, claude ou agy (Antigravity)."},
-            "folder": {"type": "string", "description": "Dossier de travail : ~/repos, un chemin, ou le nom d'un dépôt (ex. piktechs, emoubarak/agentdesk)."},
+            "folder": {"type": "string", "description": "Projet ou dossier de travail : nom simple du projet (ex. agentdesk, piktechs) ; le chemin est retrouvé automatiquement."},
             "prompt": {"type": "string", "description": "Tâche à déléguer au nouvel agent."},
             "model": {"type": "string", "description": "Identifiant exact du modèle pour ce harness (ex. opencode-go/deepseek-v4.1-flash). Vide = modèle par défaut."},
             "name": {"type": "string", "description": "Nom court de l'onglet (optionnel)."}},
@@ -70,6 +70,11 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {
             "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."}},
             "required": ["terminal"]}}},
+    {"type": "function", "function": {
+        "name": "list_projects", "description": "Liste les projets clonés localement (~/repos) pour trouver le nom exact d'un projet à donner à open_terminal.",
+        "parameters": {"type": "object", "properties": {
+            "keyword": {"type": "string", "description": "Filtre optionnel sur le nom du projet."}},
+            "required": []}}},
     {"type": "function", "function": {
         "name": "list_models", "description": "Liste les modèles disponibles pour un harness, avec l'identifiant exact à passer à open_terminal.",
         "parameters": {"type": "object", "properties": {
@@ -188,51 +193,108 @@ def _resolve(ref):
     return "", f"plusieurs terminaux correspondent à « {ref} » : {names}"
 
 
-def _resolve_folder(folder):
-    f = str(folder or "").strip()
-    home = os.path.expanduser("~/repos")
-    if not f or f in ("~", "repos", "~/repos", "mes repos"):
-        return home, ""
-    p = os.path.realpath(os.path.expanduser(f))
-    if os.path.isdir(p):
-        return p, ""
-    if os.path.isdir(os.path.join(home, f)):
-        return os.path.realpath(os.path.join(home, f)), ""
-    if os.path.isdir(os.path.join(home, "~", f)):
-        return os.path.realpath(os.path.join(home, "~", f)), ""
-    want = f.casefold().strip("/")
-    if len(f.split("/")) == 2:
-        p = os.path.join(home, f)
-        if os.path.isdir(p):
-            return os.path.realpath(p), ""
-    exact, sub = [], []
+_FILL = {"le", "la", "les", "un", "une", "des", "du", "de", "d", "au", "aux", "dans", "sur", "pour", "mon", "ma",
+         "mes", "ton", "ta", "tes", "son", "sa", "ses", "ce", "cet", "cette", "projet", "projets", "dossier",
+         "dossiers", "repo", "repos", "depot", "depots", "repertoire", "repertoires", "folder", "project",
+         "projects", "workspace", "the", "my", "in", "on", "to", "of"}
+
+
+def _deaccent(s):
+    return unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().casefold()
+
+
+def _folder_key(s):
+    return re.sub(r"[^a-z0-9]+", "", _deaccent(s))
+
+
+def _project_phrase(s):
+    return "".join(w for w in re.findall(r"[a-z0-9]+", _deaccent(s)) if w not in _FILL)
+
+
+def _projects(home=None):
+    """Cloned projects under ~/repos: (basename, owner/name, path), including repos cloned directly there."""
+    home = os.path.expanduser(home or "~/repos")
+    out, seen = [], set()
     try:
         owners = sorted(os.listdir(home))
     except OSError:
-        owners = []
+        return out
     for o in owners:
         od = os.path.join(home, o)
-        if not os.path.isdir(od) or o.startswith("."):
+        if o.startswith(".") or not os.path.isdir(od):
             continue
+        if os.path.exists(os.path.join(od, ".git")):
+            out.append((o, o, od))
+            seen.add(od)
         try:
-            repos = os.listdir(od)
+            subs = sorted(os.listdir(od))
         except OSError:
             continue
-        for r in repos:
+        for r in subs:
             p = os.path.join(od, r)
-            if not os.path.isdir(p):
+            if r.startswith(".") or r in ("node_modules", "__pycache__") or not os.path.isdir(p) or p in seen:
                 continue
-            low = r.casefold()
-            if low == want or f"{o}/{r}".casefold() == want:
-                exact.append(p)
-            elif want in low:
-                sub.append(p)
-    cand = exact or sub
-    if len(cand) == 1:
-        return os.path.realpath(cand[0]), ""
-    if len(cand) > 1:
-        return "", "plusieurs dossiers correspondent : " + ", ".join(os.path.relpath(x, home) for x in cand[:8])
-    return "", f"dossier introuvable : {folder}"
+            out.append((r, f"{o}/{r}", p))
+            seen.add(p)
+    return out
+
+
+def _resolve_folder(folder, home=None):
+    """Find a project folder from a spoken name: project name, owner/name, phrase like "le projet AgentDesk",
+    approximate spelling, or a real path. Returns (path, error)."""
+    raw = str(folder or "").strip()
+    home = os.path.expanduser(home or "~/repos")
+    if not raw or _folder_key(raw) in ("repos", "mesrepos"):
+        return home, ""
+    p = os.path.realpath(os.path.expanduser(raw))
+    if os.path.isdir(p):
+        return p, ""
+    if os.path.isdir(os.path.join(home, raw)):
+        return os.path.realpath(os.path.join(home, raw)), ""
+    projects = _projects(home)
+    keys = []
+    phrase = _project_phrase(raw)
+    if phrase:
+        keys.append(phrase)
+    if "/" in raw or "\\" in raw:
+        base = _folder_key(os.path.basename(raw.rstrip("/\\")))
+        if base and base not in keys:
+            keys.append(base)
+    if not keys:
+        return "", f"dossier introuvable : « {raw} »"
+    scored = {}
+    for r, full, path in projects:
+        rk, fk = _folder_key(r), _folder_key(full)
+        best = (0, 0.0)
+        for k in keys:
+            if k == rk or k == fk:
+                tier, ratio = 3, 1.0
+            elif k in rk or k in fk or rk in k:
+                tier, ratio = 2, len(k) / max(len(rk), 1)
+            else:
+                ratio = max(difflib.SequenceMatcher(None, k, rk).ratio(), difflib.SequenceMatcher(None, k, fk).ratio())
+                tier = 1 if ratio >= 0.74 else 0
+            if (tier, ratio) > best:
+                best = (tier, ratio)
+        if best[0]:
+            scored[path] = (best[0], best[1], full)
+    if scored:
+        top_tier = max(v[0] for v in scored.values())
+        top = [(pth, v) for pth, v in scored.items() if v[0] == top_tier]
+        if top_tier >= 3 and len(top) == 1:
+            return os.path.realpath(top[0][0]), ""
+        if top_tier == 2 and len(top) == 1:
+            return os.path.realpath(top[0][0]), ""
+        if top_tier == 1:
+            ranked = sorted(top, key=lambda x: -x[1][1])
+            if ranked[0][1][1] >= 0.8 and (len(ranked) == 1 or ranked[0][1][1] - ranked[1][1][1] >= 0.05):
+                return os.path.realpath(ranked[0][0]), ""
+        names = ", ".join(v[2] for _, v in sorted(top, key=lambda x: (-x[1][0], -x[1][1]))[:8])
+        return "", f"plusieurs projets correspondent à « {raw} » : {names}"
+    close = sorted(projects, key=lambda x: -max(difflib.SequenceMatcher(None, keys[0], _folder_key(x[0])).ratio(),
+                                                 difflib.SequenceMatcher(None, keys[0], _folder_key(x[1])).ratio()))
+    hint = ", ".join(x[1] for x in close[:6])
+    return "", f"projet introuvable : « {raw} ». Projets proches : {hint}" if hint else f"projet introuvable : « {raw} »"
 
 
 def _normal_harness(h):
@@ -387,6 +449,17 @@ def _tool_interrupt(args, ctx):
     return _ok(terminal=tid, interrupted=True)
 
 
+def _tool_projects(args, ctx):
+    home = os.path.expanduser("~/repos")
+    q = _project_phrase(args.get("keyword") or "")
+    items = []
+    for r, full, _path in _projects(home):
+        if q and q not in _folder_key(r) and q not in _folder_key(full):
+            continue
+        items.append(full)
+    return _ok(count=len(items), projects=items[:80])
+
+
 def _tool_models(args, ctx):
     harness = _normal_harness(args.get("harness"))
     if not harness:
@@ -406,7 +479,7 @@ def _tool_models(args, ctx):
 
 TOOL_FUNCS = {"list_terminals": _tool_list, "read_terminal": _tool_read, "say_to_terminal": _tool_say,
               "open_terminal": _tool_open, "focus_terminal": _tool_focus, "interrupt_terminal": _tool_interrupt,
-              "list_models": _tool_models}
+              "list_projects": _tool_projects, "list_models": _tool_models}
 
 
 class Context:

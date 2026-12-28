@@ -141,6 +141,21 @@ class Tools(unittest.TestCase):
             got, err = talk._resolve_folder(d)
             self.assertEqual((got, err), (os.path.realpath(d), ""))
 
+    def test_resolve_folder_from_spoken_project_name(self):
+        with tempfile.TemporaryDirectory() as home:
+            widgets = os.path.join(home, "acme", "widgets")
+            site = os.path.join(home, "acme", "widgets-site")
+            os.makedirs(widgets)
+            os.makedirs(site)
+            self.assertEqual(talk._resolve_folder("le projet Widgets", home=home), (os.path.realpath(widgets), ""))
+            self.assertEqual(talk._resolve_folder("dans le dossier acme/widgets", home=home), (os.path.realpath(widgets), ""))
+            self.assertEqual(talk._resolve_folder("widgts", home=home), (os.path.realpath(widgets), ""))
+            self.assertEqual(talk._resolve_folder("widgets-site", home=home), (os.path.realpath(site), ""))
+            self.assertEqual(talk._resolve_folder("mes repos", home=home), (home, ""))
+            got, err = talk._resolve_folder("projet totalement inconnu", home=home)
+            self.assertEqual(got, "")
+            self.assertIn("introuvable", err)
+
     def test_pick_model_requires_exact_or_unique(self):
         with mock.patch.object(talk, "_opencode_models", return_value=["opencode-go/deepseek-v4.1-flash", "opencode-go/deepseek-v4.1-flash-fast", "other"]):
             self.assertEqual(talk._pick_model("opencode", "opencode-go/deepseek-v4.1-flash"), ("opencode-go/deepseek-v4.1-flash", ""))
