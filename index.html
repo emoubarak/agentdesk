@@ -3962,7 +3962,7 @@ fetch("/api/data",{cache:"no-store"}).then(r=>r.json()).then(async d=>{db=d;norm
 
 // Voice control: one session for all the terminals (navigate, read, say, open with harness + model).
 let talkOK=true;
-const TALK={st:"",ws:null,ctx:null,out:null,stream:null,node:null,q:[],ready:false,muted:false,next:0,sources:new Set(),user:"",bot:"",tool:"",busy:false};
+const TALK={st:"",ws:null,ctx:null,out:null,stream:null,node:null,q:[],ready:false,muted:false,next:0,sources:new Set(),user:"",bot:"",tool:"",notice:"",busy:false};
 function talkBarBtn(){if(!termOK||!talkOK)return "";const on=!!TALK.st;
   const tip=on?"Voice control is on: click to hang up":"Voice control: talk to your terminals, switch tabs, delegate to a new terminal";
   return `<button type="button" class="tadd talkbar${on?" on":""}" data-talk aria-pressed="${on}" title="${tip}" aria-label="${tip}">${si("mic")}<span class="lb">${on?"Hang up":"Talk"}</span></button>`}
@@ -3985,6 +3985,7 @@ function talkPaint(){
     p.innerHTML=`<div class="tkHead"><i class="tkDot${TALK.st==="connecting"?" conn":""}"></i><b>Talk</b><span>${esc(st)}</span><button type="button" class="tkBtn" data-talk-mute>${TALK.muted?"Unmute":"Mute"}</button><button type="button" class="tkBtn" data-talk-end>End</button></div>`
       +(TALK.user?`<div class="tkLine"><b>You</b><span>${esc(TALK.user)}</span></div>`:"")
       +(TALK.tool?`<div class="tkLine tkTool"><b>Tool</b><span>${esc(TALK.tool)}</span></div>`:"")
+      +(TALK.notice?`<div class="tkLine tkTool"><b>Notice</b><span>${esc(TALK.notice)}</span></div>`:"")
       +(TALK.bot?`<div class="tkLine"><b>Agent</b><span>${esc(TALK.bot)}</span></div>`:"")}}
   for(const b of document.querySelectorAll("[data-talk]")){const on=!!TALK.st;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));
     const lb=b.querySelector(".lb");if(lb)lb.textContent=on?"Hang up":"Talk"}
@@ -3994,13 +3995,22 @@ function talkMsg(data){
   let m;try{m=JSON.parse(data)}catch{return}
   if(m.type==="ready"){TALK.ready=true;TALK.st="on";if(TALK.ctx?.state==="suspended")TALK.ctx.resume().catch(()=>{});TALK.out?.resume().catch(()=>{});
     for(const b of TALK.q){try{TALK.ws?.send(b)}catch{}}TALK.q=[];talkPaint()}
-  else if(m.type==="reset"){talkBarge();TALK.ready=false;TALK.st="connecting";TALK.user="";TALK.bot="";TALK.tool="";TALK.busy=false;TALK.q=[];toast("New conversation");talkPaint()}
+  else if(m.type==="reset"){talkBarge();TALK.ready=false;TALK.st="connecting";TALK.user="";TALK.bot="";TALK.tool="";TALK.notice="";TALK.busy=false;TALK.q=[];toast("New conversation");talkPaint()}
   else if(m.type==="user_delta"||m.type==="user_text"){TALK.user=m.text||"";talkPaint()}
   else if(m.type==="assistant_delta"){TALK.bot+=m.text||"";talkPaint()}
   else if(m.type==="assistant_done"){TALK.bot=m.text||TALK.bot;talkPaint()}
   else if(m.type==="responding"){TALK.busy=true;TALK.bot="";talkPaint()}
   else if(m.type==="speech_started"){talkBarge();TALK.busy=false;TALK.bot="";talkPaint()}
-  else if(m.type==="tool_start"){const n={list_terminals:"Listing terminals",read_terminal:"Reading terminal",say_to_terminal:"Sending to terminal",open_terminal:"Opening a terminal",focus_terminal:"Showing a terminal",interrupt_terminal:"Interrupting",list_models:"Finding a model"}[m.name]||m.name;
+  else if(m.type==="notice"){TALK.notice=m.text||"";talkPaint()}
+  else if(m.type==="navigate"){
+    if(m.view==="issue"){const it=findIssue(m.repo,+m.n);if(it)openIssue(m.repo,it);else go("r:"+m.repo)}
+    else if(m.view==="project")go("r:"+m.repo);
+    else if(m.view==="terminals")go("@term");
+    else if(m.view==="issues")go("@all");
+    else if(m.view==="calendar")go("@cal");
+    else if(m.view==="push")go("@push");
+    else if(m.view==="loop")go("@loop")}
+  else if(m.type==="tool_start"){const n={list_terminals:"Listing terminals",read_terminal:"Reading terminal",say_to_terminal:"Sending to terminal",open_terminal:"Opening a terminal",focus_terminal:"Showing a terminal",interrupt_terminal:"Interrupting",close_terminal:"Closing terminal",rename_terminal:"Renaming terminal",move_terminal:"Moving terminal",send_now_terminal:"Sending queued messages",answer_terminal:"Answering terminal",press_key:"Pressing key",read_chat:"Reading chat",watch_terminal:"Watching terminal",navigate:"Opening page",find_issues:"Searching issues",close_done:"Closing done terminals",list_hosts:"Listing hosts",list_models:"Finding a model",list_projects:"Finding a project",remember_rule:"Remembering rule",forget_rule:"Forgetting rule",list_rules:"Listing rules"}[m.name]||m.name;
     TALK.tool=n+(m.args?.terminal?` · ${m.args.terminal}`:"");TALK.busy=true;talkPaint()}
   else if(m.type==="tool_result"){TALK.tool=`${TALK.tool||m.name} · ${m.summary||(m.ok?"done":"failed")}`;TALK.busy=false;talkPaint()}
   else if(m.type==="focus")talkFocus(m.id);
@@ -4012,12 +4022,12 @@ function talkStop(){const ws=TALK.ws;TALK.ws=null;TALK.st="";TALK.ready=false;TA
   try{TALK.stream?.getTracks().forEach(x=>x.stop())}catch{}
   try{TALK.ctx?.close()}catch{}
   try{TALK.out?.close()}catch{}
-  talkBarge();TALK.stream=TALK.ctx=TALK.out=TALK.node=null;TALK.user="";TALK.bot="";TALK.tool="";talkPaint()}
+  talkBarge();TALK.stream=TALK.ctx=TALK.out=TALK.node=null;TALK.user="";TALK.bot="";TALK.tool="";TALK.notice="";talkPaint()}
 async function talkStart(){
   if(TALK.st)return;
   if(TALK.ws)talkStop();
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode){toast("Voice control needs the dashboard’s https address (browser microphone)");return}
-  TALK.st="connecting";TALK.user="";TALK.bot="";TALK.tool="";TALK.busy=false;TALK.q=[];TALK.ready=false;TALK.muted=false;
+  TALK.st="connecting";TALK.user="";TALK.bot="";TALK.tool="";TALK.notice="";TALK.busy=false;TALK.q=[];TALK.ready=false;TALK.muted=false;
   try{TALK.out=new (window.AudioContext||window.webkitAudioContext)()}catch{TALK.out=null}
   talkPaint();
   let stream;

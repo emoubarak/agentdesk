@@ -39,11 +39,15 @@ Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement le
 - Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Si aucune tâche n'est demandée (juste « ouvre un terminal opencode »), laisse prompt vide : le terminal s'ouvre prêt à l'emploi, n'invente pas de consigne. Le dossier se donne par le nom simple du projet : open_terminal retrouve le chemin tout seul, même dans une phrase comme « le projet AgentDesk » ou avec une petite erreur de transcription. Ne demande jamais le chemin exact du projet à l'utilisateur ; si un outil renvoie des projets proches, réessaie directement avec le bon nom (ou appelle list_projects). Si le modèle opencode est approximatif, appelle list_models pour trouver l'identifiant exact ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy.
 - Pour afficher un terminal à l'écran : focus_terminal.
 - Pour interrompre un terminal : interrupt_terminal, seulement si l'utilisateur le demande.
-- Pour fermer un terminal : close_terminal, seulement si l'utilisateur demande explicitement de le fermer ; ne ferme jamais un terminal de toi-même.
+- Pour fermer un terminal : close_terminal, seulement si l'utilisateur demande explicitement de le fermer ; ne ferme jamais un terminal de toi-même. Pour fermer tous les terminaux terminés (état done) d'un projet : close_done, seulement sur demande explicite.
 - Pour renommer un terminal : rename_terminal. Pour envoyer tout de suite les messages en attente d'un agent occupé : send_now_terminal. Pour déplacer un onglet en premier ou en dernier : move_terminal.
-- Pour ouvrir un simple terminal shell (sans agent) : open_terminal avec harness « shell ».
+- Pour ouvrir un simple terminal shell (sans agent) : open_terminal avec harness « shell ». Pour ouvrir sur la Surface : open_terminal avec host « surface ».
+- Quand un terminal attend une réponse ou une permission : answer_terminal (oui = valide le choix par défaut, non = Échap, sinon texte ou numéro) ou press_key (enter, escape, tab, up, down, left, right, y, n, 1-9, ctrl+c…). Lis d'abord read_terminal si tu doutes de la question.
+- Pour lire l'historique de conversation d'un terminal : read_chat (plus riche que la fin d'écran).
+- Pour être prévenu quand un terminal finit : watch_terminal. Les annonces vocales de fin ou d'attente arrivent seules pendant l'appel.
+- Pour naviguer dans le dashboard : navigate (terminals, issues, calendar, push, loop, project, issue) ; pour chercher un ticket : find_issues.
 - Si plusieurs terminaux correspondent ou si le dossier/harness est ambigu, nomme brièvement les choix et demande lequel.
-Après un outil, confirme le résultat en une phrase. N'annonce jamais qu'une action est faite (ouvrir, renommer, fermer, envoyer, déplacer) sans avoir appelé l'outil et reçu ok. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande."""
+Après un outil, confirme le résultat en une phrase. N'annonce jamais qu'une action est faite (ouvrir, renommer, fermer, envoyer, déplacer) sans avoir appelé l'outil et reçu ok. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande. Les messages préfixés [Notification AgentDesk] sont des annonces système : lis-les à voix haute en une phrase, sans appeler d'outil."""
 
 TOOLS = [
     {"type": "function", "function": {
@@ -84,7 +88,8 @@ TOOLS = [
             "folder": {"type": "string", "description": "Projet ou dossier de travail : nom simple du projet (ex. agentdesk, piktechs) ; le chemin est retrouvé automatiquement."},
             "prompt": {"type": "string", "description": "Tâche initiale à déléguer ; vide ou absente pour ouvrir le terminal sans consigne."},
             "model": {"type": "string", "description": "Identifiant exact du modèle pour ce harness (ex. opencode-go/deepseek-v4.1-flash). Vide = modèle par défaut."},
-            "name": {"type": "string", "description": "Nom court de l'onglet (optionnel)."}},
+            "name": {"type": "string", "description": "Nom court de l'onglet (optionnel)."},
+            "host": {"type": "string", "description": "Machine distante optionnelle : « surface » pour ouvrir sur la Surface (modèle non supporté à distance)."}},
             "required": ["harness", "folder"]}}},
     {"type": "function", "function": {
         "name": "focus_terminal", "description": "Affiche un terminal à l'écran et passe l'onglet au premier plan.",
@@ -118,6 +123,51 @@ TOOLS = [
             "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
             "to": {"type": "string", "enum": ["first", "last"], "description": "Nouvelle place : first (premier) ou last (dernier)."}},
             "required": ["terminal", "to"]}}},
+    {"type": "function", "function": {
+        "name": "answer_terminal", "description": "Répond à un terminal qui attend une question ou une permission (quand say_to_terminal est refusé), ou lui envoie un message s'il n'attend pas. oui/yes valide le choix par défaut (Entrée), non/annule l'annule (Échap), sinon le texte ou le numéro est tapé puis Entrée.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "answer": {"type": "string", "description": "oui, non, un numéro, ou le texte de la réponse."}},
+            "required": ["terminal", "answer"]}}},
+    {"type": "function", "function": {
+        "name": "press_key", "description": "Envoie une touche précise à un terminal (enter, escape, tab, up, down, left, right, space, y, n, 1-9, ctrl+c, ctrl+u, backspace).",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "key": {"type": "string", "description": "Nom ou caractère de la touche."}},
+            "required": ["terminal", "key"]}}},
+    {"type": "function", "function": {
+        "name": "read_chat", "description": "Lit les derniers messages échangés (utilisateur et agent) d'un terminal, plus utile que la fin d'écran pour savoir où il en est.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "limit": {"type": "integer", "description": "Nombre de messages à lire (12 par défaut, 30 max)."}},
+            "required": ["terminal"]}}},
+    {"type": "function", "function": {
+        "name": "watch_terminal", "description": "Demande à être prévenu à voix haute quand ce terminal a fini. on=false pour ne plus le surveiller.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "on": {"type": "boolean", "description": "true pour surveiller (défaut), false pour arrêter."}},
+            "required": ["terminal"]}}},
+    {"type": "function", "function": {
+        "name": "navigate", "description": "Navigue dans le dashboard : terminals, issues, calendar, push, loop, project (avec project) ou issue (avec project et issue).",
+        "parameters": {"type": "object", "properties": {
+            "view": {"type": "string", "enum": ["terminals", "issues", "calendar", "push", "loop", "project", "issue"], "description": "Page ou vue à ouvrir."},
+            "project": {"type": "string", "description": "Projet pour view=project ou view=issue."},
+            "issue": {"type": "integer", "description": "Numéro du ticket pour view=issue."}},
+            "required": ["view"]}}},
+    {"type": "function", "function": {
+        "name": "find_issues", "description": "Cherche des tickets GitHub ouverts par mots-clés ou par numéro, éventuellement dans un projet.",
+        "parameters": {"type": "object", "properties": {
+            "query": {"type": "string", "description": "Mots-clés ou numéro du ticket (#508 ou 508)."},
+            "project": {"type": "string", "description": "Nom du projet pour restreindre la recherche (optionnel)."}},
+            "required": []}}},
+    {"type": "function", "function": {
+        "name": "close_done", "description": "Ferme les terminaux sans travail en cours (état done) d'un projet, ou tous si project est vide. Uniquement sur demande explicite.",
+        "parameters": {"type": "object", "properties": {
+            "project": {"type": "string", "description": "Nom du projet (optionnel)."}},
+            "required": []}}},
+    {"type": "function", "function": {
+        "name": "list_hosts", "description": "Liste les machines distantes disponibles pour les terminaux (Surface) et les harnesses installés.",
+        "parameters": {"type": "object", "properties": {}, "required": []}}},
     {"type": "function", "function": {
         "name": "list_projects", "description": "Liste les projets clonés localement (~/repos) pour trouver le nom exact d'un projet à donner à open_terminal.",
         "parameters": {"type": "object", "properties": {
@@ -461,21 +511,88 @@ def _open_opencode(folder, prompt, name, model):
     return tid
 
 
+def _shell_later(tid, cmd):
+    def go():
+        time.sleep(0.8)
+        try:
+            if term.find(tid):
+                term._paste(tid, cmd)
+                time.sleep(0.15)
+                term.tmux("send-keys", "-t", "=" + tid + ":", "Enter")
+        except Exception:
+            pass
+    threading.Thread(target=go, daemon=True).start()
+
+
+def _say_when_ready(tid, text, tries=25):
+    def go():
+        for _ in range(tries):
+            time.sleep(1)
+            try:
+                if not term.find(tid):
+                    return
+                if term.asking(tid):
+                    continue
+                if term.agent_running(tid):
+                    if term.say(tid, text):
+                        return
+            except Exception:
+                pass
+    threading.Thread(target=go, daemon=True).start()
+
+
 def _tool_open(args, ctx):
     harness = _normal_harness(args.get("harness"))
     if not harness:
-        return _err("harness invalide : choisir opencode, claude ou agy")
+        return _err("harness invalide : choisir opencode, claude, agy ou shell")
     folder, err = _resolve_folder(args.get("folder"))
     if err:
         return _err(err)
     prompt = str(args.get("prompt") or "").strip()
-    if not prompt and harness != "opencode":
+    if not prompt and harness in ("claude", "agy"):
         prompt = "Présente-toi en une phrase puis attends mes ordres."
     if len(prompt) > 4000:
         return _err("consigne trop longue")
     model, err = _pick_model(harness, args.get("model"))
     if err:
         return _err(err)
+    host_req = str(args.get("host") or "").strip().casefold()
+    host = ""
+    if host_req:
+        for hid, label in term.GHOSTS.items():
+            if host_req in (hid.casefold(), label.casefold()) or host_req in label.casefold():
+                host = hid
+                break
+        if not host:
+            return _err("hôte inconnu : préciser surface")
+        if not term.remote_ready():
+            return _err(f"{term.REMOTE_LABEL} est injoignable (en veille ou hors ligne)")
+        if model:
+            return _err(f"le choix du modèle n'est pas encore supporté sur {term.REMOTE_LABEL}")
+        kind = {"shell": "shell", "opencode": "opencode", "claude": "claude-ask", "agy": "agy"}[harness]
+        if kind not in term.remote_kinds():
+            return _err(f"{harness} n'est pas installé sur {term.REMOTE_LABEL}")
+        env = dict(os.environ)
+        for k in ("TMUX", "TMUX_PANE", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
+            env.pop(k, None)
+        name = term.clean_name(str(args.get("name") or "")) if hasattr(term, "clean_name") else str(args.get("name") or "")
+        try:
+            tid = term.create(term.repo_of(folder), folder, kind, env, None, host=host)
+            if name:
+                term.rename(tid, name)
+        except Exception as e:
+            return _err(f"ouverture impossible : {e}")
+        if prompt:
+            if harness == "shell":
+                _shell_later(tid, prompt)
+            else:
+                _say_when_ready(tid, prompt)
+        try:
+            term.WATCH.poke()
+        except Exception:
+            pass
+        ctx.focus(tid)
+        return _ok(id=tid, harness=harness, model="", folder=folder, name=name, host=host)
     if harness == "shell":
         model = ""
     name = term.clean_name(str(args.get("name") or "")) if hasattr(term, "clean_name") else str(args.get("name") or "")
@@ -487,6 +604,8 @@ def _tool_open(args, ctx):
             tid = term.create(term.repo_of(folder), folder, "shell", env, None)
             if name:
                 term.rename(tid, name)
+            if prompt:
+                _shell_later(tid, prompt)
         elif harness == "opencode":
             tid = _open_opencode(folder, prompt, name, model)
         elif harness == "agy":
@@ -501,7 +620,6 @@ def _tool_open(args, ctx):
         pass
     ctx.focus(tid)
     return _ok(id=tid, harness=harness, model=model, folder=folder, name=name)
-
 
 def _tool_focus(args, ctx):
     tid, err = _resolve(args.get("terminal"))
@@ -635,6 +753,241 @@ def _tool_move(args, ctx):
     return _ok(terminal=tid, to=where)
 
 
+_GH = {"g": None}
+
+
+def _issues():
+    try:
+        import github
+        if _GH["g"] is None:
+            _GH["g"] = github.GitHub()
+        tree = _GH["g"].tree()
+    except Exception:
+        return []
+    out = []
+    try:
+        for o in tree.get("owners", []):
+            for r in o.get("repos", []):
+                for i in r.get("issues", []) or []:
+                    out.append({"repo": r.get("full") or "", "n": i.get("n"), "title": i.get("title") or "",
+                                "url": i.get("url") or "", "labels": [l.get("name") for l in (i.get("labels") or []) if l.get("name")]})
+    except Exception:
+        pass
+    return out
+
+
+def _tool_find_issues(args, ctx):
+    q = _deaccent(args.get("query") or "").strip()
+    proj = str(args.get("project") or "").strip()
+    repo = ""
+    if proj:
+        folder, err = _resolve_folder(proj)
+        if not err:
+            repo = term.repo_of(folder)
+        else:
+            repo = proj
+    rows = _issues()
+    if repo:
+        rows = [i for i in rows if i["repo"].casefold() == repo.casefold() or repo.casefold() in i["repo"].casefold()]
+    num = None
+    m = re.fullmatch(r"#?(\d+)", q)
+    if m:
+        num = int(m.group(1))
+        rows = [i for i in rows if i["n"] == num]
+    elif q:
+        words = [w for w in re.findall(r"[a-z0-9]+", q) if w not in ("le", "la", "les", "l", "issue", "ticket", "numero", "num", "de", "du", "des", "dans", "sur", "pour", "a")]
+        if words:
+            def score(i):
+                hay = _deaccent(i["repo"] + " " + i["title"])
+                return sum(1 for w in words if w in hay)
+            rows = [(i, score(i)) for i in rows]
+            rows = [i for i, sc in sorted(rows, key=lambda x: (-x[1], x[0]["n"])) if sc == len(words)]
+    if not rows:
+        return _ok(count=0, issues=[])
+    rows = rows[:12]
+    return _ok(count=len(rows), issues=rows)
+
+
+def _tool_navigate(args, ctx):
+    view = str(args.get("view") or "").strip().casefold()
+    aliases = {"terminal": "terminals", "term": "terminals", "terminaux": "terminals", "tickets": "issues",
+               "ticket": "issues", "agenda": "calendar", "calendrier": "calendar", "to push": "push",
+               "projet": "project", "ticket": "issue"}
+    view = aliases.get(view, view)
+    if view in ("terminals", "issues", "calendar", "push", "loop"):
+        ctx.send_json({"type": "navigate", "view": view})
+        return _ok(view=view)
+    if view not in ("project", "issue"):
+        return _err("vue inconnue : terminals, issues, calendar, push, loop, project ou issue")
+    proj = str(args.get("project") or "").strip()
+    if not proj:
+        return _err("précise le projet")
+    folder, err = _resolve_folder(proj)
+    if err:
+        return _err(err)
+    repo = term.repo_of(folder)
+    if view == "project":
+        ctx.send_json({"type": "navigate", "view": "project", "repo": repo})
+        return _ok(view=view, repo=repo)
+    try:
+        n = int(args.get("issue"))
+    except (TypeError, ValueError):
+        return _err("précise le numéro du ticket")
+    hit = next((i for i in _issues() if i["repo"] == repo and i["n"] == n), None)
+    if not hit:
+        return _err(f"ticket #{n} introuvable dans les tickets ouverts de {repo}")
+    ctx.send_json({"type": "navigate", "view": "issue", "repo": repo, "n": n})
+    return _ok(view=view, repo=repo, issue=n, title=hit["title"])
+
+
+def _tool_close_done(args, ctx):
+    proj = str(args.get("project") or "").strip()
+    repo = ""
+    if proj:
+        folder, err = _resolve_folder(proj)
+        if err:
+            return _err(err)
+        repo = term.repo_of(folder)
+    rows = [s for s in term.sessions() if (s.get("state") == "done" and not s.get("ask")
+            and (not repo or s.get("repo") == repo))]
+    closed = []
+    for s in rows[:30]:
+        term.kill(s["id"])
+        closed.append(s["id"])
+    if closed:
+        try:
+            term.WATCH.poke()
+        except Exception:
+            pass
+    return _ok(count=len(closed), terminals=closed)
+
+
+def _tool_list_hosts(args, ctx):
+    info = term.hosts_info()
+    out = []
+    for hid, h in info.items():
+        out.append({"id": hid, "label": term.GHOSTS.get(hid, hid), "ok": bool(h.get("ok")),
+                    "programs": h.get("programs") or [], "reason": h.get("reason") or ""})
+    return _ok(hosts=out)
+
+
+def _tool_watch(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    on = args.get("on", True)
+    if isinstance(on, str):
+        on = on.strip().casefold() not in ("false", "non", "no", "0", "off")
+    if on:
+        ctx.watches.add(tid)
+    else:
+        ctx.watches.discard(tid)
+    return _ok(terminal=tid, watching=bool(on))
+
+
+def _tool_chat(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    s = term.find(tid)
+    if not s:
+        return _err("terminal introuvable")
+    try:
+        n = int(args.get("limit") or 12)
+    except (TypeError, ValueError):
+        n = 12
+    n = max(1, min(n, 30))
+    try:
+        d = term.chat_read(tid)
+    except Exception as e:
+        return _err(f"lecture du chat impossible : {e}")
+    msgs = []
+    for it in d.get("items") or []:
+        role = it.get("role")
+        text = str(it.get("text") or "").strip()
+        if role in ("user", "assistant") and text:
+            msgs.append({"role": role, "text": text[:800]})
+        elif role == "tool" and it.get("summary"):
+            msgs.append({"role": "tool", "text": str(it.get("summary"))[:120]})
+    msgs = msgs[-n:]
+    return _ok(terminal=tid, agent=d.get("agent") or s.get("agent") or s.get("kind"), count=len(msgs), messages=msgs)
+
+
+_KEYMAP = {"enter": "Enter", "return": "Enter", "escape": "Escape", "esc": "Escape", "tab": "Tab", "up": "Up",
+           "down": "Down", "left": "Left", "right": "Right", "space": "Space", "backspace": "BSpace",
+           "bs": "BSpace", "ctrl+c": "C-c", "ctrl c": "C-c", "control c": "C-c", "ctrl+u": "C-u",
+           "ctrl+u": "C-u", "ctrl u": "C-u", "ctrl+d": "C-d", "ctrl+l": "C-l"}
+
+
+def _key_name(k):
+    x = str(k or "").strip().casefold()
+    if x in _KEYMAP:
+        return _KEYMAP[x]
+    if len(x) == 1 and (x.isdigit() or x.isalpha()):
+        return x
+    return ""
+
+
+def _tool_press_key(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    if not term.find(tid):
+        return _err("terminal introuvable")
+    k = _key_name(args.get("key"))
+    if not k:
+        return _err("touche inconnue : utiliser enter, escape, tab, up, down, left, right, y, n, 1-9, ctrl+c, ctrl+u, backspace")
+    term.tmux("send-keys", "-t", "=" + tid + ":", k)
+    try:
+        term.WATCH.poke()
+    except Exception:
+        pass
+    return _ok(terminal=tid, key=k)
+
+
+def _tool_answer(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    if not term.find(tid):
+        return _err("terminal introuvable")
+    answer = re.sub(r"\s+", " ", str(args.get("answer") or "").strip())
+    if not answer:
+        return _err("réponse vide")
+    if len(answer) > 500:
+        return _err("réponse trop longue")
+    if not term.asking(tid):
+        if not term.agent_running(tid):
+            return _err(f"aucun agent actif dans {tid}")
+        if term.say(tid, answer):
+            try:
+                term.WATCH.poke()
+            except Exception:
+                pass
+            return _ok(terminal=tid, sent=answer)
+        return _err(f"l'envoi dans {tid} a été refusé")
+    low = re.sub(r"[^a-z ]+", " ", _deaccent(answer)).strip()
+    yes = {"oui", "yes", "y", "ok", "d accord", "autorise", "autoriser", "accepte", "accepter", "valide", "valider",
+           "allow", "approve", "confirme", "confirmer", "go", "vas y"}
+    no = {"non", "no", "n", "refuse", "refuser", "refus", "annule", "annuler", "deny", "cancel", "stop", "arrete"}
+    if low in yes:
+        term.tmux("send-keys", "-t", "=" + tid + ":", "Enter")
+        action, keys = "yes", ["Enter"]
+    elif low in no:
+        term.tmux("send-keys", "-t", "=" + tid + ":", "Escape")
+        action, keys = "no", ["Escape"]
+    else:
+        term._paste(tid, answer)
+        time.sleep(0.15)
+        term.tmux("send-keys", "-t", "=" + tid + ":", "Enter")
+        action, keys = "text", ["Enter"]
+    try:
+        term.WATCH.poke()
+    except Exception:
+        pass
+    return _ok(terminal=tid, answered=action, keys=keys)
+
+
 def _tool_reset(args, ctx):
     return _ok(reset=True)
 
@@ -729,7 +1082,9 @@ def _tool_rules(args, ctx):
 TOOL_FUNCS = {"list_terminals": _tool_list, "read_terminal": _tool_read, "say_to_terminal": _tool_say,
               "open_terminal": _tool_open, "focus_terminal": _tool_focus, "interrupt_terminal": _tool_interrupt,
               "close_terminal": _tool_close, "rename_terminal": _tool_rename, "send_now_terminal": _tool_send_now,
-              "move_terminal": _tool_move,
+              "move_terminal": _tool_move, "answer_terminal": _tool_answer, "press_key": _tool_press_key,
+              "read_chat": _tool_chat, "watch_terminal": _tool_watch, "navigate": _tool_navigate,
+              "find_issues": _tool_find_issues, "close_done": _tool_close_done, "list_hosts": _tool_list_hosts,
               "list_projects": _tool_projects, "list_models": _tool_models, "reset_conversation": _tool_reset,
               "remember_rule": _tool_remember, "forget_rule": _tool_forget, "list_rules": _tool_rules}
 
@@ -750,6 +1105,7 @@ def _reset_phrase(text):
 class Context:
     def __init__(self, page):
         self.page = page
+        self.watches = set()
 
     def send_json(self, obj):
         try:
@@ -800,6 +1156,21 @@ def bridge(page):
 
 
 
+_JOURNAL_LOCK = threading.Lock()
+
+
+def _journal_write(entry):
+    try:
+        p = config.path("DASH_TALK_JOURNAL", "talk-journal.jsonl")
+        d = os.path.dirname(os.path.abspath(p))
+        if d:
+            os.makedirs(d, exist_ok=True)
+        with _JOURNAL_LOCK, open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 def _bridge(page):
     ctx = Context(page)
     if not URL:
@@ -814,7 +1185,13 @@ def _bridge(page):
         return
     conn = {"up": first}
     stop, ready = threading.Event(), threading.Event()
-    state = {"responding": False, "calls": [], "last_audio": 0.0}
+    state = {"responding": False, "calls": [], "last_audio": 0.0, "last_audio_in": 0.0, "notices": [],
+             "notice_lock": threading.Lock()}
+    journal = {"at": time.time(), "events": []}
+
+    def journal_add(kind, **kw):
+        if len(journal["events"]) < 200:
+            journal["events"].append({"t": round(time.time() - journal["at"], 2), "type": kind, **kw})
 
     def up_send(obj):
         u = conn["up"]
@@ -824,6 +1201,27 @@ def _bridge(page):
             u.send(json.dumps(obj, ensure_ascii=False).encode(), 1)
         except Exception:
             pass
+
+    def flush_notices():
+        if not ready.is_set() or state["responding"] or not conn["up"]:
+            return
+        if time.time() - state["last_audio_in"] < 1.2:
+            return
+        with state["notice_lock"]:
+            if not state["notices"]:
+                return
+            txt = state["notices"].pop(0)
+        state["responding"] = True
+        up_send({"type": "conversation.item.create", "item": {
+            "type": "message", "role": "user",
+            "content": [{"type": "input_text", "text": "[Notification AgentDesk] " + txt + " Annonce-le à voix haute en une phrase courte, sans appeler d'outil."}]}})
+        up_send({"type": "response.create"})
+
+    def queue_notice(text):
+        ctx.send_json({"type": "notice", "text": text})
+        with state["notice_lock"]:
+            state["notices"].append(text)
+        flush_notices()
 
     def reconnect():
         """Fresh model conversation, same page call: closes the old socket and opens a new session."""
@@ -873,6 +1271,7 @@ def _bridge(page):
                 elif t == "session.updated":
                     ready.set()
                     ctx.send_json({"type": "ready"})
+                    flush_notices()
                 elif t == "error":
                     e = ev.get("error") or {}
                     msg = e.get("message") if isinstance(e, dict) else str(e)
@@ -886,7 +1285,10 @@ def _bridge(page):
                 elif t in ("response.audio_transcript.delta", "response.text.delta"):
                     ctx.send_json({"type": "assistant_delta", "text": ev.get("delta", "")})
                 elif t in ("response.audio_transcript.done", "response.text.done"):
-                    ctx.send_json({"type": "assistant_done", "text": ev.get("transcript") or ev.get("text") or ""})
+                    done_text = ev.get("transcript") or ev.get("text") or ""
+                    ctx.send_json({"type": "assistant_done", "text": done_text})
+                    if done_text:
+                        journal_add("assistant", text=done_text[:1000])
                 elif t == "conversation.item.input_audio_transcription.delta":
                     preview = (ev.get("text") or "") + (ev.get("stash") or "")
                     ctx.send_json({"type": "user_delta", "text": preview})
@@ -897,6 +1299,8 @@ def _bridge(page):
                             break
                         continue
                     ctx.send_json({"type": "user_text", "text": text})
+                    if text:
+                        journal_add("user", text=text[:1000])
                 elif t == "input_audio_buffer.speech_started":
                     ctx.send_json({"type": "speech_started"})
                 elif t == "response.created":
@@ -917,6 +1321,7 @@ def _bridge(page):
                             except ValueError:
                                 args = {}
                             ctx.send_json({"type": "tool_start", "name": name, "args": args})
+                            journal_add("tool", name=name, args=args)
                             result = run_tool(name, args, ctx)
                             try:
                                 summary = json.loads(result)
@@ -935,9 +1340,11 @@ def _bridge(page):
                             if not reconnect():
                                 break
                             continue
+                        state["responding"] = True
                         up_send({"type": "response.create"})
                     else:
                         ctx.send_json({"type": "done"})
+                        flush_notices()
         except Exception as e:
             if not stop.is_set():
                 ctx.send_json({"type": "error", "message": f"Session vocale interrompue : {e}"})
@@ -954,6 +1361,42 @@ def _bridge(page):
                     u.cut()
             except Exception:
                 pass
+            _journal_write({"start": journal["at"], "end": time.time(), "events": journal["events"]})
+
+    def watcher():
+        prev = None
+        while not stop.is_set():
+            if not ready.is_set():
+                prev = None
+                time.sleep(0.4)
+                continue
+            try:
+                rows = term.sessions()
+            except Exception:
+                rows = []
+            cur = {}
+            for s in rows:
+                tid = s.get("id")
+                if not tid:
+                    continue
+                st = s.get("state") or "idle"
+                ask = bool(s.get("ask"))
+                label = s.get("name") or os.path.basename(str(s.get("repo", ""))) or s.get("agent") or s.get("kind") or tid
+                cur[tid] = (st, ask, label, str(s.get("msg") or ""))
+            if prev is not None:
+                for tid, (st, ask, label, msg) in cur.items():
+                    p = prev.get(tid)
+                    if ask and not (p and p[1]):
+                        queue_notice(f"Le terminal {label} attend une réponse" + (f" : {msg[:140]}" if msg else "."))
+                    elif st == "done" and p and p[0] == "busy":
+                        if not ctx.watches or tid in ctx.watches:
+                            queue_notice(f"Le terminal {label} a terminé.")
+                    elif st == "wait" and p and p[0] != "wait" and not ask:
+                        if not ctx.watches or tid in ctx.watches:
+                            queue_notice(f"Le terminal {label} est en attente.")
+                flush_notices()
+            prev = cur
+            time.sleep(2)
 
     def client():
         try:
@@ -962,6 +1405,7 @@ def _bridge(page):
                 if op == 8:
                     break
                 if op == 2:
+                    state["last_audio_in"] = time.time()
                     if not ready.is_set():
                         continue
                     for i in range(0, len(data), 3200):
@@ -996,7 +1440,7 @@ def _bridge(page):
                 pass
 
     threading.Thread(target=reader, daemon=True).start()
+    threading.Thread(target=watcher, daemon=True).start()
     t = threading.Thread(target=client, daemon=True)
     t.start()
     t.join()
-

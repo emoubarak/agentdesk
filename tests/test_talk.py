@@ -177,6 +177,53 @@ class Tools(unittest.TestCase):
             self.assertEqual(talk._normal_harness("shell"), "shell")
             self.assertEqual(talk._normal_harness("terminal"), "shell")
 
+    def test_answer_press_key_and_chat_tools(self):
+        rows = [{"id": "t00000001", "name": "widgets", "repo": "acme/widgets", "agent": "claude", "kind": "claude-ask", "state": "wait", "ask": True}]
+        find = lambda x: next((r for r in rows if r["id"] == x), None)
+        with mock.patch.object(talk.term, "sessions", return_value=rows), mock.patch.object(talk.term, "find", side_effect=find), \
+             mock.patch.object(talk.term, "asking", return_value=True), mock.patch.object(talk.term, "agent_running", return_value=True), \
+             mock.patch.object(talk.term, "tmux") as tmux, mock.patch.object(talk.term, "_paste") as paste, \
+             mock.patch.object(talk.term, "WATCH", mock.Mock()):
+            r = json.loads(talk.run_tool("press_key", {"terminal": "widgets", "key": "enter"}, None))
+            self.assertTrue(r["ok"]); tmux.assert_called_with("send-keys", "-t", "=t00000001:", "Enter")
+            r = json.loads(talk.run_tool("answer_terminal", {"terminal": "widgets", "answer": "oui"}, None))
+            self.assertEqual(r["answered"], "yes")
+            r = json.loads(talk.run_tool("answer_terminal", {"terminal": "widgets", "answer": "non"}, None))
+            self.assertEqual(r["answered"], "no"); tmux.assert_called_with("send-keys", "-t", "=t00000001:", "Escape")
+            r = json.loads(talk.run_tool("answer_terminal", {"terminal": "widgets", "answer": "option 2"}, None))
+            self.assertEqual(r["answered"], "text"); paste.assert_called_with("t00000001", "option 2")
+        with mock.patch.object(talk.term, "find", side_effect=find), \
+             mock.patch.object(talk.term, "chat_read", return_value={"agent": "claude", "items": [
+                 {"role": "user", "text": "fais X"}, {"role": "assistant", "text": "X fait"}, {"role": "tool", "summary": "ls"}]}):
+            r = json.loads(talk.run_tool("read_chat", {"terminal": "t00000001", "limit": 5}, None))
+            self.assertEqual(r["count"], 3); self.assertEqual(r["messages"][1]["text"], "X fait")
+
+    def test_navigation_find_issues_and_close_done(self):
+        class C:
+            def __init__(self): self.events = []
+            def send_json(self, o): self.events.append(o)
+        ctx = C()
+        issues = [{"repo": "acme/widgets", "n": 4, "title": "Wrong logos", "url": "", "labels": ["bug"]},
+                  {"repo": "acme/widgets", "n": 8, "title": "Other bug", "url": "", "labels": []}]
+        with mock.patch.object(talk, "_issues", return_value=issues), mock.patch.object(talk, "_resolve_folder", return_value=("/x/acme/widgets", "")), \
+             mock.patch.object(talk.term, "repo_of", return_value="acme/widgets"):
+            r = json.loads(talk.run_tool("find_issues", {"query": "logos"}, None))
+            self.assertEqual(r["count"], 1); self.assertEqual(r["issues"][0]["n"], 4)
+            r = json.loads(talk.run_tool("navigate", {"view": "issue", "project": "widgets", "issue": 4}, ctx))
+            self.assertTrue(r["ok"]); self.assertEqual(ctx.events[-1], {"type": "navigate", "view": "issue", "repo": "acme/widgets", "n": 4})
+            r = json.loads(talk.run_tool("navigate", {"view": "calendar"}, ctx))
+            self.assertEqual(ctx.events[-1], {"type": "navigate", "view": "calendar"})
+            missing = json.loads(talk.run_tool("navigate", {"view": "issue", "project": "widgets", "issue": 99}, ctx))
+            self.assertFalse(missing["ok"])
+        rows = [{"id": "t00000001", "name": "a", "repo": "acme/widgets", "state": "done"},
+                {"id": "t00000002", "name": "b", "repo": "acme/widgets", "state": "busy"},
+                {"id": "t00000003", "name": "c", "repo": "acme/widgets", "state": "done", "ask": True}]
+        with mock.patch.object(talk.term, "sessions", return_value=rows), mock.patch.object(talk.term, "kill") as kill, \
+             mock.patch.object(talk.term, "WATCH", mock.Mock()), mock.patch.object(talk, "_resolve_folder", return_value=("/x/acme/widgets", "")), \
+             mock.patch.object(talk.term, "repo_of", return_value="acme/widgets"):
+            r = json.loads(talk.run_tool("close_done", {"project": "widgets"}, None))
+            self.assertEqual(r["count"], 1); kill.assert_called_once_with("t00000001")
+
     def test_persistent_rules_remember_forget_and_instructions(self):
         with tempfile.TemporaryDirectory() as d:
             with mock.patch.object(talk, "MEMORY_FILE", os.path.join(d, "talk-memory.md")):
