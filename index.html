@@ -4006,14 +4006,15 @@ function talkMsg(data){
   else if(m.type==="done"){TALK.busy=false;talkPaint()}
   else if(m.type==="error"){toast(m.message||"Voice control error");TALK.tool=m.message||"error";talkPaint()}
 }
-function talkStop(){const ws=TALK.ws;TALK.ws=null;TALK.st="";TALK.ready=false;TALK.busy=false;TALK.q=[];
+function talkStop(){const ws=TALK.ws;TALK.ws=null;TALK.st="";TALK.ready=false;TALK.busy=false;TALK.q=[];TALK.muted=false;
   try{ws?.close()}catch{}
   try{TALK.stream?.getTracks().forEach(x=>x.stop())}catch{}
   try{TALK.ctx?.close()}catch{}
   try{TALK.out?.close()}catch{}
-  talkBarge();TALK.stream=TALK.ctx=TALK.out=TALK.node=null;talkPaint()}
+  talkBarge();TALK.stream=TALK.ctx=TALK.out=TALK.node=null;TALK.user="";TALK.bot="";TALK.tool="";talkPaint()}
 async function talkStart(){
   if(TALK.st)return;
+  if(TALK.ws)talkStop();
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode){toast("Voice control needs the dashboard’s https address (browser microphone)");return}
   TALK.st="connecting";TALK.user="";TALK.bot="";TALK.tool="";TALK.busy=false;TALK.q=[];TALK.ready=false;TALK.muted=false;
   try{TALK.out=new (window.AudioContext||window.webkitAudioContext)()}catch{TALK.out=null}

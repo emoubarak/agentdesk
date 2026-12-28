@@ -25,6 +25,7 @@ HARNESSES = {"opencode": "opencode", "open code": "opencode", "claude": "claude"
              "agy": "agy", "antigravity": "agy", "gemini": "agy"}
 
 INSTRUCTIONS = """Tu es le contrôleur vocal des terminaux AgentDesk de l'utilisateur. Réponds toujours en français, une phrase courte et directe.
+Chaque appel Talk est une nouvelle session sans mémoire : ne fais jamais référence à un échange, un appel ou un contexte précédent.
 Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement les outils ; n'invente jamais un identifiant, un état ou un résultat.
 - Pour lister les terminaux ouverts : list_terminals.
 - Pour lire l'état et la fin de l'écran d'un terminal : read_terminal.
