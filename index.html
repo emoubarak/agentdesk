@@ -1677,24 +1677,24 @@ function agentsCron(){const [h,m]=($("#jTime").value||"09:00").split(":").map(Nu
   const d=$("#jDom").value;return [`${m} ${h} ${d} * *`,`on day ${d} of every month at ${at}`]}
 $("#jSend").onclick=async()=>{if(!editI)return;const {repo,n}=editI,i=findIssue(repo,n),b=$("#jSend");
   if(!i)return toast("Issue not found: reload the page.");
-  if($("#iTitle").value.trim()!==i.title||withDue($("#iBody").value,$("#iDue").value)!==withDue(i.body,dueOf(i)))return toast("Save the issue first: browser-agents reads the version saved on GitHub.");
-  const pv=$("#jProf").value;if(!pv){$("#jProf").focus();return toast("Choose the browser-agents profile that will do the task.")}
+  if($("#iTitle").value.trim()!==i.title||withDue($("#iBody").value,$("#iDue").value)!==withDue(i.body,dueOf(i)))return toast("Save the issue first: Browsie reads the version saved on GitHub.");
+  const pv=$("#jProf").value;if(!pv){$("#jProf").focus();return toast("Choose the Browsie profile that will do the task.")}
   const w=$("#jWhen").value,[cron,label]=w==="repeat"?agentsCron():["",""];
   const body={repo,n,inst:pv.split(":")[0],profile:pv.split(":")[1],engine:$("#jEng").value,when:w,at:$("#jAt").value+"T"+$("#jAtT").value,cron,label,quiet:$("#jQuiet").checked};
   b.disabled=true;
   try{const r=await fetch("/api/agents/send",{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J(body)}),d=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(d.message||"error");
     jv.links[repo+"#"+n]=d;db.ui.agentsEngine=body.engine;save();$("#iAgentsForm").hidden=true;agentsSt();render();
-    toast(w==="now"?`Assigned to browser-agents (profile ${profName(pv)}): task ${d.id}.`:`Scheduled in browser-agents: ${d.when}.`);setTimeout(()=>loadGH(true),1500)}
-  catch(e){toast("Not sent to browser-agents: "+e.message)}
+    toast(w==="now"?`Assigned to Browsie (profile ${profName(pv)}): task ${d.id}.`:`Scheduled in Browsie: ${d.when}.`);setTimeout(()=>loadGH(true),1500)}
+  catch(e){toast("Not sent to Browsie: "+e.message)}
   b.disabled=false};
 $("#iAgentsSt").onclick=async e=>{if(e.target.id!=="jStop"||!editI)return;const {repo,n}=editI;e.target.disabled=true;
   try{const r=await fetch("/api/agents/stop",{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J({repo,n})}),d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.message||"error");delete jv.links[repo+"#"+n];agentsSt();render();toast("browser-agents schedule stopped.")}
+    if(!r.ok)throw new Error(d.message||"error");delete jv.links[repo+"#"+n];agentsSt();render();toast("Browsie schedule stopped.")}
   catch(err){e.target.disabled=false;toast("Not stopped: "+err.message)}};
 function agentsEvents(a,b){const out=[];for(const [k,l] of Object.entries(jv.links)){if(!l.next||l.ended)continue;const d=new Date(l.next*1e3),day=ymd(d);if(day<a||day>=b)continue;
   const [repo,n]=[k.slice(0,k.lastIndexOf("#")),+k.slice(k.lastIndexOf("#")+1)],i=findIssue(repo,n);
-  out.push({tk:{repo,n},jv:true,jvRec:!/^on \d{4}/.test(l.when),allDay:false,start:d.toISOString(),end:new Date(+d+18e5).toISOString(),title:"🤖 "+(i?.title||"Issue")+" #"+n,repo,cal:"browser-agents run · "+profName(l.inst+":"+l.profile),color:"#8e4ec6",where:"",note:""})}return out}
+  out.push({tk:{repo,n},jv:true,jvRec:!/^on \d{4}/.test(l.when),allDay:false,start:d.toISOString(),end:new Date(+d+18e5).toISOString(),title:"🤖 "+(i?.title||"Issue")+" #"+n,repo,cal:"Browsie run · "+profName(l.inst+":"+l.profile),color:"#8e4ec6",where:"",note:""})}return out}
 
 // ---------- files per project ----------
 function filesHTML(k){if(files.key!==k)return'<span class="hint">Loading…</span>';
@@ -1756,7 +1756,7 @@ $("#eDel").onclick=()=>{const b=$("#eDel");if(!b.dataset.armed){b.dataset.armed=
   $("#eDlg").close();evSend("DELETE",{href:editEv.href,etag:editEv.etag},"Event deleted.")};
 function shiftEvent(e,n){
   if(e.rt)return toast("An automation's schedule is changed in Routines.");
-  if(e.jv){if(e.jvRec)return toast("To change a recurring browser-agents run, assign the issue to browser-agents again.");return setDue(e.tk.repo,e.tk.n,addDay(ymd(new Date(e.start)),n))}
+  if(e.jv){if(e.jvRec)return toast("To change a recurring Browsie run, assign the issue to Browsie again.");return setDue(e.tk.repo,e.tk.n,addDay(ymd(new Date(e.start)),n))}
   if(e.tk)return setDue(e.tk.repo,e.tk.n,addDay(e.start,n));
   const mv=v=>{if(!v)return v;if(v.length===10)return addDay(v,n);const d=new Date(v);d.setDate(d.getDate()+n);return d.toISOString()};
   evSend("POST",{href:e.href,etag:e.etag,rec:e.rec,recId:e.recId,calId:e.calId,title:e.title,repo:e.repo||"",where:e.where,note:e.note,allDay:e.allDay,start:mv(e.start),end:mv(e.end)},"Event moved.");
@@ -2911,7 +2911,7 @@ $("#main").onclick=e=>{
 function newEvent(rp){openEvent(null,cur!=="@cal"?today():calV==="day"?calD:calV==="week"?(monday(calD)<=today()&&today()<addDay(monday(calD),7)?today():monday(calD)):calM!==today().slice(0,7)?calM+"-01":today(),rp)}
 $("#main").onchange=e=>{const s=e.target;if(s.id==="qDue"){const b=$("#qDueB");b.textContent=dueLabel(s.value);b.classList.toggle("on",!!s.value);return}
   if(s.id==="calRepo"){setCal({repo:s.value});return render()}
-  if(s.id==="agentsProj"){const f=cur.slice(2);if(s.value)db.ui.agents[f]=s.value;else delete db.ui.agents[f];save();s.blur();toast(s.value?`Project browser-agents profile: ${s.value.split(":")[1]}.`:"This project no longer has a default browser-agents profile.");return render()}
+  if(s.id==="agentsProj"){const f=cur.slice(2);if(s.value)db.ui.agents[f]=s.value;else delete db.ui.agents[f];save();s.blur();toast(s.value?`Project Browsie profile: ${s.value.split(":")[1]}.`:"This project no longer has a default Browsie profile.");return render()}
   if(s.id==="sortBy"){sortBy=s.value;try{localStorage.sortBy=sortBy}catch{}s.blur();return render()}
   if(s.dataset.loopMode!==undefined){loopModeSet(s.dataset.loopMode,s.value);return}
   if(s.dataset.loopBase!==undefined){loopBaseSet(s.dataset.loopBase,s.value);toast("Base branch saved.");return}
