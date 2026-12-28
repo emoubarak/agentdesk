@@ -43,7 +43,7 @@ Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement le
 - Pour renommer un terminal : rename_terminal. Pour envoyer tout de suite les messages en attente d'un agent occupé : send_now_terminal. Pour déplacer un onglet en premier ou en dernier : move_terminal.
 - Pour ouvrir un simple terminal shell (sans agent) : open_terminal avec harness « shell ». Pour ouvrir sur la Surface : open_terminal avec host « surface ».
 - Quand un terminal attend une réponse ou une permission : answer_terminal (oui = valide le choix par défaut, non = Échap, sinon texte ou numéro) ou press_key (enter, escape, tab, up, down, left, right, y, n, 1-9, ctrl+c…). Lis d'abord read_terminal si tu doutes de la question.
-- Pour lire l'historique de conversation d'un terminal : read_chat (plus riche que la fin d'écran).
+- Pour lire l'historique de conversation d'un terminal : read_chat (plus riche que la fin d'écran). Pour passer un terminal en vue chat (messages) ou revenir en vue terminal : set_terminal_view avec view chat ou term.
 - Pour être prévenu quand un terminal finit : watch_terminal. Les annonces vocales de fin ou d'attente arrivent seules pendant l'appel.
 - Pour naviguer dans le dashboard : navigate (terminals, issues, calendar, push, loop, project, issue) ; pour chercher un ticket : find_issues.
 - Si plusieurs terminaux correspondent ou si le dossier/harness est ambigu, nomme brièvement les choix et demande lequel.
@@ -135,6 +135,12 @@ TOOLS = [
             "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
             "key": {"type": "string", "description": "Nom ou caractère de la touche."}},
             "required": ["terminal", "key"]}}},
+    {"type": "function", "function": {
+        "name": "set_terminal_view", "description": "Bascule un terminal entre la vue chat (conversation en messages) et la vue terminal dans AgentDesk.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Identifiant ou nom du terminal."},
+            "view": {"type": "string", "enum": ["chat", "term"], "description": "chat pour la vue conversation, term pour la vue terminal."}},
+            "required": ["terminal", "view"]}}},
     {"type": "function", "function": {
         "name": "read_chat", "description": "Lit les derniers messages échangés (utilisateur et agent) d'un terminal, plus utile que la fin d'écran pour savoir où il en est.",
         "parameters": {"type": "object", "properties": {
@@ -984,6 +990,22 @@ def _tool_watch(args, ctx):
     return _ok(terminal=tid, watching=bool(on))
 
 
+def _tool_set_view(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    if not term.find(tid):
+        return _err("terminal introuvable")
+    v = _deaccent(args.get("view") or "").strip()
+    aliases = {"chat": "chat", "conversation": "chat", "messages": "chat", "vue chat": "chat", "message": "chat",
+               "terminal": "term", "term": "term", "console": "term", "shell": "term", "commande": "term"}
+    v = aliases.get(v, v)
+    if v not in ("chat", "term"):
+        return _err("vue invalide : chat ou term")
+    ctx.send_json({"type": "view", "id": tid, "view": v})
+    return _ok(terminal=tid, view=v)
+
+
 def _tool_chat(args, ctx):
     tid, err = _resolve(args.get("terminal"))
     if err:
@@ -1182,7 +1204,7 @@ TOOL_FUNCS = {"list_terminals": _tool_list, "read_terminal": _tool_read, "say_to
               "open_terminal": _tool_open, "focus_terminal": _tool_focus, "interrupt_terminal": _tool_interrupt,
               "close_terminal": _tool_close, "rename_terminal": _tool_rename, "send_now_terminal": _tool_send_now,
               "move_terminal": _tool_move, "answer_terminal": _tool_answer, "press_key": _tool_press_key,
-              "read_chat": _tool_chat, "watch_terminal": _tool_watch, "navigate": _tool_navigate,
+              "read_chat": _tool_chat, "set_terminal_view": _tool_set_view, "watch_terminal": _tool_watch, "navigate": _tool_navigate,
               "find_issues": _tool_find_issues, "close_done": _tool_close_done, "list_hosts": _tool_list_hosts,
               "list_projects": _tool_projects, "list_models": _tool_models, "reset_conversation": _tool_reset,
               "remember_rule": _tool_remember, "forget_rule": _tool_forget, "list_rules": _tool_rules}

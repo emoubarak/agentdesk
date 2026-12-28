@@ -253,6 +253,18 @@ class Tools(unittest.TestCase):
         for phrase in ("ouvre un terminal", "liste mes terminaux", "recommence l'ouverture du terminal"):
             self.assertFalse(talk._reset_phrase(phrase), phrase)
 
+    def test_set_terminal_view(self):
+        rows = [{"id": "t00000001", "name": "widgets", "repo": "acme/widgets", "kind": "opencode", "state": "busy"}]
+        find = lambda x: next((r for r in rows if r["id"] == x), None)
+        ctx = mock.Mock()
+        with mock.patch.object(talk.term, "sessions", return_value=rows), mock.patch.object(talk.term, "find", side_effect=find):
+            r = json.loads(talk.run_tool("set_terminal_view", {"terminal": "widgets", "view": "chat"}, ctx))
+            self.assertTrue(r["ok"]); ctx.send_json.assert_called_with({"type": "view", "id": "t00000001", "view": "chat"})
+            r = json.loads(talk.run_tool("set_terminal_view", {"terminal": "t00000001", "view": "terminal"}, ctx))
+            self.assertEqual(r["view"], "term")
+            bad = json.loads(talk.run_tool("set_terminal_view", {"terminal": "t00000001", "view": "bogus"}, ctx))
+            self.assertFalse(bad["ok"])
+
     def test_agy_model_names_default_folder_and_model_in_folder(self):
         with mock.patch.object(talk, "_agy_models", return_value=[{"id": "gemini-4-hydrogen-medium", "label": "Gemini Hydrogen (Medium)"},
                                                                  {"id": "gemini-4-carbon-high", "label": "Gemini Carbon (High)"}]):
