@@ -529,6 +529,7 @@ dialog label.ck input{width:auto;margin:0}
 #iPrev{background:var(--zone);border-radius:var(--r-s);padding:10px 12px;min-height:180px;max-height:50vh;overflow:auto}
 .three{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.three label{margin-top:12px}
 .three .pick{margin-top:0}
+#iDue{height:34px;min-height:34px;padding:0 10px;font-size:13px;font-weight:500}
 .lbls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lbls .tag button{background:none;border:0;padding:0 0 0 2px;min-height:0;color:var(--muted);font-size:12px;line-height:1;cursor:pointer}
 .lbls button[data-lrm]{display:inline;min-height:0;margin:0;padding:0 0 0 2px}
 #iLblIn{width:160px;padding:4px 9px;font-size:12.5px}
@@ -970,6 +971,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   dialog{width:min(720px,calc(100vw - 16px));max-height:calc(100dvh - 16px);padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
   dialog .row button,dialog .row .btn{min-height:44px}
   dialog .pick{min-height:44px}
+  #iDue{min-height:44px;font-size:16px}
   dialog form:not(#iForm)>.row:last-child{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));margin:14px -16px calc(-18px - env(safe-area-inset-bottom));padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
 }
 @media(max-width:800px) and (pointer:coarse),(max-device-height:500px) and (pointer:coarse){
