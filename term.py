@@ -46,6 +46,11 @@ for _pair in os.environ.get("DASH_PROGRAMS", "").split(";"):
         PROGRAMS[_k.strip()] = _v.strip()
 
 
+def _agent_progs():
+    """Program names of the configured agent commands, for the terminal wrapper's automatic-open check."""
+    return " ".join(dict.fromkeys(PROGRAMS[k].split()[0] for k in PROGRAMS))
+
+
 def _opencode_cmd(kind):
     """Command of an opencode terminal. --standalone (a private server per terminal) while an inotify instance is
     available; when exhausted the private server hangs silently, so fall back to the shared service."""
@@ -228,7 +233,7 @@ def _remote_script(kind, repo, d, tid, cmd=None):
     rbin = _to_remote_view(TERMBIN)
     mon = _to_remote_view(os.path.join(TERMBIN, "remote-monitor.py"))
     env = {"DASH_TERM": tid, "DASH_REPO": repo, "DASH_TERM_STATE": rstate, "DASH_REMOTE": "1", "PI_CLIPBOARD_OSC52": "1",
-           "DASH_REMOTE_VIEW": REMOTE_VIEW, "DASH_REMOTE_HOME": LOCAL_HOME}
+           "DASH_REMOTE_VIEW": REMOTE_VIEW, "DASH_REMOTE_HOME": LOCAL_HOME, "DASH_AGENT_PROGS": _agent_progs()}
     exports = " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
     if cmd:
         run = "exec bash -lc " + shlex.quote(shlex.join(cmd) + "; exec bash -l")
@@ -562,6 +567,7 @@ def create(repo, d, kind, env, cmd=None, host=""):
     r = subprocess.run([*scope,
                         "tmux", "-L", SOCK, "-f", CONF, "new-session", "-d", "-s", tid, "-c", d, "-x", "120", "-y", "32",
                         "-e", "DASH_TERM=" + tid, "-e", "DASH_TERM_STATE=" + STATE, "-e", "DASH_REPO=" + repo, "-e", "DASH_OPENER=" + os.environ.get("DASH_OPENER", ""),
+                        "-e", "DASH_AGENT_PROGS=" + _agent_progs(),
                         "-e", PROMPT_FIX, "-e", PI_OSC52, "-e", "PATH=" + TERMBIN + ":" + env.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
                         "-e", "BROWSER=" + os.path.join(TERMBIN, "xdg-open"), *launch, ";", *opts],
                        env=env, cwd=d, capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
