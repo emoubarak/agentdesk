@@ -92,9 +92,10 @@ button svg.i{pointer-events:none}
 .i-rot{transform:rotate(90deg);transition:transform .16s var(--ease)}
 
 /* sidebar */
-aside{width:248px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:14px 12px 12px;display:flex;flex-direction:column;gap:2px;overflow:auto;transition:opacity .16s ease}
+aside{width:248px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:14px 12px 12px;display:flex;flex-direction:column;gap:2px;overflow:auto;transition:margin-left .2s var(--ease),opacity .2s var(--ease)}
 .brand{display:flex;align-items:center;gap:9px;font:600 16px/1.2 var(--font-d);letter-spacing:-.01em;padding:2px 8px 10px}
 .brand img{border-radius:6px}
+#views{display:flex;flex-direction:column;gap:4px}
 .nav{position:relative;padding:0 10px;min-height:32px;border-radius:var(--r-s);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--text);font-size:13.5px;font-weight:500;transition:background-color .15s ease;min-width:0}
 .nav>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:flex;align-items:center;gap:9px}
 .nav svg.i{color:var(--muted)}
@@ -106,7 +107,8 @@ aside{width:248px;flex:none;background:var(--side);border-right:1px solid var(--
 .ld{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;flex:none;vertical-align:1px}
 .ld.clean{background:var(--ok)}.ld.dirty{background:var(--warn)}
 .cnts{display:flex;align-items:center;gap:6px;flex:none}
-.cnts .tot,.own small.tot{font-size:12px;font-weight:500;color:var(--muted);background:none;padding:0}
+.cnts .tot,.own small.tot{font-family:var(--mono);font-size:12px;font-weight:500;color:var(--muted);background:none;padding:0}
+.cnts .tot{line-height:17px;padding:1px 0}
 .own small.tot{padding:0 4px}
 .in-hub .brand,.in-hub .themerow{display:none}
 .own{display:flex;align-items:center;gap:8px;margin:10px 2px 2px;padding:3px 6px;border-radius:var(--r-s);cursor:pointer;font-size:12px;font-weight:500;color:var(--muted);user-select:none}
@@ -129,10 +131,9 @@ body.side-off main{padding-left:56px}
 #sideShow{position:fixed;left:12px;bottom:14px;z-index:8;display:none;width:34px;height:34px;padding:0;align-items:center;justify-content:center;border-radius:var(--r-s);background:var(--card);border:1px solid var(--line2);color:var(--muted)}
 body.side-off #sideShow{display:inline-flex}
 @media(hover:hover) and (pointer:fine){.sidetog:hover{background:var(--hover);color:var(--text)}#sideShow:hover{color:var(--text)}}
-#editBtn,#setBtn{background:transparent;color:var(--muted);text-align:left;font-weight:500;font-size:13.5px;padding:0 10px;min-height:32px;display:flex;align-items:center;justify-content:flex-start;gap:9px}
 #editBtn.on{color:var(--text)}
-.foot{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:2px}
-.footrow{display:flex;align-items:center;gap:2px}.footrow #setBtn{flex:1}.foot .sidetog{width:30px;height:30px;margin-left:0}
+.foot{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.footrow{display:flex;align-items:center;gap:8px}.footrow #setBtn{flex:1}.foot .sidetog{width:30px;height:30px;margin-left:0}
 .cu{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:var(--r-s);padding:6px 10px;margin:2px 0 8px;cursor:pointer;color:var(--muted);white-space:normal;flex:none}
 .cu:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cu-h{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:500}
@@ -147,9 +148,10 @@ body.side-off #sideShow{display:inline-flex}
 
 /* forms and buttons */
 input,textarea,button,select{font:inherit;color:inherit;letter-spacing:inherit}
-input,textarea{width:100%;background:var(--card);border:1px solid var(--line2);border-radius:var(--r-s);padding:7px 11px;font-size:14px;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+input,textarea{width:100%;background:var(--card);border:1px solid var(--line2);border-radius:var(--r-s);padding:7px 11px;font-size:14px;outline:none;transition:border-color .15s ease,background-color .15s ease}
 input::placeholder,textarea::placeholder{color:var(--faint)}
-input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+input:not([type=checkbox]):not([type=radio]):focus,textarea:focus,input:not([type=checkbox]):not([type=radio]):focus-visible,textarea:focus-visible{outline:none;border-color:var(--muted);background:var(--cardc);box-shadow:none}
+input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px solid var(--muted);outline-offset:2px}
 button{background:var(--bg2);border:1px solid transparent;border-radius:var(--r-s);padding:6px 12px;min-height:32px;font-size:13px;font-weight:500;cursor:pointer;transition:background-color .15s ease,color .15s ease,transform .12s var(--ease);white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:active{transform:scale(.98)}
 @media(hover:hover) and (pointer:fine){button:hover{background:color-mix(in srgb,var(--bg2) 100%,var(--text) 6%)}.pri:hover{background:var(--action);filter:brightness(1.06)}button.ghost:hover{background:var(--hover);color:var(--text)}button.danger:hover{background:var(--badb);color:var(--danger)}}
@@ -160,7 +162,7 @@ button.ghost,a.ghost{background:transparent;color:var(--muted);border-color:tran
 button.ghost:not(.danger):not(#editBtn):not(#setBtn){border-color:var(--line2)}
 button.danger{color:var(--danger)}
 a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:32px;gap:6px;text-decoration:none;border-radius:var(--r-s);padding:6px 12px;font-size:13px;font-weight:500;background:var(--bg2);border:1px solid transparent}
-main{flex:1;padding:26px 30px 40px;overflow:auto;min-width:0;container:main/inline-size;}
+main{flex:1;padding:26px 30px 40px;overflow:auto;min-width:0;container:main/inline-size;transition:padding-left .2s var(--ease)}
 .ib{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border-radius:var(--r-s);background:var(--bg2);color:var(--text);text-decoration:none;flex:none}
 .ib svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .ib.sm{width:26px;height:26px;min-height:26px;border-radius:6px;background:transparent;color:var(--muted)}.ib.sm svg{width:15px;height:15px}
@@ -170,7 +172,7 @@ main{flex:1;padding:26px 30px 40px;overflow:auto;min-width:0;container:main/inli
 /* picker (theme-matched select) */
 .pick{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;padding:0 9px 0 10px;background:var(--card);border:1px solid var(--line2);border-radius:var(--r-s);font-size:13px;font-weight:500;color:var(--text);cursor:pointer;max-width:100%;text-align:left;transition:border-color .15s ease,background-color .15s ease}
 .pick:hover{background:var(--card2)}
-.pick:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.pick:focus-visible{border-color:var(--muted);outline:none;box-shadow:none}
 .pick[disabled]{opacity:.45;cursor:default}
 .pick .pv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:inline-flex;align-items:center;gap:6px}
 .pick .pv:empty::before{content:" "}
@@ -179,6 +181,7 @@ main{flex:1;padding:26px 30px 40px;overflow:auto;min-width:0;container:main/inli
 .pick.block{display:flex;width:100%}
 .pick.sm{min-height:26px;padding:0 7px 0 8px;font-size:12px;background:transparent;border-color:transparent;color:var(--muted)}
 .pick.sm:hover{background:var(--bg2);color:var(--text)}
+.pick.sm:focus-visible{border-color:var(--muted);outline:none;box-shadow:none}
 .pick.sm svg.i{width:11px;height:11px}
 #pickMenu{position:fixed;z-index:320;min-width:160px;max-width:min(360px,calc(100vw - 16px));max-height:min(360px,60vh);overflow-y:auto;padding:4px;background:var(--menu);color:var(--text);border-radius:10px;box-shadow:var(--menu-sh);animation:pmIn .12s var(--ease);outline:none}
 @keyframes pmIn{from{opacity:0;transform:translateY(-3px)}}
@@ -280,6 +283,7 @@ button.tag.t-clear{color:var(--accent);padding-left:2px}
 .iss .mt select,.iss .mt .pick{}
 .iss .mt .pick.sel{min-height:22px;padding:0 4px 0 6px;font-size:12px;font-weight:500;background:transparent;border-color:transparent;color:var(--muted);gap:4px}
 .iss .mt .pick.sel:hover{background:var(--bg2);color:var(--text)}
+.iss .mt .pick.sel:focus-visible{border-color:var(--muted);outline:none;box-shadow:none}
 .iss .mt .pick.sel .pv::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);display:inline-block;flex:none}
 .iss .mt .pick.sel.a-ai .pv::before{background:var(--ok)}
 .iss .mt .pick.sel.a-aime .pv::before{background:var(--warn)}
@@ -316,7 +320,7 @@ button.tag.t-clear{color:var(--accent);padding-left:2px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;margin-bottom:12px}
 .box h3{margin:0 0 9px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .box textarea{display:block;min-height:120px;resize:vertical;line-height:1.5}
-.box.over,.box:focus-within{border-color:var(--accent)}
+.box.over{border-color:var(--accent)}
 .box .mdv{background:var(--zone);border-radius:var(--r-s);padding:9px 11px}
 .daybox{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 14px;margin-bottom:18px}
 .daybox h3{margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -514,7 +518,7 @@ dialog h3{margin:0 0 8px;font-size:18px;font-weight:600}
 dialog label{display:block;margin:12px 0 5px;color:var(--muted);font-size:12px;font-weight:500}
 dialog .pick{width:100%;min-height:34px}
 dialog input,dialog textarea{background:var(--zone);border-color:var(--line)}
-dialog input:focus,dialog textarea:focus{background:var(--card)}
+dialog input:not([type=checkbox]):not([type=radio]):focus,dialog textarea:focus{background:var(--cardc)}
 dialog label.ck{display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px;cursor:pointer;margin-top:10px}
 dialog label.ck input{width:auto;margin:0}
 .dtop{display:flex;align-items:center;gap:8px;justify-content:space-between}.dtop p{margin:0}
@@ -629,9 +633,8 @@ body.side-off main.tmall{padding:0}
   .tview button{width:38px;height:34px;min-height:34px}.tview svg.i{width:17px;height:17px}}
 @media(max-width:800px) and (pointer:fine){.tctl{flex:1 1 100%;align-items:flex-start}.tctlr{flex-wrap:wrap}}
 .tbar .tnew{display:flex;align-items:center;gap:4px}
-.tbar .tnew svg.i{width:12px;height:12px;transition:transform .2s var(--ease)}
+.tbar .tnew svg.i{width:14px;height:14px}
 .tbar .tnew[aria-expanded=true]{background:var(--th-surf);color:var(--th-fg)}
-.tbar .tnew[aria-expanded=true] svg.i:last-child{transform:rotate(180deg)}
 #tmenu{position:fixed;z-index:300;width:264px;max-width:calc(100vw - 16px);padding:5px;background:var(--th-menu);border-radius:var(--r-m);box-shadow:var(--th-menu-sh);color:var(--th-fg);transform-origin:top right;animation:tmIn .16s var(--ease)}
 #tmenu.up{transform-origin:bottom right}
 @keyframes tmIn{from{opacity:0;transform:scale(.96)}}
@@ -921,7 +924,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .sidetog,#sideShow{display:none!important}
   body.side-off aside{margin-left:0;opacity:1;pointer-events:auto}
   body.side-off main{padding-left:16px}
-  #views{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px;overscroll-behavior-x:contain}
+  #views{display:flex;flex-direction:row;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px;overscroll-behavior-x:contain}
   #views::-webkit-scrollbar{display:none}
   #views .nav{flex:1 0 auto;justify-content:center;min-height:38px;padding:0 8px;border-radius:99px;background:var(--bg2);gap:5px}
   #views .nav small{padding:1px 6px}
@@ -967,7 +970,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   aside{order:2;padding:0;overflow:visible;background:var(--card);border-top:1px solid var(--line);z-index:40}
   body:has(main.tmall) aside{background:var(--th-bar);border-top-color:var(--th-line);color-scheme:dark}
   .brand{display:none}
-  #views{margin:0;padding:4px 6px calc(4px + env(safe-area-inset-bottom));gap:2px;overflow:visible}
+  #views{flex-direction:row;margin:0;padding:4px 6px calc(4px + env(safe-area-inset-bottom));gap:2px;overflow:visible}
   #views .nav{flex:1 1 0;flex-direction:column;justify-content:center;gap:1px;min-height:50px;padding:3px 2px;border-radius:10px;background:none;font-size:12px;color:var(--muted)}
   #views .nav>span:first-child{flex-direction:column;gap:2px;overflow:visible}
   #views .nav svg.i{display:block;width:20px;height:20px}
@@ -1008,7 +1011,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .tbar .tview .lb{display:none}
   .tbar .tview svg.i{width:18px;height:18px}
   .tbar .tnew{width:44px;min-height:44px;padding:0;justify-content:center;background:var(--th-surf2);color:var(--th-fg);border-radius:12px;font-size:22px;font-weight:500}
-  .tbar .tnew svg.i{display:none}
+  .tbar .tnew{gap:2px}.tbar .tnew svg.i{display:block;width:14px;height:14px}
   .tbar{padding:4px 8px;gap:6px}
   .tctl{margin-left:0}
   .tkeys{scrollbar-width:none}.tkeys button{flex:1 0 auto;min-width:36px;min-height:42px;padding:0 6px}
@@ -1066,12 +1069,12 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 .tag .cnum{color:var(--faint);font-weight:500}
 #quick #qAut{order:2}
 .sub .wk{color:var(--muted)}
-.tbar .tnew>svg.i:last-child{width:12px;height:12px}
+.tbar .tnew>svg.i:last-child{width:14px;height:14px}
 @media(max-width:800px) and (pointer:coarse),(max-device-height:500px) and (pointer:coarse){
   #views .nav .long{display:none}
   #views .nav .short{display:inline}
-  .tbar .tnew>svg.i:last-child{display:none}
-  .tbar .tnew>svg.i:first-child{width:18px;height:18px}
+  .tbar .tnew>svg.i:last-child{display:block;width:14px;height:14px}
+  .tbar .tnew>svg.i:first-child{width:14px;height:14px}
 }
 
 /* V2 utilities */
@@ -1089,6 +1092,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 .iss .mt span,.kc .mt span{display:inline-flex;align-items:center;gap:3px}
 .kc .mt .pick.sel{min-height:22px;padding:0 4px 0 6px;font-size:12px;font-weight:500;background:transparent;border-color:transparent;color:var(--muted);gap:4px}
 .kc .mt .pick.sel:hover{background:var(--bg2);color:var(--text)}
+.kc .mt .pick.sel:focus-visible{border-color:var(--muted);outline:none;box-shadow:none}
 .kc .mt .pick.sel .pv::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);display:inline-block;flex:none}
 .kc .mt .pick.sel.a-ai .pv::before{background:var(--ok)}
 .kc .mt .pick.sel.a-aime .pv::before{background:var(--warn)}
@@ -1156,8 +1160,8 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .ext{padding:4px 8px 4px 6px;gap:6px}
   .ext::before{display:inline-block;flex:none;width:6px;height:6px;margin:0 4px 0 0}
   #pickMenu .popt{min-height:44px}
-  .tbar .tnew>svg.i:first-child{display:block;width:18px;height:18px}
-  .tbar .tnew>svg.i:last-child{display:none}
+  .tbar .tnew>svg.i:first-child{display:block;width:14px;height:14px}
+  .tbar .tnew>svg.i:last-child{display:block;width:14px;height:14px}
 }
 @media(pointer:coarse){.foot button,.cu{min-height:44px}}
 @media(pointer:coarse){#editBtn,#setBtn{min-height:44px}}
@@ -1369,7 +1373,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
       <textarea id="iCmt" placeholder="Add a comment (posted on GitHub)"></textarea><div style="text-align:right;margin-top:6px"><button type="button" id="iCmtB">Comment</button></div></div>
     <div class="row">
       <span id="iCloseBox"><button type="button" id="iDone" class="ghost">Close as done</button><button type="button" id="iDrop" class="ghost danger">Close as abandoned</button><button type="button" id="iDel" class="ghost danger">Delete</button></span>
-      <span><a id="iLink" class="btn ghost" target="_blank" rel="noopener">View on GitHub</a><button type="button" id="iCancel">Cancel</button><button class="pri" id="iSave">Save</button></span>
+      <span><a id="iLink" class="btn" target="_blank" rel="noopener">View on GitHub</a><button type="button" id="iCancel">Cancel</button><button class="pri" id="iSave">Save</button></span>
     </div>
   </form>
 </dialog>
@@ -1476,6 +1480,7 @@ const IC={
   send:'<path d="M12 19V5M5 12l7-7 7 7"/>',
   spark:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>',
   mic:'<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/>',
+  phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7 12.8 12.8 0 0 0 .7 2.8 2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4 12.8 12.8 0 0 0 2.8.7A2 2 0 0 1 22 16.9Z"/>',
   chat:'<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.6-5.2A8.4 8.4 0 1 1 21 11.5z"/>',
   copy:'<rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/>',
   enter:'<path d="M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4"/>',
@@ -3343,7 +3348,7 @@ const selOf=full=>{const l=repoTerms(full);if(!l.some(s=>s.id===termSel[full]))t
 function termBar(full){const l=repoTerms(full),sel=selOf(full),where=full?"in the project folder":"in ~/repos";
   const c=l.find(s=>s.id===sel),w=l.filter(s=>s.id!==sel&&s.state==="wait").length;
   return `<button type="button" class="tcur" data-tlist aria-haspopup="dialog" aria-label="${c?esc(termName(c,repoTerms(c.repo)))+", ":""}${l.length} terminals open: show the list">${c?ricT(c.repo,"ri-t")+tdot(tstate(c),tWho(c))+`<b>${esc(termName(c,repoTerms(c.repo)))}</b>`+hostTag(c):"<b>Terminals</b>"}${si("chev")}${l.length>1?`<small class="${w?"wait":""}" title="${w?w+" waiting for you":l.length+" open"}">${w?w+" waiting":l.length}</small>`:""}</button><div class="ttabs">`+l.map(s=>{const n=esc(termName(s,repoTerms(s.repo)));return `<div class="tab ${s.id===sel?"on":""}" role="tab" tabindex="0" draggable="true" aria-selected="${s.id===sel}" data-tsel="${s.id}" title="${esc(tProj(s)+termText(s))}${s.host===RID?`. Runs on ${RL}`:""}. Drag to move it, double-click (or F2) to rename it. On the PC: tmux -L dashboard attach -t ${s.id}">${ricT(s.repo,"ri-t")}${tdot(tstate(s),tWho(s))}<span>${n}</span>${hostTag(s)}<button type="button" class="tx ${armKill===s.id?"sure":""}" data-tkill="${s.id}" aria-label="Close ${n}" title="Close this terminal: whatever runs in it will stop">${armKill===s.id?"Close?":si("x")}</button></div>`}).join("")+`</div>`
-    +`<div class="tctl"><div class="tctlr"><span class="ph">${tviewSeg(sel)}</span><button type="button" class="tadd tnew" data-tmenu aria-haspopup="menu" aria-expanded="${!!$("#tmenu")}" aria-label="Open a new terminal ${where}" title="Open a new terminal ${where}">${si("plus")}<span class="lb">New</span>${si("chev")}</button>`
+    +`<div class="tctl"><div class="tctlr"><span class="ph">${tviewSeg(sel)}</span><button type="button" class="tadd tnew" data-tmenu aria-haspopup="menu" aria-expanded="${!!$("#tmenu")}" aria-label="Open a new terminal ${where}" title="Open a new terminal ${where}">${si("plus")}${si("term")}</button>`
     +`${notifBtn()}${talkBarBtn()}</div></div>`}
 function termView(r){
   if(termOK===null)return '<p class="hint">Connecting to the terminals…</p>';
@@ -3380,7 +3385,7 @@ function paintTerm(force){if(!ready)return;renderSide();updateTitle();if($("#tSh
     if(f)$(`#tbar [data-tsel="${f}"]`)?.focus();tshow(k)}
   if(cur.startsWith("r:")&&$('[data-rtab="term"]'))$('[data-rtab="term"]').innerHTML=termTabLabel(cur.slice(2))}
 const tfocus=id=>{if(!matchMedia("(pointer:coarse)").matches)TM.get(id)?.term.focus()};
-function openTerm(repo,id){if(repo===TERM_HOME||isPhone()){if(id)termSel[""]=id;go("@term");return requestAnimationFrame(()=>tfocus(id))}
+function openTerm(repo,id){if(repo===TERM_HOME||isPhone()||cur==="@term"){if(id)termSel[""]=id;go("@term");return requestAnimationFrame(()=>tfocus(id))}
   repoTab[repo]="term";if(id)termSel[repo]=id;if(cur==="r:"+repo)render();else go("r:"+repo);requestAnimationFrame(()=>tfocus(termSel[repo]))}
 async function askNotif(){if(window.isSecureContext&&"Notification" in window&&Notification.permission==="default")try{await Notification.requestPermission();here(false)}catch{}}
 const UPD={tag:"",act:Date.now(),want:false};
@@ -4015,8 +4020,9 @@ fetch("/api/data",{cache:"no-store"}).then(r=>r.json()).then(async d=>{db=d;norm
 let talkOK=true;
 const TALK={st:"",ws:null,ctx:null,out:null,stream:null,node:null,q:[],ready:false,muted:false,next:0,sources:new Set(),user:"",bot:"",tool:"",notice:"",busy:false};
 function talkBarBtn(){if(!termOK||!talkOK)return "";const on=!!TALK.st;
-  const tip=on?"Voice control is on: click to hang up":"Voice control: talk to your terminals, switch tabs, delegate to a new terminal";
-  return `<button type="button" class="tadd talkbar${on?" on":""}" data-talk aria-pressed="${on}" title="${tip}" aria-label="${tip}">${si("mic")}<span class="lb">${on?"Hang up":"Talk"}</span></button>`}
+  const tip=talkTip(on);
+  return `<button type="button" class="tadd talkbar${on?" on":""}" data-talk aria-pressed="${on}" title="${tip}" aria-label="${tip}">${si("phone")}</button>`}
+const talkTip=on=>on?"Voice control is on: click to hang up":"Voice control: talk to your terminals, switch tabs, delegate to a new terminal";
 function talkBarge(){for(const s of TALK.sources){try{s.stop()}catch{}}TALK.sources.clear();TALK.next=0}
 function talkPlay(ab){const ctx=TALK.out;if(!ctx)return;const i16=new Int16Array(ab),n=i16.length;if(!n)return;
   if(ctx.state==="suspended")ctx.resume().catch(()=>{});
@@ -4038,8 +4044,8 @@ function talkPaint(){
       +(TALK.tool?`<div class="tkLine tkTool"><b>Tool</b><span>${esc(TALK.tool)}</span></div>`:"")
       +(TALK.notice?`<div class="tkLine tkTool"><b>Notice</b><span>${esc(TALK.notice)}</span></div>`:"")
       +(TALK.bot?`<div class="tkLine"><b>Agent</b><span>${esc(TALK.bot)}</span></div>`:"")}}
-  for(const b of document.querySelectorAll("[data-talk]")){const on=!!TALK.st;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));
-    const lb=b.querySelector(".lb");if(lb)lb.textContent=on?"Hang up":"Talk"}
+  for(const b of document.querySelectorAll("[data-talk]")){const on=!!TALK.st,tip=talkTip(on);b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));
+    b.title=tip;b.setAttribute("aria-label",tip)}
 }
 function talkMsg(data){
   if(data instanceof ArrayBuffer){talkPlay(data);return}
