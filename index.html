@@ -538,10 +538,7 @@ dialog label.ck input{width:auto;margin:0}
 .row{display:flex;gap:8px;margin-top:16px;justify-content:space-between;flex-wrap:wrap}
 .row span{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:700px){#rDlg .two{grid-template-columns:1fr}}
-.jvbox{background:var(--zone);border:1px solid var(--line);border-radius:var(--r-m);padding:10px 12px;margin-top:12px}
-.jvbox .three label{margin-top:8px}
-.jvst{font-size:13px;line-height:1.5}
-.jvst .acts,.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .three[hidden]{display:none}
 .sw{display:flex;gap:8px;flex-wrap:wrap}
 .sw button{width:26px;height:26px;min-height:0;border-radius:50%;padding:0;border:1px solid var(--line2)}
@@ -1338,7 +1335,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 
 <dialog id="iDlg">
   <form method="dialog" id="iForm">
-    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">Assign to Browsie</button><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button></span></div>
+    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button></span></div>
     <div id="iRepoBox"><label for="iRepo">Project</label><div class="pick block" id="iRepo" data-pick="iRepo" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
     <label for="iTitle">Title</label><input id="iTitle" required autocomplete="off">
     <div class="lbh"><label for="iBody">Description</label><div class="seg" id="iMode"><button type="button" data-md="edit" class="on">Write</button><button type="button" data-md="prev">Preview</button></div></div>
@@ -1350,24 +1347,6 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
       <div><label for="iDue">Due date</label><input type="date" id="iDue"></div>
     </div>
     <p class="hint" id="iAutHint"></p>
-    <div id="iAgentsBox" class="jvbox" hidden><div class="jvst" id="iAgentsSt" aria-live="polite"></div><div id="iAgentsForm" hidden>
-      <div class="three">
-        <div><label for="jProf">Browsie profile</label><div class="pick block" id="jProf" data-pick="jProf" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div><label for="jEng">Model that runs it</label><div class="pick block" id="jEng" data-pick="jEng" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div><label for="jWhen">When</label><div class="pick block" id="jWhen" data-pick="jWhen" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div id="jAtBox"><label for="jAt">Date</label><input type="date" id="jAt"></div>
-      </div>
-      <div class="three" id="jRepBox" hidden>
-        <div><label for="jFreq">Frequency</label><div class="pick block" id="jFreq" data-pick="jFreq" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div id="jDowBox"><label for="jDow">Day</label><div class="pick block" id="jDow" data-pick="jDow" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div id="jDomBox"><label for="jDom">On day</label><div class="pick block" id="jDom" data-pick="jDom" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div><label for="jTime">Time</label><div class="pick block" id="jTime" data-pick="jTime" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-      </div>
-      <div class="three" id="jAtTBox" hidden><div><label for="jAtT">Time</label><div class="pick block" id="jAtT" data-pick="jAtT" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div></div>
-      <label class="ck" style="margin-top:10px"><input type="checkbox" id="jQuiet"> Do not notify me on my phone</label>
-      <p class="hint">The issue description is used as the instructions. Browsie stops before any final click (Publish, Send): you approve from Telegram or with “Take over”. To limit the sites visited, add a line <code>**Sites:** linkedin.com</code>.</p>
-      <div style="text-align:right;margin-top:8px"><button type="button" id="jCancel" class="ghost">Cancel</button> <button type="button" class="pri" id="jSend">Send to Browsie</button></div>
-    </div></div>
     <div id="iLblBox"><label for="iLblIn">Labels</label><div class="lbls" id="iLbls"></div></div>
     <div id="iCmtBox"><label>Comments <small class="hint" id="iCmtN"></small></label><div class="cmts" id="iCmts"></div>
       <textarea id="iCmt" placeholder="Add a comment (posted on GitHub)"></textarea><div style="text-align:right;margin-top:6px"><button type="button" id="iCmtB">Comment</button></div></div>
@@ -1644,13 +1623,7 @@ document.addEventListener("keydown",e=>{
 addEventListener("resize",()=>pkCloseMenu());
 document.addEventListener("scroll",e=>{if(pkMenu&&e.target!==pkMenu)pkCloseMenu()},true);
 function pkInitStatic(){
-  const T=Array.from({length:48},(_,k)=>{const v=`${String(k>>1).padStart(2,"0")}:${k&1?"30":"00"}`;return [v,v]});
   pkSet("eKind",KINDOPTS,"");
-  pkSet("jWhen",[["now","Now"],["at","On a date"],["repeat","On a schedule"]],"now");
-  pkSet("jFreq",[["day","Every day"],["week","Every week"],["month","Every month"]],"day");
-  pkSet("jDow",DOW.map(([k,l])=>[k,l]),"1");
-  pkSet("jDom",Array.from({length:28},(_,k)=>[String(k+1),String(k+1)]),"1");
-  pkSet("jTime",T,"09:00");pkSet("jAtT",T,"09:00");
   pkSet("rVis",[["1","Private"],["","Public"]],"1");
   pkSet("rInit",[["1","With a README"],["","Empty"]],"1");
   pkScan(document);
@@ -2294,7 +2267,6 @@ function openIssue(repo,i,preset){
   $("#iInfo").textContent=i?`${repo} #${i.n}, opened by ${i.author||"?"} ${ago(i.created)}`:"New issue";
   $("#iCloseBox").hidden=!i;$("#iLink").hidden=!i;if(i)$("#iLink").href=i.url;$("#iSave").textContent=i?"Save":"Create issue";$("#iSave").disabled=false;
   $("#iClaude").hidden=!(i&&findRepo(repo)?.r.local&&i.author===owners().find(o=>o.me)?.login);
-  $("#iAgents").hidden=!canAgents(repo,i);$("#iAgentsForm").hidden=true;agentsSt();
   $("#iLblBox").hidden=$("#iCmtBox").hidden=!i;
   dlgLabels=i?i.labels.filter(l=>!OURS.includes(l.name)).map(l=>({...l})):[];dlgRepoLabels=[];$("#iLbls").innerHTML=lblHTML();
   $("#iCmts").innerHTML=i?.comments?'<p class="hint">Loading comments…</p>':"";$("#iCmtN").textContent="";$("#iCmt").value="";
@@ -2386,77 +2358,24 @@ $("#rForm").onsubmit=e=>{e.preventDefault();createRepo()};
 let jv={instances:[],links:{}};
 const EPH="ephemere",HUMANS=["login","captcha","2fa","a_valider","bloque","a_verifier"];
 async function loadAgents(fresh){const d=await fetch("/api/agents"+(fresh?"?fresh=1":"")).then(r=>r.ok?r.json():null).catch(()=>null);
-  if(!d||J(d)===J(jv))return;jv=d;if($("#iDlg").open)agentsSt();if(busy())stale=true;else render()}
+  if(!d||J(d)===J(jv))return;jv=d;if(busy())stale=true;else render()}
 setInterval(()=>{if(!document.hidden)loadAgents()},30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadAgents()});
 const agentsOK=()=>jv.instances.filter(o=>o.ok);
-const projAgents=full=>db.ui.agents?.[full]||"";
 const jlink=(repo,n)=>jv.links[repo+"#"+n];
 const jPhase=s=>HUMANS.includes(s)?"human":s==="termine"?"done":["echec","annulee"].includes(s)?"fail":"run";
 const profName=v=>{const n=String(v).split(":")[1]||"";return n===EPH?"Ephemeral (no sign-in)":n};
-function profOpts(sel){const ins=agentsOK();let found=false;const out=[];
-  for(const o of ins)for(const p of o.profiles){const v=o.key+":"+p.name;if(v===sel)found=true;out.push({v,l:profName(v),g:ins.length>1?o.label:undefined,title:p.notes})}
-  if(sel&&!found)out.push({v:sel,l:profName(sel)+" (not found in Browsie)",d:true});
-  return out}
-function canAgents(repo,i){return !!(i&&agentsOK().length&&findRepo(repo)?.r.write!==false&&i.author===owners().find(o=>o.me)?.login)}
 function agentsTag(i,repo){const l=jlink(repo,i.n);if(!l)return"";
   const p=l.status==="planifiee"?"run":jPhase(l.status),rec=l.kind==="schedule"&&!l.ended;
   const txt=`Browsie · ${esc(l.word)}${rec&&l.status==="planifiee"?" · "+esc(l.when):""}`;
   if(p==="human"&&l.takeover)return `<a class="tag jv human" href="${esc(l.takeover)}" target="_blank" rel="noopener" title="Browsie is waiting for you${l.question?": "+esc(l.question):""}">${txt} · Take over ${si("ext")}</a>`;
   const tip=`Assigned to Browsie, profile ${esc(profName(l.inst+":"+l.profile))}${l.kind==="schedule"?", "+esc(l.when):""}`;
   return l.url?`<a class="tag jv ${p}" href="${esc(l.url)}" target="_blank" rel="noopener" title="${tip}. Opens the task in Browsie.">${txt}</a>`:`<span class="tag jv ${p}" title="${tip}">${txt}</span>`}
-function agentsBox(full){if(!jv.instances.length)return"";const ok=agentsOK(),v=projAgents(full);
+function agentsBox(full){if(!jv.instances.length)return"";const ok=agentsOK();
   const n=Object.entries(jv.links).filter(([k,l])=>k.startsWith(full+"#")&&!l.ended).length;
   return `<div class="box" id="agentsbox"><h3>Browsie${n?` <small class="pill" title="Issues assigned to Browsie right now">${n}</small>`:""}</h3>
-    ${ok.length?`<label class="hint" style="display:block;margin:0 0 6px">Default profile</label>
-    ${pkHTML([{v:"",l:"Choose per issue"},...profOpts(v)],v,{id:"agentsProj",cls:"block",title:"Default Browsie profile for this project's issues",label:"Default Browsie profile for this project's issues",cb:val=>{const f=cur.slice(2);if(val)db.ui.agents[f]=val;else delete db.ui.agents[f];save();toast(val?`Default Browsie profile: ${val.split(":")[1]}.`:"No default Browsie profile for this project.");render()}})}
-    <p class="hint" style="margin:8px 0 0">Used when an issue is assigned to Browsie.</p>`
-    :jv.instances.some(o=>o.error)?`<p class="hint err-txt">${esc(jv.instances.filter(o=>o.error).map(o=>o.error).join(", "))}</p>`:""}
+    ${ok.length?"":jv.instances.some(o=>o.error)?`<p class="hint err-txt">${esc(jv.instances.filter(o=>o.error).map(o=>o.error).join(", "))}</p>`:""}
     ${jv.instances.filter(o=>o.paused).map(o=>`<p class="hint" style="margin:8px 0 0"><b>${esc(o.label)}</b> is paused: ${esc(o.paused)}. Its profiles are not offered.</p>`).join("")}</div>`}
-function agentsSt(){const st=$("#iAgentsSt"),l=editI&&jlink(editI.repo,editI.n);
-  if(!l)st.innerHTML="";
-  else{const p=l.status==="planifiee"?"run":jPhase(l.status),nx=l.next&&!l.ended?new Date(l.next*1e3):null;
-    st.innerHTML=`<div>${si("globe")} <b>${l.ended?"Last sent to Browsie":"Assigned to Browsie"}</b>, profile ${esc(profName(l.inst+":"+l.profile))}, ${esc(l.when)} <span class="tag jv ${p}">${esc(l.word)}</span></div>
-      ${nx?`<div class="hint">Next run: ${esc(nx.toLocaleString("en-GB",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",hour12:false}))}</div>`:""}
-      ${l.question&&p==="human"?`<div class="hint">Browsie asks: ${esc(l.question)}</div>`:""}
-      <div class="acts">${p==="human"&&l.takeover?`<a class="btn pri" href="${esc(l.takeover)}" target="_blank" rel="noopener">Take over ${si("ext")}</a>`:""}${l.url?`<a class="btn ghost" href="${esc(l.url)}" target="_blank" rel="noopener">View in Browsie ${si("ext")}</a>`:""}
-      ${l.kind==="schedule"&&!l.ended?`<button type="button" class="ghost danger" id="jStop">Stop the schedule</button>`:""}</div>`}
-  $("#iAgentsBox").hidden=!l&&$("#iAgentsForm").hidden;$("#iAgents").innerHTML=si("globe")+(l&&!l.ended?"Assign to Browsie again":"Assign to Browsie");
-}
-const DOW=[["1","Monday"],["2","Tuesday"],["3","Wednesday"],["4","Thursday"],["5","Friday"],["6","Saturday"],["0","Sunday"]];
-function agentsEngines(){const st=PK.get("jEng"),has=!!(st&&st.opts&&st.opts.length),o=jv.instances.find(x=>x.key===$("#jProf").value.split(":")[0])||agentsOK()[0];
-  const cur=has?st.v:(db.ui.agentsEngine??"sonnet");
-  const eng=(o?.engines||[]).map(e=>[e.key,e.label]);eng.push(["","Do not run (wait for the terminal)"]);
-  pkSet("jEng",eng,eng.some(x=>x[0]===cur)?cur:eng[0][0])}
-function agentsWhen(){const w=$("#jWhen").value,f=$("#jFreq").value;$("#jAtBox").hidden=$("#jAtTBox").hidden=w!=="at";$("#jRepBox").hidden=w!=="repeat";$("#jDowBox").hidden=f!=="week";$("#jDomBox").hidden=f!=="month"}
-$("#jProf").onchange=agentsEngines;$("#jWhen").onchange=agentsWhen;$("#jFreq").onchange=agentsWhen;
-$("#iAgents").onclick=()=>{if(!editI)return;const {repo}=editI,v=projAgents(repo);
-  const po=profOpts(v);pkSet("jProf",v?po:[{v:"",l:"Choose a profile…",d:true},...po],v);PK.delete("jEng");agentsEngines();
-  const due=$("#iDue").value,d=new Date(Date.now()+36e5);
-  $("#jAt").value=due&&due>today()?due:ymd(d);$("#jAt").min=today();$("#jAtT").value=due&&due>today()?"09:00":`${String(d.getHours()).padStart(2,"0")}:00`;
-  $("#jWhen").value="now";$("#jQuiet").checked=false;agentsWhen();$("#iAgentsForm").hidden=false;agentsSt();$("#iAgentsBox").scrollIntoView?.({block:"nearest"});$("#jProf").focus()};
-$("#jCancel").onclick=()=>{$("#iAgentsForm").hidden=true;agentsSt()};
-function agentsCron(){const [h,m]=($("#jTime").value||"09:00").split(":").map(Number),f=$("#jFreq").value,at=$("#jTime").value||"09:00";
-  if(f==="day")return [`${m} ${h} * * *`,`every day at ${at}`];
-  if(f==="week"){const d=$("#jDow").value;return [`${m} ${h} * * ${d}`,`every ${DOW.find(x=>x[0]===d)[1]} at ${at}`]}
-  const d=$("#jDom").value;return [`${m} ${h} ${d} * *`,`on day ${d} of every month at ${at}`]}
-$("#jSend").onclick=async()=>{if(!editI)return;const {repo,n}=editI,i=findIssue(repo,n),b=$("#jSend");
-  if(!i)return toast("Issue not found: reload the page.");
-  if($("#iTitle").value.trim()!==i.title||withDue($("#iBody").value,$("#iDue").value)!==withDue(i.body,dueOf(i)))return toast("Save the issue first: Browsie reads the version saved on GitHub.");
-  const pv=$("#jProf").value;if(!pv){$("#jProf").focus();return toast("Choose the Browsie profile that will do the task.")}
-  const w=$("#jWhen").value,[cron,label]=w==="repeat"?agentsCron():["",""];
-  const body={repo,n,inst:pv.split(":")[0],profile:pv.split(":")[1],engine:$("#jEng").value,when:w,at:$("#jAt").value+"T"+$("#jAtT").value,cron,label,quiet:$("#jQuiet").checked};
-  b.disabled=true;
-  try{const r=await fetch("/api/agents/send",{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J(body)}),d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.message||"error");
-    jv.links[repo+"#"+n]=d;db.ui.agentsEngine=body.engine;save();$("#iAgentsForm").hidden=true;agentsSt();render();
-    toast(w==="now"?`Assigned to Browsie (profile ${profName(pv)}): task ${d.id}.`:`Scheduled in Browsie: ${d.when}.`);setTimeout(()=>loadGH(true),1500)}
-  catch(e){toast("Not sent to Browsie: "+e.message)}
-  b.disabled=false};
-$("#iAgentsSt").onclick=async e=>{if(e.target.id!=="jStop"||!editI)return;const {repo,n}=editI;e.target.disabled=true;
-  try{const r=await fetch("/api/agents/stop",{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J({repo,n})}),d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.message||"error");delete jv.links[repo+"#"+n];agentsSt();render();toast("Browsie schedule stopped.")}
-  catch(err){e.target.disabled=false;toast("Not stopped: "+err.message)}};
 function agentsEvents(a,b){const out=[];for(const [k,l] of Object.entries(jv.links)){if(!l.next||l.ended)continue;const d=new Date(l.next*1e3),day=ymd(d);if(day<a||day>=b)continue;
   const [repo,n]=[k.slice(0,k.lastIndexOf("#")),+k.slice(k.lastIndexOf("#")+1)],i=findIssue(repo,n);
   out.push({tk:{repo,n},jv:true,jvRec:!/^on \d{4}/.test(l.when),allDay:false,start:d.toISOString(),end:new Date(+d+18e5).toISOString(),title:"Browsie: "+(i?.title||"Issue")+" #"+n,repo,cal:"Browsie run, "+profName(l.inst+":"+l.profile),color:"var(--vio)",where:"",note:""})}return out}
@@ -2520,7 +2439,7 @@ $("#eDel").onclick=()=>{const b=$("#eDel");if(!b.dataset.armed){b.dataset.armed=
   $("#eDlg").close();evSend("DELETE",{href:editEv.href,etag:editEv.etag},"Event deleted.")};
 function shiftEvent(e,n){
   if(e.rt)return toast("An automation's schedule is changed in Routines.");
-  if(e.jv){if(e.jvRec)return toast("To change a recurring Browsie run, assign the issue to Browsie again.");return setDue(e.tk.repo,e.tk.n,addDay(ymd(new Date(e.start)),n))}
+  if(e.jv){if(e.jvRec)return toast("To change a recurring Browsie run, edit it in Browsie.");return setDue(e.tk.repo,e.tk.n,addDay(ymd(new Date(e.start)),n))}
   if(e.tk)return setDue(e.tk.repo,e.tk.n,addDay(e.start,n));
   const mv=v=>{if(!v)return v;if(v.length===10)return addDay(v,n);const d=new Date(v);d.setDate(d.getDate()+n);return d.toISOString()};
   evSend("POST",{href:e.href,etag:e.etag,rec:e.rec,recId:e.recId,calId:e.calId,title:e.title,repo:e.repo||"",where:e.where,note:e.note,allDay:e.allDay,start:mv(e.start),end:mv(e.end)},"Event moved.");
@@ -3802,7 +3721,6 @@ $("#main").onclick=e=>{
 function newEvent(rp){openEvent(null,cur!=="@cal"?today():calV==="day"?calD:calV==="week"?(monday(calD)<=today()&&today()<addDay(monday(calD),7)?today():monday(calD)):calM!==today().slice(0,7)?calM+"-01":today(),rp)}
 $("#main").onchange=e=>{const s=e.target;if(s.id==="qDue"){const b=$("#qDueB");b.textContent=dueLabel(s.value);b.classList.toggle("on",!!s.value);return}
   if(s.id==="calRepo"){setCal({repo:s.value});return render()}
-  if(s.id==="agentsProj"){const f=cur.slice(2);if(s.value)db.ui.agents[f]=s.value;else delete db.ui.agents[f];save();s.blur();toast(s.value?`Project Browsie profile: ${s.value.split(":")[1]}.`:"This project no longer has a default Browsie profile.");return render()}
   if(s.id==="sortBy"){sortBy=s.value;try{localStorage.sortBy=sortBy}catch{}s.blur();return render()}
   if(s.dataset.loopMode!==undefined){loopModeSet(s.dataset.loopMode,s.value);return}
   if(s.dataset.loopBase!==undefined){loopBaseSet(s.dataset.loopBase,s.value);toast("Base branch saved.");return}
