@@ -1557,19 +1557,32 @@ def media_path(tid, p, dirs=()):
 
 
 _MEDIA_SHA = {}
+_MEDIA_FULL_HASH_MAX = 16 * 1024 * 1024
+_MEDIA_SAMPLE_CHUNK = 512 * 1024
 
 
 def media_sha(path):
-    """Content digest of a media file, cached by path, size and modification time: two identical copies cited
-    in a message are shown once."""
-    st = os.stat(path)
-    key = (path, st.st_size, st.st_mtime_ns)
+    """Content digest of a media file (image, video or audio), cached by real path, size and modification time:
+    two identical copies cited in a message or across turns are shown once. Files over 16 MiB hash size plus
+    head, middle and tail samples so large videos stay instant."""
+    rp = os.path.realpath(path)
+    st = os.stat(rp)
+    key = (rp, st.st_size, st.st_mtime_ns)
     h = _MEDIA_SHA.get(key)
     if not h:
         d = hashlib.sha1()
-        with open(path, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 20), b""):
-                d.update(chunk)
+        if st.st_size <= _MEDIA_FULL_HASH_MAX:
+            with open(rp, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    d.update(chunk)
+        else:
+            d.update(f"s:{st.st_size}:".encode())
+            with open(rp, "rb") as f:
+                d.update(f.read(_MEDIA_SAMPLE_CHUNK))
+                f.seek(max(0, (st.st_size - _MEDIA_SAMPLE_CHUNK) // 2))
+                d.update(f.read(_MEDIA_SAMPLE_CHUNK))
+                f.seek(max(0, st.st_size - _MEDIA_SAMPLE_CHUNK))
+                d.update(f.read(_MEDIA_SAMPLE_CHUNK))
         h = d.hexdigest()
         if len(_MEDIA_SHA) > 512:
             _MEDIA_SHA.clear()
