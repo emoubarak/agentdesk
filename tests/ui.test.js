@@ -105,7 +105,21 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
         if (url.pathname === "/api/events") return res(200, { enabled: true, calendars: [{ id: "perso", name: "Perso", color: "#0090ff", own: false }], sync: { ok: true },
           events: [{ title: "Meeting", start: "2026-10-17T09:00:00Z", end: "2026-10-17T10:00:00Z", allDay: false, cal: "Personal", color: "#0090ff", where: "", note: "Link https://example.com", href: "/a/b.ics", etag: "x", calId: "personal", rec: false, recId: null, repo: "demo-user/tool", shared: false, ro: false },
                    { title: "CA3", start: "2026-10-15", end: "2026-10-25", allDay: true, cal: "books", color: "#f76b15", where: "", note: "", href: "/a/c.ics", etag: "y", calId: "books", rec: false, recId: null, repo: "", shared: false, ro: true }] });
-        if (url.pathname.startsWith("/api/files/")) return res(200, []);
+        if (url.pathname === "/api/file-preview") {
+          const nm = url.searchParams.get("name") || "";
+          if (nm.endsWith(".docx")) return res(200, { kind: "markdown", text: "# Doc\n\nText" });
+          if (nm.endsWith(".xlsx")) return res(200, { kind: "sheets", sheets: [{ name: "Sheet1", rows: [["A", "B"], ["1", "2"]] }] });
+          if (nm.endsWith(".zip")) return res(200, { kind: "archive", entries: [{ name: "a.txt", size: 12, dir: false }, { name: "dir/", size: 0, dir: true }] });
+          return res(415, { message: "No preview" });
+        }
+        if (url.pathname.startsWith("/api/files/")) {
+          const rest = url.pathname.slice("/api/files/".length).split("/");
+          if (rest.length === 1) return res(200, (w.__files && rest[0] === "demo-user__tool") ? w.__files : []);
+          const nm = decodeURIComponent(rest.slice(1).join("/"));
+          if (nm.endsWith(".md")) return res(200, {}, "# Hello\n\n**world**");
+          if (nm.endsWith(".pdf")) return res(200, {}, "%PDF-1.4");
+          return res(200, {}, "col1,col2\n1,2\n");
+        }
         if (url.pathname === "/api/agents") return res(200, agents || { instances: [], links: {} });
         if (url.pathname === "/api/claude-usage") return res(200, w.__usage || {
           plan: "Antigravity",
@@ -1541,6 +1555,55 @@ test("Chat files: attachments in a message, document cards, preview dialog, send
   assert.strictEqual(sent.images.length, 1);
   assert.match(sent.images[0], /-rapport\.pdf$/);
   assert.ok(c.querySelector(".cm.u.pend .fcard.k-pdf"), "pending bubble shows the file card");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Project files: preview dialog for Markdown, PDF, images, office documents and archives", async () => {
+  const p = page({ hash: "#demo-user/tool" });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  p.w.__files = [{ name: "plan.md", size: 123, mtime: 1 }, { name: "rapport.pdf", size: 2048, mtime: 1 },
+    { name: "shot.png", size: 100, mtime: 1 }, { name: "notes.docx", size: 300, mtime: 1 },
+    { name: "budget.xlsx", size: 400, mtime: 1 }, { name: "bundle.zip", size: 500, mtime: 1 },
+    { name: "bin.dat", size: 10, mtime: 1 }];
+  p.w.eval("files.key=null;render()");
+  await p.settle(); await p.settle();
+  const fl = p.d.querySelector("#fl"), dlg = p.d.querySelector("#fDlg");
+  const link = n => [...fl.querySelectorAll("[data-pf]")].find(a => a.dataset.pfn === n);
+  assert.ok(link("plan.md"), "file card rendered");
+  assert.ok(link("notes.docx").querySelector(".ic.k-word svg"), "office files show their kind icon");
+  // Markdown preview: rendered, not raw, with a project download link
+  link("plan.md").click(); await p.settle(); await p.settle();
+  assert.ok(dlg.open, "the preview dialog opens");
+  assert.match(dlg.querySelector("#fBody .fmd").textContent, /Hello/);
+  assert.ok(!/^# Hello/.test(dlg.querySelector("#fBody").textContent), "markdown is rendered");
+  assert.match(dlg.querySelector("#fDl").getAttribute("href"), /\/api\/files\/demo-user__tool\/plan\.md\?dl=1/);
+  dlg.close();
+  // PDF: iframe through the project file URL, not the terminal endpoint
+  link("rapport.pdf").click(); await p.settle();
+  assert.match(dlg.querySelector("#fBody .fpdf").getAttribute("src"), /^\/api\/files\/demo-user__tool\/rapport\.pdf#view=FitH$/);
+  dlg.close();
+  // Image: viewer dialog
+  link("shot.png").click(); await p.settle(); await p.settle();
+  assert.match(dlg.querySelector("#fBody img").getAttribute("src"), /\/api\/files\/demo-user__tool\/shot\.png$/);
+  dlg.close();
+  // Word document converted server-side to Markdown
+  link("notes.docx").click(); await p.settle(); await p.settle();
+  assert.match(dlg.querySelector("#fBody .fmd").textContent, /Doc/);
+  assert.ok(p.calls.some(c => c.path.startsWith("/api/file-preview?") && c.path.includes("pid=demo-user__tool") && c.path.includes("name=notes.docx")));
+  dlg.close();
+  // Spreadsheet as tables
+  link("budget.xlsx").click(); await p.settle(); await p.settle();
+  assert.match(dlg.querySelector("#fBody table").textContent, /1.*2/);
+  dlg.close();
+  // Archive entries
+  link("bundle.zip").click(); await p.settle(); await p.settle();
+  assert.match(dlg.querySelector("#fBody .farchive").textContent, /a\.txt/);
+  dlg.close();
+  // Unknown binary: download fallback
+  link("bin.dat").click(); await p.settle(); await p.settle();
+  assert.ok(dlg.querySelector("#fBody .fempty"));
   assert.deepStrictEqual(p.errors, []);
 });
 

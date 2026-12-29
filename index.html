@@ -502,10 +502,14 @@ kbd{font:500 12px var(--font);background:var(--bg2);border-radius:5px;padding:1p
 .mdv blockquote{border-left:2px solid var(--line2);padding-left:10px;color:var(--muted)}.mdv a{color:var(--accent)}
 .fl{display:flex;flex-wrap:wrap;gap:10px}
 .file{width:124px;border-radius:var(--r-m);padding:6px;background:var(--card);border:1px solid var(--line);position:relative;font-size:12px}
+@media(hover:hover) and (pointer:fine){.file:hover{border-color:var(--line2);background:var(--hover)}}
 .file img{width:100%;height:70px;object-fit:cover;border-radius:6px;display:block;margin-bottom:5px}
-.file .ic{height:70px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;background:var(--zone);border-radius:6px;margin-bottom:5px}
-.file a{text-decoration:none;word-break:break-all;display:block}
-.file .fa{position:absolute;top:3px;right:3px;display:none;gap:2px}
+.file .ic{height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted);font-size:12px;background:var(--zone);border-radius:6px;margin-bottom:5px}
+.file .ic svg.i{width:18px;height:18px}
+.file .ic.k-markdown,.file .ic.k-word{color:var(--accent)}
+.file .ic.k-sheet{color:var(--ok)}.file .ic.k-slides{color:var(--warn)}.file .ic.k-archive{color:var(--violet)}.file .ic.k-pdf{color:var(--danger)}
+.file a{text-decoration:none;color:var(--text);word-break:break-all;display:block}
+.file .fa{position:absolute;top:3px;right:3px;display:none;gap:2px;z-index:1}
 .file:hover .fa{display:flex}@media(hover:none){.file .fa{display:flex}}
 .file .fa button{width:22px;height:22px;min-height:0;padding:0;border-radius:5px;background:var(--card);border:1px solid var(--line);color:var(--muted)}
 .file .fa button[data-fdel]:hover{color:var(--danger)}
@@ -753,7 +757,13 @@ body.side-off main.tmall{padding:0}
 .fmd .cfile{background:var(--bg2);color:var(--text)}
 .cfile svg.i{width:13px;height:13px;flex:none}.cfile .cfn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cfile.k-image svg.i{color:var(--accent)}.cfile.k-video svg.i{color:var(--violet)}.cfile.k-audio svg.i{color:var(--ok)}
-.cfile.k-pdf svg.i{color:var(--danger)}.cfile.k-markdown svg.i{color:var(--accent)}.cfile.k-sheet svg.i{color:var(--ok)}.cfile.k-slides svg.i{color:var(--warn)}.cfile.k-archive svg.i{color:var(--violet)}
+.cfile.k-pdf svg.i{color:var(--danger)}.cfile.k-markdown svg.i{color:var(--accent)}.cfile.k-sheet svg.i{color:var(--ok)}.cfile.k-slides svg.i{color:var(--warn)}.cfile.k-archive svg.i{color:var(--violet)}.cfile.k-folder svg.i{color:var(--warn)}
+.cfolder{margin:10px 0 0;max-width:560px;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--th-tint);padding:8px 10px;box-sizing:border-box}
+.cfolder[hidden]{display:none}
+.cfhead{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--th-mut);min-width:0}
+.cfhead svg.i{width:13px;height:13px;flex:none;color:var(--warn)}
+.cfhead b{color:var(--th-fg2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfolder .cmed,.cfolder .fstack{margin-top:6px;max-width:100%}
 .imghov{position:fixed;z-index:9999;pointer-events:none;background:var(--card);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--sh3);padding:5px;max-width:min(360px,80vw);opacity:0;transition:opacity .12s ease}
 .imghov.on{opacity:1}
 .imghov img,.imghov video{display:block;max-width:100%;max-height:min(260px,45vh);border-radius:6px;object-fit:contain;background:var(--bg2)}
@@ -2564,8 +2574,9 @@ function agentsEvents(a,b){const out=[];for(const [k,l] of Object.entries(jv.lin
 
 // ---------- files per project ----------
 function filesHTML(k){if(files.key!==k)return'<span class="hint">Loading…</span>';
-  return files.l.length?files.l.map(f=>{const u=`/api/files/${k}/${encodeURIComponent(f.name)}`,img=/\.(png|jpe?g|gif|webp)$/i.test(f.name);
-    return `<div class="file"><span class="fa"><button type="button" data-fren="${esc(f.name)}" title="Rename" aria-label="Rename ${esc(f.name)}">${si("pen")}</button><button type="button" data-fdel="${esc(f.name)}" title="Delete" aria-label="Delete ${esc(f.name)}">${si("x")}</button></span>${img?`<img src="${u}" loading="lazy" draggable="false" alt="">`:`<div class="ic">${esc((f.name.split(".").pop()||"").toUpperCase().slice(0,5))}</div>`}<a href="${u}" target="_blank" draggable="false">${esc(f.name)}</a></div>`}).join(""):'<span class="hint">Drop files here.</span>'}
+  return files.l.length?files.l.map(f=>{const u=fProjURL(k,f.name),kind=fKind(f.name);
+    const thumb=kind==="image"?`<img src="${u}" loading="lazy" draggable="false" alt="">`:`<div class="ic k-${kind}">${si(fIcon(kind))}<span>${esc(fLabel(f.name))}</span></div>`;
+    return `<div class="file"><span class="fa"><button type="button" data-fren="${esc(f.name)}" title="Rename" aria-label="Rename ${esc(f.name)}">${si("pen")}</button><button type="button" data-fdel="${esc(f.name)}" title="Delete" aria-label="Delete ${esc(f.name)}">${si("x")}</button></span><a href="${u}" target="_blank" rel="noopener" draggable="false" data-pf="${esc(k)}" data-pfn="${esc(f.name)}" title="Preview ${esc(f.name)}">${thumb}<span>${esc(f.name)}</span></a></div>`}).join(""):'<span class="hint">Drop files here.</span>'}
 async function loadFiles(k){const l=await fetch("/api/files/"+k).then(r=>r.json()).catch(()=>[]);files={key:k,l};const fl=$("#fl");if(fl&&cur.startsWith("r:")&&keyOf(cur.slice(2))===k)fl.innerHTML=filesHTML(k)}
 async function upload(k,fs){for(const f of fs){const r=await fetch(`/api/files/${k}/${encodeURIComponent(f.name)}`,{method:"POST",headers:H,body:f});if(!r.ok)toast("Failed: "+f.name+" (500 MB max)")}loadFiles(k)}
 const filesOp=b=>fetch("/api/files-op",{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J(b)}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||"error");return d});
@@ -3089,19 +3100,23 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
 const FKIND={png:"image",jpg:"image",jpeg:"image",webp:"image",gif:"image",avif:"image",bmp:"image",
   mp4:"video",m4v:"video",webm:"video",mov:"video",
   mp3:"audio",wav:"audio",ogg:"audio",oga:"audio",opus:"audio",m4a:"audio",flac:"audio",aac:"audio",
-  pdf:"pdf",md:"markdown",markdown:"markdown",
-  txt:"text",log:"text",csv:"text",tsv:"text",json:"text",yaml:"text",yml:"text",toml:"text",ini:"text",cfg:"text",conf:"text",xml:"text",html:"text",htm:"text",svg:"text",
-  py:"text",js:"text",mjs:"text",cjs:"text",ts:"text",tsx:"text",jsx:"text",rs:"text",go:"text",java:"text",c:"text",h:"text",cpp:"text",sh:"text",sql:"text",css:"text",
+  pdf:"pdf",md:"markdown",markdown:"markdown",mdx:"markdown",mdown:"markdown",mkd:"markdown",
+  txt:"text",log:"text",csv:"text",tsv:"text",json:"text",jsonc:"text",json5:"text",ndjson:"text",ipynb:"text",yaml:"text",yml:"text",toml:"text",ini:"text",cfg:"text",conf:"text",properties:"text",env:"text",xml:"text",xsl:"text",plist:"text",html:"text",htm:"text",xhtml:"text",svg:"text",
+  py:"text",pyi:"text",js:"text",mjs:"text",cjs:"text",ts:"text",tsx:"text",jsx:"text",rs:"text",go:"text",java:"text",kt:"text",kts:"text",c:"text",h:"text",cc:"text",cpp:"text",cxx:"text",hpp:"text",cs:"text",rb:"text",php:"text",swift:"text",lua:"text",pl:"text",r:"text",dart:"text",ex:"text",exs:"text",scala:"text",clj:"text",hs:"text",ml:"text",vue:"text",svelte:"text",sh:"text",bash:"text",zsh:"text",fish:"text",ps1:"text",bat:"text",cmd:"text",sql:"text",css:"text",scss:"text",sass:"text",less:"text",graphql:"text",gql:"text",proto:"text",tf:"text",hcl:"text",tex:"text",rst:"text",adoc:"text",diff:"text",patch:"text",
   docx:"word",doc:"word",odt:"word",rtf:"word",xlsx:"sheet",xls:"sheet",ods:"sheet",
-  pptx:"slides",ppt:"slides",odp:"slides",zip:"archive",gz:"archive",tar:"archive",rar:"archive","7z":"archive"};
+  pptx:"slides",ppt:"slides",odp:"slides",zip:"archive",gz:"archive",tar:"archive",tgz:"archive",tbz2:"archive",txz:"archive",rar:"archive","7z":"archive"};
 const fExt=p=>{const s=String(p||"").split(/[?#]/)[0],i=s.lastIndexOf(".");return i<0?"":s.slice(i+1).toLowerCase()};
-const fKind=p=>FKIND[fExt(p)]||"file";
+const fKind=p=>{const s=String(p||"").split(/[?#]/)[0].toLowerCase();if(/\.(?:tar\.(?:gz|bz2|xz)|tgz|tbz2|txz)$/.test(s))return "archive";return FKIND[fExt(p)]||"file"};
 const fBase=p=>{const n=String(p||"").split(/[\\/]/).pop()||String(p||"");return n.replace(/^\d{8}-\d{6}-[0-9a-f]{4}-/,"")};
 const fIcon=k=>({image:"image",video:"play",audio:"music",pdf:"file",markdown:"book",text:"code",sheet:"table",slides:"slides",archive:"box",word:"doc"})[k]||"file";
 const fLabel=p=>{const e=fExt(p);return (e||"file").toUpperCase().slice(0,5)};
 const isMedia=p=>["image","video","audio"].includes(fKind(p));
 const fURL=(id,p,dirs=[])=>{const dd=!/^[~\/]/.test(String(p||""))?dirs||[]:[],dq=dd.map(d=>"&d="+encodeURIComponent(d)).join("");return (isMedia(p)?"/api/term/media":"/api/term/file")+`?id=${encodeURIComponent(id)}&p=${encodeURIComponent(p)}${dq}`};
 const fDlURL=(id,p,dirs=[])=>fURL(id,p,dirs)+(isMedia(p)?"":"&dl=1");
+const fItemURL=it=>it.url||fURL(it.id,it.p,it.dirs);
+const fItemDl=it=>it.dl||fDlURL(it.id,it.p,it.dirs);
+const fProjURL=(pid,name)=>`/api/files/${encodeURIComponent(pid)}/${encodeURIComponent(name)}`;
+const fSize=n=>{n=+n||0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(n<10240?1:0)+" KB";if(n<1073741824)return (n/1048576).toFixed(n<10485760?1:0)+" MB";return (n/1073741824).toFixed(1)+" GB"};
 const MEDIA_CAP=6;
 const SHEET_PRE=/^(?:contact[-_.]?sheet|planche|sheet|contact|frames|frame[-_.]?grid|grid|strip|mosaic|storyboard|vignettes|apercu|thumb|thumbnail|poster)[-_.\s]+(.+)$/i;
 const SHEET_SUF=/^(.+?)[-_.\s]+(?:contact[-_.]?sheet|planche|sheet|contact|frames|frame[-_.]?grid|grid|strip|mosaic|storyboard|vignettes|apercu|thumb|thumbnail|poster)$/i;
@@ -3351,7 +3366,7 @@ function fSetHead(icon,name,path){
 }
 function fgPauseMedia(){$("#fBody")?.querySelectorAll("video,audio").forEach(m=>{if(m.getAttribute("src")&&!m.paused)try{m.pause()}catch{}})}
 function fgMakeMediaEl(it,autoPlay){
-  const u=fURL(it.id,it.p,it.dirs);
+  const u=fItemURL(it);
   const fail=el=>{const par=el.parentElement;if(!par||!el.isConnected)return;
     par.innerHTML=`<div class="ferr">Could not load this ${esc(it.kind)}. <button type="button" class="ghost" data-fretry>Retry</button></div>`};
   if(it.kind==="video"){
@@ -3386,7 +3401,7 @@ function fgSyncChrome(){
   if(FG.stripKey!==key){
     FG.stripKey=key;
     strip.innerHTML=FG.list.map((it,i)=>{
-      const u=fURL(it.id,it.p,it.dirs);
+      const u=fItemURL(it);
       const th=it.kind==="video"?`<video src="${esc(u)}#t=0.001" preload="metadata" muted playsinline disablePictureInPicture></video><span class="ftv" aria-hidden="true">${si("play")}</span>`:`<img src="${esc(u)}" alt="" loading="lazy">`;
       return `<button type="button" class="fthumb" role="option" aria-selected="false" data-fgi="${i}" title="${esc(it.name)}">${th}</button>`;
     }).join("");
@@ -3403,18 +3418,18 @@ function fgSyncChrome(){
 }
 function fgFillPane(pane,item){
   pane.querySelector(".fcmp-head b").textContent=item.name;
-  pane.querySelector(".fcmp-head b").title=item.p;
+  pane.querySelector(".fcmp-head b").title=item.path||item.p;
   const med=pane.querySelector(".fcmp-media");
   med.querySelectorAll("video,audio").forEach(m=>{if(m.getAttribute("src")&&!m.paused)try{m.pause()}catch{}});
   med.innerHTML="";med.append(fgMakeMediaEl(item,false));
 }
 function fgRenderItem(autoPlay=false,onlySide=null){
   const it=FG.list[FG.idx];if(!it)return;
-  const u=fURL(it.id,it.p,it.dirs);
-  Object.assign(FP,{id:it.id,p:it.p,dirs:it.dirs,name:it.name});
-  fSetHead(fIcon(it.kind),it.name,it.p);
+  const u=fItemURL(it);
+  Object.assign(FP,{id:it.id,p:it.p,dirs:it.dirs,name:it.name,pid:it.pid,url:it.url,dl:it.dl,path:it.path,kind:it.kind});
+  fSetHead(fIcon(it.kind),it.name,it.path||it.p);
   $("#fOpen").href=u;if(!$("#fOpen").innerHTML)$("#fOpen").innerHTML=si("ext");
-  const dl=$("#fDl");dl.href=fDlURL(it.id,it.p,it.dirs);dl.setAttribute("download",it.name);dl.innerHTML=si("dl");
+  const dl=$("#fDl");dl.href=fItemDl(it);dl.setAttribute("download",it.name);dl.innerHTML=si("dl");
   const body=$("#fBody");
   if(FG.cmp&&FG.list.length>=2){
     if(FG.cmpIdx<0||FG.cmpIdx>=FG.list.length||FG.cmpIdx===FG.idx)FG.cmpIdx=(FG.idx+1)%FG.list.length;
@@ -3453,26 +3468,33 @@ function fgStep(delta){
   FG.idx=(FG.idx+delta+n)%n;
   fgRenderItem(true);
 }
+function fEmptyPreview(body,name,dl){
+  body.innerHTML=`<div class="fempty"><div class="fic">${si("file")}</div><div><b>${esc(name)}</b></div><p>No preview for this file type.</p><a class="btn pri" href="${esc(dl)}" download="${esc(name)}">${si("dl")}Download</a></div>`}
 async function openFilePreview(o){
-  const dlg=$("#fDlg"),id=o.id,p=o.p,dirs=o.dirs||[],kind=fKind(p),name=o.name||fBase(p),u=fURL(id,p,dirs);
-  Object.assign(FP,{id,p,dirs,name});
-  const isVis=kind==="image"||kind==="video";
+  const dlg=$("#fDlg"),isProj=!!o.pid;
+  const pid=isProj?o.pid:"",name=o.name||(isProj?"":fBase(o.p)),p=isProj?name:(o.p||""),id=isProj?"":(o.id||""),dirs=isProj?[]:(o.dirs||[]);
+  const kind=fKind(isProj?name:p);
+  const item=isProj?{pid,p,name,path:o.path||`${pid.replace(/__/g,"/")}/${name}`,url:fProjURL(pid,name),dl:fProjURL(pid,name)+"?dl=1",kind,id:"",dirs:[]}
+    :{pid:undefined,id,p,dirs,name,kind,url:fURL(id,p,dirs),dl:fDlURL(id,p,dirs)};
+  const gen=FP.gen=(FP.gen||0)+1;
+  Object.assign(FP,item);
+  const u=fItemURL(item),dU=fItemDl(item),isVis=kind==="image"||kind==="video";
   if(isVis){
-    const cur={id,p,dirs,name,kind},ck=canonP(p);
-    let ml=[...(o.gallery||[])],cl=[...(o.chatGallery||[])];
-    if(!ml.some(x=>canonP(x.p)===ck))ml.unshift(cur);
-    if(!cl.some(x=>canonP(x.p)===ck))cl=[...ml,...cl.filter(x=>!ml.some(y=>canonP(y.p)===canonP(x.p)))];
+    const ck=isProj?`proj:${pid}:${name}`:canonP(p),key=x=>isProj?x.url:canonP(x.p);
+    let ml=isProj?[]:[...(o.gallery||[])],cl=isProj?[]:[...(o.chatGallery||[])];
+    if(!ml.some(x=>key(x)===key(item)))ml.unshift(item);
+    if(!cl.some(x=>key(x)===key(item)))cl=[...ml,...cl.filter(x=>!ml.some(y=>key(y)===key(x)))];
     FG.msgList=ml;FG.chatList=cl;FG.scope="msg";FG.list=ml;
-    FG.idx=Math.max(0,ml.findIndex(x=>canonP(x.p)===ck));
+    FG.idx=Math.max(0,ml.findIndex(x=>key(x)===key(item)));
     FG.cmp=false;FG.cmpSide=1;FG.cmpIdx=(FG.idx+1)%Math.max(1,ml.length);
     if(!dlg.open){dlg.showModal();try{dlg.focus({preventScroll:true})}catch{}}
     fgRenderItem(true);
     return;
   }
   FG.msgList=[];FG.chatList=[];FG.list=[];FG.idx=0;FG.cmp=false;fgSyncChrome();
-  fSetHead(fIcon(kind),name,p);
+  fSetHead(fIcon(kind),name,item.path||p);
   $("#fOpen").href=u;if(!$("#fOpen").innerHTML)$("#fOpen").innerHTML=si("ext");
-  const dl=$("#fDl");dl.href=fDlURL(id,p,dirs);dl.setAttribute("download",name);dl.innerHTML=si("dl");
+  const dl=$("#fDl");dl.href=dU;dl.setAttribute("download",name);dl.innerHTML=si("dl");
   const body=$("#fBody");fgPauseMedia();body.innerHTML="";body.scrollTop=0;
   if(!dlg.open){dlg.showModal();try{dlg.focus({preventScroll:true})}catch{}}
   if(kind==="audio"){body.innerHTML=`<div class="faudio"><div class="fic">${si("music")}</div><audio src="${esc(u)}" controls preload="metadata"></audio></div>`;return}
@@ -3483,19 +3505,45 @@ async function openFilePreview(o){
       const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
       let t=await r.text(),cut=false;
       if(t.length>800000){t=t.slice(0,800000);cut=true}
-      if(FP.id!==id||FP.p!==p)return;
+      if(FP.gen!==gen)return;
       if(kind==="markdown"){
         await loadMd().catch(()=>{});
-        const pd=p.includes("/")?p.slice(0,p.lastIndexOf("/")):"",mdirs=mergeDirs(pd?[pd]:[],dirs);
+        if(FP.gen!==gen)return;
+        const pd=!isProj&&p.includes("/")?p.slice(0,p.lastIndexOf("/")):"",mdirs=mergeDirs(pd?[pd]:[],dirs);
         const reg=new Map();docsRegAdd(reg,t);
         body.innerHTML=`<div class="fmd mdv">${chatMd(linkDocs(t,[],reg),mdirs)}</div>`+(cut?`<p class="fhint">File truncated for preview.</p>`:"");
       }else{
         body.innerHTML=`<div class="fprewrap"><button type="button" class="ccopy fcopy" data-fcopy>Copy</button><pre class="fpre"><code>${esc(t)}</code></pre></div>`;
       }
-    }catch(e){if(FP.id===id&&FP.p===p)body.innerHTML=`<div class="ferr">Could not read this file: ${esc(e.message)} <button type="button" class="ghost" data-fretry>Retry</button></div>`}
+    }catch(e){if(FP.gen===gen)body.innerHTML=`<div class="ferr">Could not read this file: ${esc(e.message)} <button type="button" class="ghost" data-fretry>Retry</button></div>`}
     return;
   }
-  body.innerHTML=`<div class="fempty"><div class="fic">${si("file")}</div><div><b>${esc(name)}</b></div><p>No preview for this file type.</p><a class="btn pri" href="${esc(fDlURL(id,p,dirs))}" download="${esc(name)}">${si("dl")}Download</a></div>`;
+  if(kind==="word"||kind==="sheet"||kind==="slides"||kind==="archive"){
+    body.innerHTML=`<div class="fhint">Loading…</div>`;
+    const pv=isProj?`/api/file-preview?pid=${encodeURIComponent(pid)}&name=${encodeURIComponent(name)}`
+      :`/api/file-preview?id=${encodeURIComponent(id)}&p=${encodeURIComponent(p)}${dirs.map(d=>"&d="+encodeURIComponent(d)).join("")}`;
+    try{
+      const r=await fetch(pv,{cache:"no-store"});
+      if(FP.gen!==gen)return;
+      if(r.status===415)return fEmptyPreview(body,name,dU);
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const d=await r.json();
+      if(FP.gen!==gen)return;
+      if(d.kind==="markdown"){
+        await loadMd().catch(()=>{});
+        if(FP.gen!==gen)return;
+        body.innerHTML=`<div class="fmd mdv">${chatMd(d.text||"")}</div>`;
+      }else if(d.kind==="sheets"){
+        body.innerHTML=`<div class="fmd fsheets">${(d.sheets||[]).map(sh=>{const rows=sh.rows||[],w=rows.reduce((m,r)=>Math.max(m,r.length),0),cells=(r,tag)=>Array.from({length:w},(_,i)=>`<${tag}>${esc(r[i]??"")}</${tag}>`).join("");
+          return `<h4>${esc(sh.name||"Sheet")}</h4>`+(rows.length?`<table><thead><tr>${cells(rows[0],"th")}</tr></thead><tbody>${rows.slice(1).map(r=>`<tr>${cells(r,"td")}</tr>`).join("")}</tbody></table>`:'<p class="hint">Empty sheet.</p>')}).join("")}</div>`;
+      }else if(d.kind==="archive"){
+        const en=d.entries||[];
+        body.innerHTML=`<div class="fmd farchive"><table class="farc"><thead><tr><th>Name</th><th>Size</th></tr></thead><tbody>${en.map(e=>`<tr><td>${esc(e.name||"")}</td><td>${e.dir?"":esc(fSize(e.size))}</td></tr>`).join("")}</tbody></table>${en.length?"":'<p class="hint">Empty archive.</p>'}</div>`;
+      }else fEmptyPreview(body,name,dU);
+    }catch(e){if(FP.gen===gen)body.innerHTML=`<div class="ferr">Could not read this file: ${esc(e.message)} <button type="button" class="ghost" data-fretry>Retry</button></div>`}
+    return;
+  }
+  fEmptyPreview(body,name,dU);
 }
 $("#fClose").addEventListener("click",()=>$("#fDlg").close());
 $("#fDlg").addEventListener("close",fgPauseMedia);
@@ -4305,6 +4353,8 @@ $("#main").onclick=e=>{
   const tb=e.target.closest("[data-tkill],[data-tsel],[data-tnew],[data-rtab],[data-tnotif],[data-tkey],[data-tview],[data-cint],[data-cgo],[data-snow],[data-launch]");if(tb)return termClick(tb,e);
   if(e.target.closest("#allfold>summary")){e.preventDefault();const d=$("#allfold");d.open=!d.open;db.ui.allOpen=d.open;return save()}
   const t=e.target,x=t.closest("[data-x]");if(x)return openEvent(shownEvs[+x.dataset.x]);
+  const pf=t.closest("[data-pf]");
+  if(pf){if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();openFilePreview({pid:pf.dataset.pf,name:pf.dataset.pfn});return}
   const af=t.closest("[data-afold]"),aa=t.closest("[data-afall]");
   if(af||aa){const F=db.ui.afold;if(af){const k=af.dataset.afold;F[k]?delete F[k]:F[k]=1}
     else if(aa.dataset.afall==="1")for(const x of visRepos())F["r:"+x.r.full]=1;else for(const k of Object.keys(F))delete F[k];
