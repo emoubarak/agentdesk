@@ -1550,6 +1550,27 @@ def media_path(tid, p, dirs=()):
     return _chat_file(tid, p, dirs, MEDIA)
 
 
+_MEDIA_SHA = {}
+
+
+def media_sha(path):
+    """Content digest of a media file, cached by path, size and modification time: two identical copies cited
+    in a message are shown once."""
+    st = os.stat(path)
+    key = (path, st.st_size, st.st_mtime_ns)
+    h = _MEDIA_SHA.get(key)
+    if not h:
+        d = hashlib.sha1()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                d.update(chunk)
+        h = d.hexdigest()
+        if len(_MEDIA_SHA) > 512:
+            _MEDIA_SHA.clear()
+        _MEDIA_SHA[key] = h
+    return h
+
+
 def doc_path(tid, p, dirs=()):
     """Document (PDF, Markdown, text, code, office file) cited in this terminal's conversation: (real path, type) or
     None, resolved like media_path. HTML and code are served as plain text, never as a page."""

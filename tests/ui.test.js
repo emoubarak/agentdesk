@@ -71,6 +71,13 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
           const kind = ({ pdf: "pdf", md: "markdown", txt: "text", png: "image", jpg: "image", mp4: "video" })[ext] || "file";
           return res(200, { path: "/home/dev/.local/share/agentdesk/term-images/20261228-145955-ab12-" + nm.replace(/\s+/g, "-"), name: nm, kind });
         }
+        if (url.pathname === "/api/term/media") {
+          if (url.searchParams.get("meta") === "1") {
+            const sha = (w.__mediaSha || {})[url.searchParams.get("p") || ""];
+            return sha ? res(200, { sha }) : res(404, {});
+          }
+          return res(404, {});
+        }
         if (url.pathname === "/api/term/file") {
           const fp = url.searchParams.get("p") || "";
           if (fp.endsWith(".pdf")) return res(200, {}, "%PDF-1.4");
@@ -1267,6 +1274,35 @@ test("Chat: multi-image response shows grid below, clickable image chips and hov
   assert.ok(p.d.querySelector("#fDlg").open, "clicking an image chip opens the preview dialog");
   assert.match(p.d.querySelector("#fBody img").getAttribute("src"), /p01-debut\.png/);
   assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: two or three images sit in one compact row, and two identical copies show once", async () => {
+  const mk = () => page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  const loadMd = p => { p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+    p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8")); };
+  // Three distinct images: one row of compact thumbnails, captions kept
+  const p = mk(); await p.settle(); await p.settle(); loadMd(p);
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "assistant", text: "Vues : `p01-debut.png`, `p01-fin.png`, `p01-v4.png`" }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  let box = p.d.querySelector(".tchat .cmed");
+  assert.ok(box.classList.contains("row") && box.classList.contains("n3"), "three images share a compact row");
+  assert.ok(!box.classList.contains("grid"));
+  assert.strictEqual(box.querySelectorAll("figure.mf.i img").length, 3);
+  assert.deepStrictEqual([...box.querySelectorAll("figcaption")].map(x => x.textContent), ["p01-debut.png", "p01-fin.png", "p01-v4.png"]);
+  // Two images with identical content under two names: one thumbnail remains, single-image layout
+  const q = mk(); await q.settle(); await q.settle(); loadMd(q);
+  q.w.__mediaSha = { "p01-fin.png": "same-sha", "p01-fin-v4.png": "same-sha", "prompts-v5.md": "sha-md" };
+  q.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "assistant", text: "Fait : `p01-fin.png` est maintenant la v4 (identique à `p01-fin-v4.png`)." }] };
+  q.d.querySelector('#tbar [data-tview="chat"]').click(); await q.settle(); await q.settle();
+  await until(() => q.d.querySelectorAll(".tchat .cmed img").length === 1);
+  box = q.d.querySelector(".tchat .cmed");
+  const left = [...box.querySelectorAll("img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
+  assert.deepStrictEqual(left, ["p01-fin.png"], "the identical second copy is not shown again");
+  assert.ok(!box.classList.contains("row") && !box.classList.contains("n2") && !box.querySelector("figcaption"), "one image left: plain single-image layout");
+  assert.ok(q.calls.some(c => c.path.startsWith("/api/term/media") && /meta=1/.test(c.path)), "the content digest is asked once per image");
+  assert.deepStrictEqual(p.errors, []); assert.deepStrictEqual(q.errors, []);
 });
 
 test("default settings: no bypass kinds, no machine picker, the run button names Claude", async () => {

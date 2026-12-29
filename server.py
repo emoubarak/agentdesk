@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import config  # first: loads the settings file
-import api_budget, caldav, agy_usage, github, agents, routines_cal, repo_icons, term
+import api_budget, caldav, agy_usage, github, agents, routines_cal, repo_icons, term, preview
 try:
     import stt
 except ImportError:
@@ -652,6 +652,8 @@ class Handler(BaseHTTPRequestHandler):
             m = term.media_path(tid, q.get("p", [""])[0], q.get("d", [])) if term.TID.match(tid) and term.find(tid) else None
             if not m:
                 return self._send(404, b"{}")
+            if q.get("meta", [""])[0] == "1":
+                return self._send(200, json.dumps({"sha": term.media_sha(m[0]) if m[1].startswith("image/") else ""}).encode())
             return self._media(*m)
         if path == "/api/term/file":
             tid = q.get("id", [""])[0]
@@ -1024,6 +1026,26 @@ class Handler(BaseHTTPRequestHandler):
                 res = {"enabled": True, "events": [], "error": str(e)[:200]}
             res["sync"] = SYNC.status
             return self._send(200, json.dumps(res, ensure_ascii=False).encode())
+        if path == "/api/file-preview":
+            pid, name = q.get("pid", [""])[0], q.get("name", [""])[0]
+            if pid:
+                if not PID.match(pid) or not name or os.path.basename(name) != name or name.startswith("."):
+                    return self._msg(404, "file not found")
+                p = os.path.join(FILES, pid, name)
+                if not os.path.isfile(p):
+                    return self._msg(404, "file not found")
+            else:
+                if not self._term_ok():
+                    return self._msg(403, "terminals are restricted to your Tailscale devices")
+                tid = q.get("id", [""])[0]
+                m = term.doc_path(tid, q.get("p", [""])[0], q.get("d", [])) if term.TID.match(tid) and term.find(tid) else None
+                if not m:
+                    return self._msg(404, "file not found")
+                p = m[0]
+            d = preview.extract(p)
+            if not d:
+                return self._msg(415, "No preview for this file type.")
+            return self._send(200, json.dumps(d, ensure_ascii=False).encode())
         m = re.match(r"^/api/files/([a-z0-9][a-z0-9_.-]{0,120})(?:/(.+))?$", path)
         if m:
             pid, name = m.group(1), m.group(2)
@@ -1035,9 +1057,12 @@ class Handler(BaseHTTPRequestHandler):
             if not os.path.isfile(p):
                 return self._send(404, b"{}")
             ctype = mimetypes.guess_type(p)[0] or "application/octet-stream"
+            if ctype.startswith("text/") or ctype in ("application/json", "application/xml"):
+                ctype += "; charset=utf-8"
             extra = {"X-Content-Type-Options": "nosniff"}
-            if ctype in INLINE:
+            if q.get("dl", [""])[0] == "1" or ctype.split(";")[0] in INLINE:
                 extra["Content-Disposition"] = "attachment; filename*=UTF-8''" + urllib.parse.quote(os.path.basename(p))
+            if ctype.split(";")[0] in INLINE:
                 extra["Content-Security-Policy"] = "sandbox"
             if os.path.getsize(p) > 2 * 1024 * 1024:
                 return self._stream(p, ctype, extra)

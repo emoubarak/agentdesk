@@ -691,11 +691,16 @@ body.side-off main.tmall{padding:0}
 .cmed{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}.cmed .mf{margin:0;position:relative;max-width:100%}
 .cmed img,.cmed video{display:block;max-width:min(100%,560px);max-height:440px;border-radius:var(--r);background:var(--th-code-bg);box-shadow:0 0 0 1px var(--th-line2)}
 .cmed.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;width:100%}
-.cmed.grid .mf.i{display:flex;flex-direction:column;border-radius:var(--r-s);overflow:hidden;background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line2)}
-.cmed.grid .mf.i>a:first-child{display:flex;flex-direction:column;text-decoration:none;color:inherit}
+.cmed.row{display:flex;flex-wrap:nowrap;gap:8px;width:100%;align-items:flex-start}
+.cmed.grid .mf.i,.cmed.row .mf.i{display:flex;flex-direction:column;min-width:0;border-radius:var(--r-s);overflow:hidden;background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line2)}
+.cmed.row.n2 .mf.i{flex:1 1 0;max-width:calc(50% - 4px)}
+.cmed.row.n3 .mf.i{flex:1 1 0;max-width:calc(33.333% - 6px)}
+.cmed.grid .mf.i>a:first-child,.cmed.row .mf.i>a:first-child{display:flex;flex-direction:column;text-decoration:none;color:inherit;flex:1}
 .cmed.grid .mf.i img{width:100%;height:108px;max-width:none;max-height:none;object-fit:cover;border-radius:0;box-shadow:none}
-.cmed.grid .mf.i figcaption{font-size:12px;line-height:1.35;color:var(--th-fg2);padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cmed.grid .mdl{top:5px;right:5px;width:26px;height:26px}
+.cmed.row .mf.i img{width:100%;height:170px;max-width:none;max-height:none;object-fit:contain;border-radius:0;box-shadow:none}
+.cmed.row.n3 .mf.i img{height:140px}
+.cmed.grid .mf.i figcaption,.cmed.row .mf.i figcaption{font-size:12px;line-height:1.35;color:var(--th-fg2);padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmed.grid .mdl,.cmed.row .mdl{top:5px;right:5px;width:26px;height:26px}
 .cmed .mf.a{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:var(--r);background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line2);width:min(100%,440px);box-sizing:border-box}
 .cmed .mf.a figcaption{flex:1 0 100%;font-size:12.5px;font-weight:500;color:var(--th-fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:34px}
 .cmed audio{flex:1;min-width:0;height:36px}
@@ -3005,18 +3010,50 @@ const fLabel=p=>{const e=fExt(p);return (e||"file").toUpperCase().slice(0,5)};
 const isMedia=p=>["image","video","audio"].includes(fKind(p));
 const fURL=(id,p,dirs=[])=>{const dd=!/^[~\/]/.test(String(p||""))?dirs||[]:[],dq=dd.map(d=>"&d="+encodeURIComponent(d)).join("");return (isMedia(p)?"/api/term/media":"/api/term/file")+`?id=${encodeURIComponent(id)}&p=${encodeURIComponent(p)}${dq}`};
 const fDlURL=(id,p,dirs=[])=>fURL(id,p,dirs)+(isMedia(p)?"":"&dl=1");
-function mediaFig(id,p,dirs=[],grid=false){
+function mediaFig(id,p,dirs=[],compact=false){
   const k=fKind(p),u=fURL(id,p,dirs),n=esc(fBase(p));
   const dl=`<a class="mdl" href="${fDlURL(id,p,dirs)}" download="${n}" aria-label="Download ${n}" title="Download ${n}">${si("dl")}</a>`;
   if(k==="audio")return `<figure class="mf a"><figcaption title="${esc(p)}">${n}</figcaption><audio src="${u}" controls preload="metadata"></audio>${dl}</figure>`;
-  const cap=grid?`<figcaption title="${esc(p)}">${n}</figcaption>`:"";
+  const cap=compact?`<figcaption title="${esc(p)}">${n}</figcaption>`:"";
   const el=k==="image"?`<a href="${u}" target="_blank" rel="noopener" title="${n}" data-fopen data-id="${esc(id)}" data-p="${esc(p)}" data-d="${esc(J(/^[~\/]/.test(String(p||""))?[]:dirs||[]))}" data-name="${n}"><img src="${u}" alt="${n}" loading="lazy">${cap}</a>`:`<video src="${u}" controls preload="metadata" playsinline title="${n}"></video>`;
   return `<figure class="mf ${k==="image"?"i":"v"}">${el}${dl}</figure>`}
 function fCard(id,p,dirs=[],name=""){
   const k=fKind(p),n=name||fBase(p),dd=/^[~\/]/.test(String(p||""))?[]:dirs||[];
   return `<button type="button" class="fcard k-${k}" data-fopen data-id="${esc(id)}" data-p="${esc(p)}" data-d="${esc(J(dd))}" data-name="${esc(n)}" title="${esc(p)}"><span class="fic">${si(fIcon(k))}</span><span class="ftx"><b class="fnm">${esc(n)}</b><span class="fmeta">${esc(fLabel(p))}</span></span></button>`}
 function fileHtml(c,paths,dirs=[]){const l=[...new Set(paths||[])];if(!l.length)return"";return `<div class="fstack">${l.map(p=>fCard(c.id,p,dirs)).join("")}</div>`}
-function mediaHtml(c,paths,dirs=[]){paths=mediaPick(paths);if(!paths.length)return"";const grid=paths.length>3&&paths.every(p=>fKind(p)==="image");return `<div class="cmed${grid?" grid":""}">${paths.map(p=>mediaFig(c.id,p,dirs,grid)).join("")}</div>`}
+function mediaFit(box){
+  if(!box||!box.classList.contains("cmed"))return;
+  const figs=[...box.querySelectorAll(":scope>figure.mf")],imgs=figs.length&&figs.every(f=>f.classList.contains("i"));
+  if(!imgs||figs.length<2){box.classList.remove("grid","row","n2","n3");
+    figs.forEach(f=>f.querySelector("figcaption")?.remove());return}
+  const grid=figs.length>3;
+  box.classList.toggle("grid",grid);box.classList.toggle("row",!grid);
+  box.classList.toggle("n2",!grid&&figs.length===2);box.classList.toggle("n3",!grid&&figs.length===3);
+  figs.forEach(f=>{if(f.querySelector("figcaption"))return;const a=f.querySelector("a[data-fopen]"),n=a?.querySelector("img")?.alt;
+    if(a&&n){const c=document.createElement("figcaption");c.title=a.dataset.p||n;c.textContent=n;a.append(c)}});
+}
+const MSHA=new Map();
+function mediaSha(cid,p,dirs=[]){
+  const k=cid+"\0"+p+"\0"+dirs.join("\0");
+  if(!MSHA.has(k))MSHA.set(k,fetch("/api/term/media?id="+encodeURIComponent(cid)+"&p="+encodeURIComponent(p)+(dirs.length?dirs.map(d=>"&d="+encodeURIComponent(d)).join(""):"")+"&meta=1",{cache:"no-store"})
+    .then(r=>r.ok?r.json():null).then(d=>d&&d.sha||"").catch(()=>""));
+  return MSHA.get(k);
+}
+function mediaDedup(box){
+  if(!box||!box.classList.contains("cmed"))return;
+  const figs=[...box.querySelectorAll(":scope>figure.mf.i")];
+  if(figs.length<2||figs.length!==box.querySelectorAll(":scope>figure.mf").length)return;
+  const cid=box.closest(".tchat")?.dataset.cid||FP.id;if(!cid)return;
+  Promise.all(figs.map(f=>{const a=f.querySelector("a[data-fopen]");let d=[];try{d=JSON.parse(a?.dataset.d||"[]")}catch{}
+    return a?mediaSha(cid,a.dataset.p||"",d):Promise.resolve("")})).then(shas=>{
+    if(!box.isConnected)return;
+    const seen=new Set();let drop=false;
+    figs.forEach((f,i)=>{const s=shas[i];if(!s)return;if(seen.has(s)){f.remove();drop=true}else seen.add(s)});
+    if(drop)mediaFit(box);
+  });
+}
+function mediaHtml(c,paths,dirs=[]){paths=mediaPick(paths);if(!paths.length)return"";const allImg=paths.every(p=>fKind(p)==="image"),grid=paths.length>3&&allImg,row=allImg&&paths.length>1&&!grid;
+  return `<div class="cmed${grid?" grid":row?" row n"+paths.length:""}">${paths.map(p=>mediaFig(c.id,p,dirs,grid||row)).join("")}</div>`}
 function userFiles(t,imgs,id){
   const ext=Object.keys(FKIND).sort((a,b)=>b.length-a.length).join("|");
   const abs=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:~|/)[\\w.@%+~/\\-]*\\.(?:"+ext+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
@@ -3271,7 +3308,7 @@ function linkDocs(t,skip=[]){
 }
 function mediaDrop(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a")&&!x.dataset.fin)x.querySelector(":scope>.cmed")?.remove()}
 function turnEnd(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a"))x.dataset.fin="1"}
-document.addEventListener("error",e=>{const f=e.target?.closest?.(".cmed .mf, .bimgs a");if(!f)return;const b=f.parentElement;f.remove();if(!b.children.length)b.remove()},true);
+document.addEventListener("error",e=>{const f=e.target?.closest?.(".cmed .mf, .bimgs a");if(!f)return;const b=f.parentElement;f.remove();if(!b.children.length)b.remove();else if(b.classList.contains("cmed"))mediaFit(b)},true);
 function chatResult(c,it,r){r.querySelector(".tst").className="tst"+(it.error?" ko":"");
   if(it.text)r.querySelector(".tb").insertAdjacentHTML("beforeend",`<pre class="${it.error?"ko":""}">${esc(it.text)}</pre>`)}
 function chatRender(c,items){
@@ -3301,7 +3338,7 @@ function chatRender(c,items){
       h=`<div class="cm s"><span title="${esc(it.text)}">${esc(it.text)}</span></div>`;
       if(it.text==="Interrupted")c.msgs.querySelectorAll(".act .tst.run").forEach(x=>{x.className="tst off";touched.add(x.closest(".acts"))})}
     if(h){c.msgs.insertAdjacentHTML("beforeend",h);
-      if(it.role==="assistant"){const el=c.msgs.lastElementChild;el.dataset.md=raw;scrubMedia(el,mediaScan(raw))}}}
+      if(it.role==="assistant"){const el=c.msgs.lastElementChild;el.dataset.md=raw;scrubMedia(el,mediaScan(raw));mediaDedup(el.querySelector(".cmed"))}}}
   touched.forEach(g=>g&&actSum(g))}
 function chatCopies(c){
   c.msgs.querySelectorAll(":scope>.cmc").forEach(x=>x.remove());

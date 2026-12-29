@@ -1526,6 +1526,16 @@ class Medias(unittest.TestCase):
             self.assertEqual(term.media_path("t1", "cam-topdown.png", [d]), (os.path.join(deep, "cam-topdown.png"), "image/png"))
             self.assertEqual(term.media_path("t1", "cam-topdown.png", [os.path.join(d, "c.png")]), (os.path.join(deep, "cam-topdown.png"), "image/png"))
 
+    def test_hash(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        a, b, c = (os.path.join(d, n) for n in ("a.png", "b.png", "c.png"))
+        open(a, "wb").write(b"same")
+        open(b, "wb").write(b"same")
+        open(c, "wb").write(b"other")
+        self.assertEqual(term.media_sha(a), term.media_sha(b))
+        self.assertNotEqual(term.media_sha(a), term.media_sha(c))
+
     def test_documents(self):
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d)
