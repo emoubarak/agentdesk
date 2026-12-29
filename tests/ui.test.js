@@ -1193,6 +1193,26 @@ test("Pickers: menu opens, mouse pick, keyboard pick, row status picker", async 
 });
 
 
+test("Pickers inside a modal: the options menu opens inside the dialog", async () => {
+  const p = page();
+  await p.settle(); await p.settle();
+  p.w.eval("openRepoDlg()");
+  const dlg = p.d.querySelector("#rDlg");
+  assert.ok(dlg.open, "new repository dialog opens");
+  const pick = dlg.querySelector('[data-pick="rVis"]');
+  const click = el => el.dispatchEvent(new p.w.MouseEvent("click", { bubbles: true, cancelable: true }));
+  click(pick);
+  const menu = p.d.querySelector("#pickMenu");
+  assert.ok(menu, "the picker menu opens");
+  assert.strictEqual(menu.parentElement, dlg, "the menu lives in the dialog, above the top-layer modal");
+  const pub = [...menu.querySelectorAll(".popt")].find(o => /Public/.test(o.textContent));
+  click(pub);
+  await p.settle();
+  assert.strictEqual(pick.value, "", "choosing Public updates the picker");
+  assert.strictEqual(p.d.querySelector("#pickMenu"), null, "menu closes after a pick");
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Chat files: attachments in a message, document cards, preview dialog, sending a file", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
   await p.settle(); await p.settle();

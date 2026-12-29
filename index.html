@@ -1580,7 +1580,9 @@ function openPick(el){const id=el.dataset.pick,st=PK.get(id);if(!st||el.disabled
   const m=document.createElement("div");m.id="pickMenu";m.setAttribute("role","listbox");m.tabIndex=-1;
   m.innerHTML=st.opts.map((o,i)=>{const p=i?st.opts[i-1]:null;const g=o.g&&(!p||p.g!==o.g)?`<p class="pgrp">${esc(o.g)}</p>`:"";
     return `${g}<button type="button" class="popt" role="option" data-i="${i}" aria-selected="${o.v===st.v}"${o.d?" disabled":""}${o.title?` title="${esc(o.title)}"`:""}>${o.dot!==undefined?`<span class="pdot ${esc(o.dot)}"></span>`:""}<span class="ptxt">${esc(o.l)}</span></button>`}).join("")||'<p class="pempty">No option</p>';
-  document.body.append(m);pkMenu=m;
+  const host=el.closest("dialog[open]")||document.body;
+  if(host.tagName==="DIALOG"&&!host._pkClose){host._pkClose=1;host.addEventListener("close",pkCloseMenu)}
+  host.append(m);pkMenu=m;
   const r=el.getBoundingClientRect();m.style.minWidth=Math.min(Math.max(r.width,170),innerWidth-16)+"px";
   pkHot=st.opts.findIndex(o=>!o.d&&o.v===st.v);if(pkHot<0)pkHot=st.opts.findIndex(o=>!o.d);
   pkHotPaint();pkPosition();m.focus({preventScroll:true});
