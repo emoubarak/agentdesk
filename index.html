@@ -783,7 +783,7 @@ button.snow:disabled{opacity:.5}
 .tchat .csend .sq{width:11px;height:11px;border-radius:2px;background:currentColor}
 .tchat .cdown{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(var(--cinh,70px) + 18px);width:34px;height:34px;min-height:34px;border-radius:50%;background:var(--th-down-bg);color:var(--th-fg);display:grid;place-items:center;padding:0;box-shadow:var(--th-down-sh);border:0}
 .tchat .cmc{display:flex;align-items:center;gap:6px;margin-top:-8px;padding:4px 9px 4px 7px;border-radius:7px;font-size:12px;font-weight:500;color:var(--th-mut);background:none;border:0;min-height:28px;transition:color .15s,background .15s}
-.tchat .msgs>.cmc{width:auto;align-self:flex-start;margin-left:0;margin-right:auto}
+.tchat .msgs>.cmc{width:auto;align-self:flex-start;margin-left:max(0px,calc((100% - var(--cw))/2));margin-right:auto}
 .tchat .cmc svg.i{width:13px;height:13px}.tchat .cmc.ok{color:var(--th-ok)}
 @media(hover:hover) and (pointer:fine){.tchat .cmc:hover{background:var(--th-tint);color:var(--th-fg)}}
 .tchat .cdown[hidden]{display:none}
