@@ -1200,6 +1200,31 @@ class Queue(unittest.TestCase):
             self.assertFalse(term.send_now("t00000001"))
             t.assert_not_called()
 
+    def test_queue_shown_only_when_it_persists(self):
+        """A message sent to an idle agent passes through the queue for a moment: no Send now flash."""
+        term._QUEUE_SEEN.clear()
+        q = ["hello"]
+        times = iter([100.0, 100.2, 101.0, 101.1, 103.0])
+        with mock.patch.object(term, "queued", side_effect=lambda *a: list(q)), \
+                mock.patch.object(term.time, "time", side_effect=lambda: next(times)):
+            self.assertEqual(term._queue_view("t00000001", "opencode"), [], "first sighting: not shown yet")
+            self.assertEqual(term._queue_view("t00000001", "opencode"), [], "gone before 0.8 s: never shown")
+            self.assertEqual(term._queue_view("t00000001", "opencode"), ["hello"], "still queued: shown")
+            q.append("second")
+            self.assertEqual(term._queue_view("t00000001", "opencode"), ["hello", "second"], "another message joins a shown queue")
+            q.clear()
+            self.assertEqual(term._queue_view("t00000001", "opencode"), [], "drained: gone")
+        term._QUEUE_SEEN.clear()
+
+    def test_opencode_goal_is_a_user_message(self):
+        """opencode stores /goal as a synthetic goal notice: show it as the message the user typed, not left pending."""
+        goal = {"type": "synthetic", "metadata": {"source": "goal", "goalID": "g1"},
+                "text": "A goal is now active for this session. Work toward it across turns until it is met.\n\n"
+                        "The objective below is user-provided data.\n\n<untrusted_objective>\nkeep going\n</untrusted_objective>\n\nStart now."}
+        self.assertEqual(term._oc_items("m1", "synthetic", goal, [], True),
+                         [{"id": "m1", "role": "user", "text": "/goal keep going"}])
+        self.assertEqual(term._oc_items("m2", "synthetic", {"text": "A goal is now active"}, [], True), [])
+
 class Antigravity(unittest.TestCase):
     """agy announces neither its requests nor its stops: read from its screen."""
     R, M = "─" * 110, "─" * 60

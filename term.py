@@ -1256,6 +1256,9 @@ def _oc_items(mid, typ, d, parts, closed):
         return [{"id": mid, "role": "system", "text": "Conversation summarized to free up space"}] if d.get("status") == "completed" else []
     if typ == "synthetic" and isinstance(d.get("metadata"), dict) and d["metadata"].get("source") == "subagent":
         return [{"id": mid, "role": "system", "text": "Sub-agent finished"}]
+    if typ == "synthetic" and isinstance(d.get("metadata"), dict) and d["metadata"].get("source") == "goal":
+        m = re.search(r"<untrusted_objective>\s*(.*?)\s*</untrusted_objective>", str(t or ""), re.S)
+        return [{"id": mid, "role": "user", "text": _cut("/goal " + m.group(1), 60000)}] if m else []
     if typ == "model-switched":
         return [{"id": mid, "role": "system", "text": "Model: " + str((d.get("model") or {}).get("id", ""))}]
     if typ == "shell":
@@ -2231,8 +2234,28 @@ def queued(tid, who):
     return []
 
 
+_QUEUE_SEEN = {}
+
+
 def _queue_view(tid, who):
-    return [x[:200] for x in queued(tid, who)[:20]]
+    """Queued messages shown in the page, once still queued on a later reading: a message just sent to an idle agent
+    goes through the queue for a moment and must not flash "Send now"."""
+    q = [x[:200] for x in queued(tid, who)[:20]]
+    if not q:
+        _QUEUE_SEEN.pop(tid, None)
+        return []
+    now = time.time()
+    prev, since, shown = _QUEUE_SEEN.get(tid, (None, now, False))
+    if shown and q[:len(prev)] == prev:
+        _QUEUE_SEEN[tid] = (q, now, True)
+        return q
+    if prev == q:
+        if now - since >= 0.8:
+            _QUEUE_SEEN[tid] = (q, since, True)
+            return q
+        return []
+    _QUEUE_SEEN[tid] = (q, now, False)
+    return []
 
 
 def send_now(tid):
