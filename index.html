@@ -3363,7 +3363,7 @@ function paintTerm(force){if(!ready)return;renderSide();updateTitle();if($("#tSh
     if(f)$(`#tbar [data-tsel="${f}"]`)?.focus();tshow(k)}
   if(cur.startsWith("r:")&&$('[data-rtab="term"]'))$('[data-rtab="term"]').innerHTML=termTabLabel(cur.slice(2))}
 const tfocus=id=>{if(!matchMedia("(pointer:coarse)").matches)TM.get(id)?.term.focus()};
-function openTerm(repo,id){if(repo===TERM_HOME||isPhone()){if(id)termSel[""]=id;go("@term");return requestAnimationFrame(()=>tfocus(id))}
+function openTerm(repo,id){if(repo===TERM_HOME||isPhone()||cur==="@term"){if(id)termSel[""]=id;go("@term");return requestAnimationFrame(()=>tfocus(id))}
   repoTab[repo]="term";if(id)termSel[repo]=id;if(cur==="r:"+repo)render();else go("r:"+repo);requestAnimationFrame(()=>tfocus(termSel[repo]))}
 async function askNotif(){if(window.isSecureContext&&"Notification" in window&&Notification.permission==="default")try{await Notification.requestPermission();here(false)}catch{}}
 const UPD={tag:"",act:Date.now(),want:false};
