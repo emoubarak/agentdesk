@@ -1566,6 +1566,21 @@ class Medias(unittest.TestCase):
         self.assertEqual(term.file_kind("page.html"), "text")
         self.assertEqual(term.file_kind("a.zip"), "archive")
 
+    def test_relative_search_not_starved_by_large_folder(self):
+        """A big first folder (repo root) must not use up the search budget before the other cited folders are tried."""
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        cwd = os.path.join(d, "repo")
+        for i in range(220):
+            os.makedirs(os.path.join(cwd, f"sub{i:03d}"))
+        cited = os.path.join(d, "skills")
+        deep = os.path.join(cited, "site-vitrine", "references")
+        os.makedirs(deep)
+        target = os.path.join(deep, "consignes.md")
+        open(target, "w").close()
+        with mock.patch.object(term, "tmux", return_value=subprocess.CompletedProcess([], 0, cwd + "\t" + cwd + "\n", "")):
+            self.assertEqual(term.doc_path("t1", "consignes.md", [cited])[0], target)
+
     def test_folder_listing(self):
         """A folder cited in the answer lists its previewable files: sorted, direct children, hidden and junk skipped."""
         d = tempfile.mkdtemp()

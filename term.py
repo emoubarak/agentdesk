@@ -1508,45 +1508,47 @@ def _chat_file(tid, p, dirs, table):
         if os.path.isfile(c) and table.get(c.rsplit(".", 1)[-1].lower()) == ct:
             return c, ct
     if not os.path.isabs(raw) and not raw.startswith("..") and bases:
-        # Bounded shallow search under cited folders for bare/relative filenames in subdirectories.
+        # Bounded shallow search under cited folders for bare/relative filenames in subdirectories. Each base gets
+        # its own budget so a large first folder (a repo root) cannot starve the other cited folders.
         from collections import deque
-        seen = set()
-        q = deque()
-        for d in bases:
-            if not d or _chat_broad(d):
+        total = 0
+        for base in bases:
+            if not base or _chat_broad(base) or total >= 600:
                 continue
-            if host == REMOTE_ID and d.startswith(REMOTE_MOUNT) and not remote_ok():
+            if host == REMOTE_ID and base.startswith(REMOTE_MOUNT) and not remote_ok():
                 continue
-            if os.path.isdir(d) and d not in seen:
-                seen.add(d)
-                q.append((d, 0))
-        visited = 0
-        while q and visited < 200:
-            cur, depth = q.popleft()
-            if depth >= 3:
+            if not os.path.isdir(base):
                 continue
-            try:
-                entries = sorted(os.scandir(cur), key=lambda e: e.name)
-            except OSError:
-                continue
-            for ent in entries:
-                if ent.name.startswith(".") or ent.name in _CHAT_SKIP:
+            seen = {base}
+            q = deque([(base, 0)])
+            visited = 0
+            while q and visited < 120 and total < 600:
+                cur, depth = q.popleft()
+                if depth >= 3:
                     continue
                 try:
-                    if not ent.is_dir(follow_symlinks=False):
-                        continue
+                    entries = sorted(os.scandir(cur), key=lambda e: e.name)
                 except OSError:
                     continue
-                sub = ent.path
-                if sub in seen:
-                    continue
-                seen.add(sub)
-                visited += 1
-                cand = os.path.realpath(os.path.join(sub, raw))
-                if os.path.isfile(cand) and table.get(cand.rsplit(".", 1)[-1].lower()) == ct:
-                    return cand, ct
-                if depth + 1 < 3 and visited < 200:
-                    q.append((sub, depth + 1))
+                for ent in entries:
+                    if ent.name.startswith(".") or ent.name in _CHAT_SKIP:
+                        continue
+                    try:
+                        if not ent.is_dir(follow_symlinks=False):
+                            continue
+                    except OSError:
+                        continue
+                    sub = ent.path
+                    if sub in seen:
+                        continue
+                    seen.add(sub)
+                    visited += 1
+                    total += 1
+                    cand = os.path.realpath(os.path.join(sub, raw))
+                    if os.path.isfile(cand) and table.get(cand.rsplit(".", 1)[-1].lower()) == ct:
+                        return cand, ct
+                    if depth + 1 < 3 and visited < 120 and total < 600:
+                        q.append((sub, depth + 1))
     return None
 
 
