@@ -37,7 +37,7 @@ Running multiple coding agents across dozens of repositories means juggling brow
 Try the live demo on synthetic data in 10 seconds (no token required):
 
 ```sh
-git clone https://github.com/emoubarak/agentdesk && cd agentdesk
+git clone https://github.com/mahdidaemon/agentdesk && cd agentdesk
 python3 demo/run.py
 # Demo: http://127.0.0.1:8765  (Ctrl+C stops it)
 ```
@@ -59,14 +59,14 @@ DASH_LOCAL_TERMINALS=1 python3 server.py    # http://127.0.0.1:8420
 | **Multi-org Issues** | All open issues across accounts and orgs in list or board views, with priority, due dates, sticky filter sidebar, and fast keyboard search (`/`). |
 | **Persistent Terminals** | WebSocket-relayed `xterm.js` sessions backed by `tmux` in their own systemd scope, plus optional remote machine terminals over SSH. Each repository shows its own icon (its favicon or app icon when the clone has one, else a matching drawn icon) in terminal tabs and the project list, configurable in Settings. |
 | **Chat View & Hooks** | Live conversation view with file attachments (images, video, audio, PDF, Markdown, code) and an in-page preview (the default display for produced files), plus status dots (`working`, `waiting`, `done`) for any CLI agent via simple hook scripts ([docs/instance.md](docs/instance.md#agent-status-hooks)). Files produced by an agent stay in the page preview: in dashboard terminals, the `termbin/ouvre-dossier` wrapper (first in `PATH`) makes automatic calls from configured agent program names (including `DASH_PROGRAMS` overrides) print the path instead of opening the file on the viewing machine. Calls typed by hand still open it; an agent can open explicitly with the wrapper's own `--ouvrir` flag (stripped before the real tool). Agents launched outside dashboard terminals are not covered. |
-| **Agent Loop (`#loop`)** | Dedicated tab for [issue-triage](https://github.com/emoubarak/issue-triage): active PRs with cloud review verdicts, blocked-ticket retry, per-repo `auto-merge` / `pr-only` / `off` modes, model fallback chains, and headless repair logs. |
+| **Agent Loop (`#loop`)** | Dedicated tab for [issue-triage](https://github.com/mahdidaemon/issue-triage): active PRs with cloud review verdicts, blocked-ticket retry, per-repo `auto-merge` / `pr-only` / `off` modes, model fallback chains, and headless repair logs. |
 | **CalDAV Calendar** | Day, week, month, and 6-month views synced with any CalDAV server (tested with Radicale), showing issue due dates alongside events. |
 | **Mobile-First Controls** | Responsive layout with a virtual key bar, image paste, and optional speech-to-text dictation (`DASH_STT`). |
 | **Voice Control (optional)** | Talk button: hands-free voice over a realtime model (Qwen Omni Realtime) to list, read, read the chat, answer, interrupt, rename, move or close terminals, send instructions, open a terminal locally or on the remote machine (opencode, claude, agy or shell) with a chosen harness and model, get spoken announcements when an agent finishes or waits, navigate issues and calendar, and remember durable rules by voice (`DASH_TALK_*`). |
 
 ## Agent Loop
 
-When paired with [issue-triage](https://github.com/emoubarak/issue-triage) (optional), the `#loop` tab becomes your autonomous PR dashboard:
+When paired with [issue-triage](https://github.com/mahdidaemon/issue-triage) (optional), the `#loop` tab becomes your autonomous PR dashboard:
 
 - **Activity**: open agent PRs with CI state and review verdict, external PR security reviews, ready queue, and one-click `Retry` on blocked tickets.
 - **Projects**: toggle repos on/off, choose `auto-merge`, `pr-only` (staging/manual release), or `off`, set target base branches, and see detected capabilities (`Graph`, `UI`, `Browser`).
@@ -88,7 +88,7 @@ A terminal is a shell on the host. By default, AgentDesk binds to loopback and r
 - **One Python process** (zero pip dependencies) and **one HTML file** (zero build step).
 - **Hand-written WebSocket relay** so terminals share the page's origin and access checks.
 - **SWR caching** for GitHub GraphQL and loop status so switching tabs stays instant.
-- **Optional integrations** (off by default): [issue-triage](https://github.com/emoubarak/issue-triage), [browsie](https://github.com/emoubarak/browsie), [routines](https://github.com/emoubarak/routines), remote SSH host, and local STT. See [docs/instance.md](docs/instance.md).
+- **Optional integrations** (off by default): [issue-triage](https://github.com/mahdidaemon/issue-triage), [browsie](https://github.com/mahdidaemon/browsie), [routines](https://github.com/mahdidaemon/routines), remote SSH host, and local STT. See [docs/instance.md](docs/instance.md).
 
 ## Tests
 

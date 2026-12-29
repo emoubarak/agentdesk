@@ -98,7 +98,7 @@ Settings → Project icons edits them. The clone is rescanned at most every two 
   `fail`, `interrupt`, `timeout` or `limit`.
 - `DASH_ROUTINES_ALIASES`: `source=expected,...`, for a scheduler that names fields or statuses
   differently.
-- [browsie](https://github.com/emoubarak/browsie): list instances in `DASH_AGENTS`
+- [browsie](https://github.com/mahdidaemon/browsie): list instances in `DASH_AGENTS`
   (default `~/.config/agentdesk/agents.json`): `{"instances": [{"key", "label", "dir"}]}`.
   `DASH_AGENTS_LINKS` keeps the issue to task links, `DASH_RESULT_MARKS` older result headers.
 - `DASH_HUB_ORIGIN`: origin of a page that embeds the dashboard in an iframe and sends it a theme.
