@@ -1821,6 +1821,7 @@ function toggleSide(off,focus=true){
   if(o)closeNav();
   if(focus){(o?$("#sideShow"):$("#sideBtn"))?.focus({preventScroll:true})}
 }
+function clearRepoSearch(){if(!rQ&&!$("#rq").value)return;rQ="";$("#rq").value="";renderSide()}
 $("#rq").oninput=e=>{rQ=e.target.value;renderSide()};
 $("#rq").onkeydown=e=>{e.stopPropagation();
   if(e.key==="Escape"&&rQ){e.preventDefault();rQ=e.target.value="";renderSide()}
@@ -1982,14 +1983,14 @@ function boardAll(){
 function freshLbl(){const e=$("#fresh");if(e)e.textContent=gh?.at?"Updated "+ago(gh.at):""}
 setInterval(freshLbl,15000);
 async function localAct(b,extra){
-  const a=b.dataset.loc,repo=b.dataset.repo,t=b.innerHTML;if(a==="terminal"&&isPhone()){closeNav();return newTerm("shell",b,repo)}
+  const a=b.dataset.loc,repo=b.dataset.repo,t=b.innerHTML;if(a==="terminal"&&isPhone()){closeNav();const ok=await newTerm("shell",b,repo);if(ok)clearRepoSearch();return}
   b.disabled=true;if(a==="clone")b.style.opacity=.4;
   try{
     if(a==="terminal"||a==="claude"){
       askNotif();const k=a==="terminal"?"shell":CFG.agent;const r=await tpost("new",{repo,kind:k,...extra});tClaimNew.add(r.id);
       if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind:k,created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false}];
       if($("#iDlg").open)$("#iDlg").close();
-      if(a==="terminal"){termSel[""]=r.id;go("@term");requestAnimationFrame(()=>tfocus(r.id))}else openTerm(repo,r.id);return}
+      if(a==="terminal"){clearRepoSearch();termSel[""]=r.id;go("@term");requestAnimationFrame(()=>tfocus(r.id))}else openTerm(repo,r.id);return}
     const r=await fetch("/api/local/"+a,{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J({repo,...extra})}),d=await r.json();
     if(!r.ok)throw new Error(d.message||"error");
     if(a==="clone"){toast(d.message==="already cloned"?"Already cloned.":"Cloned into "+d.message);await loadGH(true)}
