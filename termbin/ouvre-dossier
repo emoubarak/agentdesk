@@ -1,0 +1,43 @@
+#!/bin/sh
+# Files produced by an agent are previewed in the Chat view: an agent calling `ouvre-dossier <file>` must not
+# open it automatically on the Surface. Explicit `--ouvrir` (or a call typed by hand in the shell) still opens it.
+self=$0
+dir=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd -P) || exit 127
+
+agent=0
+p=$(awk '{sub(/^.*\) /, ""); print $2}' "/proc/$$/stat" 2>/dev/null || true)
+i=0
+while [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null && [ "$i" -lt 32 ]; do
+  c=$(cat "/proc/$p/comm" 2>/dev/null || true)
+  case "$c" in
+    claude|opencode|agy|pi) agent=1; break ;;
+    tmux|screen|systemd|init|sshd|ssh|opencode-pty) break ;;
+  esac
+  p=$(awk '{sub(/^.*\) /, ""); print $2}' "/proc/$p/stat" 2>/dev/null || true)
+  i=$((i + 1))
+done
+
+explicit=0
+for a in "$@"; do
+  [ "$a" = "--ouvrir" ] && explicit=1
+done
+
+if [ "$agent" = 1 ] && [ "$explicit" = 0 ]; then
+  printf '%s\n' "$@"
+  exit 0
+fi
+
+oldifs=$IFS
+IFS=:
+for d in $PATH; do
+  [ -n "$d" ] || d=.
+  rd=$(CDPATH= cd -- "$d" 2>/dev/null && pwd -P) || continue
+  [ "$rd" = "$dir" ] && continue
+  if [ -x "$d/ouvre-dossier" ] && [ ! -d "$d/ouvre-dossier" ]; then
+    IFS=$oldifs
+    exec "$d/ouvre-dossier" "$@"
+  fi
+done
+IFS=$oldifs
+echo "ouvre-dossier: not found outside the dashboard wrapper" >&2
+exit 127

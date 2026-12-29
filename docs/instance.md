@@ -47,6 +47,10 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | `DASH_SKILL_SUMMARIES` | | JSON file of skill summaries for the "/" menu |
 | `DASH_USAGE` | off | show Antigravity plan usage in the sidebar |
 
+Files produced by an agent are previewed in the Chat view. In dashboard terminals, the `termbin/ouvre-dossier`
+wrapper lets an agent's automatic `ouvre-dossier <file>` call print the path instead of opening the file on the
+viewing machine; `ouvre-dossier --ouvrir <file>` and calls typed by hand still open it.
+
 ### Second machine (optional)
 
 `DASH_REMOTE_HOST` (ssh host), `DASH_REMOTE_ID` (stored with each terminal), `DASH_REMOTE_LABEL`,
