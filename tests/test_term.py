@@ -877,6 +877,18 @@ class AgentChain(unittest.TestCase):
         cmd = create.call_args.args[4]
         self.assertEqual(cmd[cmd.index("--model") + 1], "explicit-model")
 
+    def test_opencode_task_opens_interactive_mini(self):
+        """term.py opencode must stay interactive (agent in the foreground, ready to reply in Chat view), not run once."""
+        d = tempfile.mkdtemp(prefix="chain-")
+        with mock.patch.object(term, "create", return_value="topencode0001") as create:
+            self.assertEqual(term.opencode_task(d, "fix it", "fix x", "model-1"), "topencode0001")
+        kind, cmd = create.call_args.args[2], create.call_args.args[4]
+        self.assertEqual(kind, "opencode")
+        self.assertEqual(cmd[1:], ["mini", "--standalone", "-m", "model-1", "--prompt", "fix it"])
+        with mock.patch.object(term, "create", return_value="topencode0002") as create:
+            term.opencode_task(d, "", "", "")
+        self.assertEqual(create.call_args.args[4][1:], ["mini", "--standalone"], "no prompt: ready to use, no invented instruction")
+
 
 class LimitScriptContract(unittest.TestCase):
     """What term.py asks of DASH_LIMIT_SCRIPT and returns from it."""

@@ -1405,31 +1405,34 @@ def chat_agent(tid, pid="", kind=""):
     return own if own in notes else max(notes, key=notes.get)
 
 
-MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif", "avif": "image/avif",
+MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif", "avif": "image/avif", "bmp": "image/bmp",
          "mp4": "video/mp4", "m4v": "video/mp4", "webm": "video/webm", "mov": "video/quicktime",
          "mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/ogg", "m4a": "audio/mp4",
          "flac": "audio/flac", "aac": "audio/aac"}
 
 
-DOCS = {"pdf": "application/pdf", "md": "text/plain", "markdown": "text/plain", "txt": "text/plain", "log": "text/plain",
-        "csv": "text/csv", "tsv": "text/tab-separated-values", "json": "application/json",
-        "yaml": "text/plain", "yml": "text/plain", "toml": "text/plain", "ini": "text/plain", "cfg": "text/plain", "conf": "text/plain",
-        "xml": "text/plain", "html": "text/plain", "htm": "text/plain", "svg": "text/plain",
-        "py": "text/plain", "js": "text/plain", "mjs": "text/plain", "cjs": "text/plain", "ts": "text/plain", "tsx": "text/plain", "jsx": "text/plain",
-        "rs": "text/plain", "go": "text/plain", "java": "text/plain", "c": "text/plain", "h": "text/plain", "cpp": "text/plain",
-        "sh": "text/plain", "sql": "text/plain", "css": "text/plain",
+TEXT = ("txt log csv tsv json jsonc json5 ndjson ipynb yaml yml toml ini cfg conf properties env xml xsl plist html htm xhtml svg "
+        "md markdown mdx mdown mkd py pyi js mjs cjs jsx ts tsx rs go java kt kts c h cc cpp cxx hpp cs rb php swift lua pl r dart "
+        "ex exs scala clj hs ml vue svelte sh bash zsh fish ps1 bat cmd sql css scss sass less graphql gql proto tf hcl tex rst adoc "
+        "diff patch").split()
+DOCS = {"pdf": "application/pdf", **{e: "text/plain" for e in TEXT}, "csv": "text/csv", "tsv": "text/tab-separated-values",
+        "json": "application/json",
         "docx": "application/octet-stream", "xlsx": "application/octet-stream", "pptx": "application/octet-stream",
         "odt": "application/octet-stream", "ods": "application/octet-stream", "odp": "application/octet-stream",
         "zip": "application/zip", "gz": "application/gzip", "tar": "application/x-tar"}
 
 _FKINDS = (("image", ("png", "jpg", "jpeg", "webp", "gif", "avif", "bmp")), ("video", ("mp4", "m4v", "webm", "mov")),
            ("audio", ("mp3", "wav", "ogg", "oga", "opus", "m4a", "flac", "aac")), ("pdf", ("pdf",)),
-           ("markdown", ("md", "markdown")))
+           ("markdown", ("md", "markdown", "mdx", "mdown", "mkd")),
+           ("word", ("docx", "odt")), ("sheet", ("xlsx", "ods")), ("slides", ("pptx", "odp")),
+           ("archive", ("zip", "tar", "tgz", "tbz2", "txz")))
 
 
 def file_kind(path):
-    """Short kind of a file for the page: image, video, audio, pdf, markdown, text or file."""
+    """Short kind of a file for the page: image, video, audio, pdf, markdown, word, sheet, slides, archive, text or file."""
     raw = str(path or "")
+    if re.search(r"\.(?:tar\.(?:gz|bz2|xz)|tgz|tbz2|txz)$", raw, re.I):
+        return "archive"
     ext = raw.rsplit(".", 1)[-1].lower() if "." in raw.rsplit("/", 1)[-1] else ""
     for k, exts in _FKINDS:
         if ext in exts:
@@ -2860,22 +2863,22 @@ def opencode_replies(model):
 
 
 def opencode_task(d, prompt, name="", model="", auto=False):
-    """OpenCode terminal in d running the instructions once (`opencode run`, the TUI takes no model flag); the
-    terminal then falls back to a shell. `auto` is accepted for symmetry with agy_task and ignored: resume-after-limit
-    nudges only Antigravity and Claude terminals."""
+    """Interactive OpenCode terminal in d (`mini --standalone`, same as Talk's open_terminal): it stays open and keeps
+    the agent in the foreground so the user can reply in the Chat view. `opencode run` would exit to a shell.
+    `auto` is accepted for symmetry with agy_task and ignored: resume-after-limit nudges only Antigravity and Claude
+    terminals."""
     d = os.path.realpath(os.path.expanduser(d))
     if not os.path.isdir(d):
         raise RuntimeError("no such folder: " + d)
-    cmd = [shutil.which("opencode") or os.path.expanduser("~/.local/bin/opencode"), "run", "--standalone"]
-    if BYPASS:
-        cmd.append("--auto")
+    cmd = [shutil.which("opencode") or os.path.expanduser("~/.local/bin/opencode"), "mini", "--standalone"]
     if model:
         cmd += ["-m", model]
-    cmd.append(prompt)
+    if prompt:
+        cmd += ["--prompt", prompt]
     env = dict(os.environ)
     for k in ("TMUX", "TMUX_PANE", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
         env.pop(k, None)
-    tid = create(repo_of(d), d, "opencode-auto", env, cmd)
+    tid = create(repo_of(d), d, "opencode", env, cmd)
     if name:
         rename(tid, name)
     return tid
