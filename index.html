@@ -146,9 +146,10 @@ body.side-off #sideShow{display:inline-flex}
 
 /* forms and buttons */
 input,textarea,button,select{font:inherit;color:inherit;letter-spacing:inherit}
-input,textarea{width:100%;background:var(--card);border:1px solid var(--line2);border-radius:var(--r-s);padding:7px 11px;font-size:14px;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+input,textarea{width:100%;background:var(--card);border:1px solid var(--line2);border-radius:var(--r-s);padding:7px 11px;font-size:14px;outline:none;transition:border-color .15s ease,background-color .15s ease}
 input::placeholder,textarea::placeholder{color:var(--faint)}
-input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+input:not([type=checkbox]):not([type=radio]):focus,textarea:focus,input:not([type=checkbox]):not([type=radio]):focus-visible,textarea:focus-visible{outline:none;border-color:var(--muted);background:var(--cardc);box-shadow:none}
+input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px solid var(--muted);outline-offset:2px}
 button{background:var(--bg2);border:1px solid transparent;border-radius:var(--r-s);padding:6px 12px;min-height:32px;font-size:13px;font-weight:500;cursor:pointer;transition:background-color .15s ease,color .15s ease,transform .12s var(--ease);white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:active{transform:scale(.98)}
 @media(hover:hover) and (pointer:fine){button:hover{background:color-mix(in srgb,var(--bg2) 100%,var(--text) 6%)}.pri:hover{background:var(--action);filter:brightness(1.06)}button.ghost:hover{background:var(--hover);color:var(--text)}button.danger:hover{background:var(--badb);color:var(--danger)}}
@@ -169,7 +170,7 @@ main{flex:1;padding:26px 30px 40px;overflow:auto;min-width:0;container:main/inli
 /* picker (theme-matched select) */
 .pick{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;padding:0 9px 0 10px;background:var(--card);border:1px solid var(--line2);border-radius:var(--r-s);font-size:13px;font-weight:500;color:var(--text);cursor:pointer;max-width:100%;text-align:left;transition:border-color .15s ease,background-color .15s ease}
 .pick:hover{background:var(--card2)}
-.pick:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.pick:focus-visible{border-color:var(--muted);outline:none;box-shadow:none}
 .pick[disabled]{opacity:.45;cursor:default}
 .pick .pv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;display:inline-flex;align-items:center;gap:6px}
 .pick .pv:empty::before{content:" "}
@@ -178,6 +179,7 @@ main{flex:1;padding:26px 30px 40px;overflow:auto;min-width:0;container:main/inli
 .pick.block{display:flex;width:100%}
 .pick.sm{min-height:26px;padding:0 7px 0 8px;font-size:12px;background:transparent;border-color:transparent;color:var(--muted)}
 .pick.sm:hover{background:var(--bg2);color:var(--text)}
+.pick.sm:focus-visible{border-color:var(--muted);outline:none;box-shadow:none}
 .pick.sm svg.i{width:11px;height:11px}
 #pickMenu{position:fixed;z-index:320;min-width:160px;max-width:min(360px,calc(100vw - 16px));max-height:min(360px,60vh);overflow-y:auto;padding:4px;background:var(--menu);color:var(--text);border-radius:10px;box-shadow:var(--menu-sh);animation:pmIn .12s var(--ease);outline:none}
 @keyframes pmIn{from{opacity:0;transform:translateY(-3px)}}
@@ -279,6 +281,7 @@ button.tag.t-clear{color:var(--accent);padding-left:2px}
 .iss .mt select,.iss .mt .pick{}
 .iss .mt .pick.sel{min-height:22px;padding:0 4px 0 6px;font-size:12px;font-weight:500;background:transparent;border-color:transparent;color:var(--muted);gap:4px}
 .iss .mt .pick.sel:hover{background:var(--bg2);color:var(--text)}
+.iss .mt .pick.sel:focus-visible{border-color:var(--muted);outline:none;box-shadow:none}
 .iss .mt .pick.sel .pv::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);display:inline-block;flex:none}
 .iss .mt .pick.sel.a-ai .pv::before{background:var(--ok)}
 .iss .mt .pick.sel.a-aime .pv::before{background:var(--warn)}
@@ -315,7 +318,7 @@ button.tag.t-clear{color:var(--accent);padding-left:2px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;margin-bottom:12px}
 .box h3{margin:0 0 9px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .box textarea{display:block;min-height:120px;resize:vertical;line-height:1.5}
-.box.over,.box:focus-within{border-color:var(--accent)}
+.box.over{border-color:var(--accent)}
 .box .mdv{background:var(--zone);border-radius:var(--r-s);padding:9px 11px}
 .daybox{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 14px;margin-bottom:18px}
 .daybox h3{margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -513,7 +516,7 @@ dialog h3{margin:0 0 8px;font-size:18px;font-weight:600}
 dialog label{display:block;margin:12px 0 5px;color:var(--muted);font-size:12px;font-weight:500}
 dialog .pick{width:100%;min-height:34px}
 dialog input,dialog textarea{background:var(--zone);border-color:var(--line)}
-dialog input:focus,dialog textarea:focus{background:var(--card)}
+dialog input:not([type=checkbox]):not([type=radio]):focus,dialog textarea:focus{background:var(--cardc)}
 dialog label.ck{display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px;cursor:pointer;margin-top:10px}
 dialog label.ck input{width:auto;margin:0}
 .dtop{display:flex;align-items:center;gap:8px;justify-content:space-between}.dtop p{margin:0}
@@ -1087,6 +1090,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 .iss .mt span,.kc .mt span{display:inline-flex;align-items:center;gap:3px}
 .kc .mt .pick.sel{min-height:22px;padding:0 4px 0 6px;font-size:12px;font-weight:500;background:transparent;border-color:transparent;color:var(--muted);gap:4px}
 .kc .mt .pick.sel:hover{background:var(--bg2);color:var(--text)}
+.kc .mt .pick.sel:focus-visible{border-color:var(--muted);outline:none;box-shadow:none}
 .kc .mt .pick.sel .pv::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);display:inline-block;flex:none}
 .kc .mt .pick.sel.a-ai .pv::before{background:var(--ok)}
 .kc .mt .pick.sel.a-aime .pv::before{background:var(--warn)}
