@@ -1056,6 +1056,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, readf(os.path.join(DIR, "icons", m.group(1))), "image/png", cache=True)
         if path == "/Inter.woff2":
             return self._send(200, readf(os.path.join(DIR, "Inter.woff2")), "font/woff2", cache=True)
+        m = re.match(r"^/fonts/(Geist(?:Mono)?\.woff2)$", path)
+        if m and os.path.isfile(os.path.join(DIR, "fonts", m.group(1))):
+            return self._send(200, readf(os.path.join(DIR, "fonts", m.group(1))), "font/woff2", cache=True)
         self._send(404, b"{}")
 
     def _file_target(self):
