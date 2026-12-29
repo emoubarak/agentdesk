@@ -2,10 +2,10 @@
 name: agentdesk
 mode: operate
 colors:
-  bg-rail: { light: "#f4f4f5", dark: "#050505" }
-  bg-canvas: { light: "#ffffff", dark: "#09090b" }
-  bg-sidebar: { light: "#f4f4f5", dark: "#050505" }
-  bg-surface: { light: "#f8f8fa", dark: "#121215" }
+  bg-rail: { light: "#f5f5f5", dark: "#050505" }
+  bg-canvas: { light: "#fcfcfc", dark: "#09090b" }
+  bg-sidebar: { light: "#f5f5f5", dark: "#050505" }
+  bg-surface: { light: "#f1f1f2", dark: "#121215" }
   bg-recessed: { light: "#f2f2f4", dark: "#0e0e11" }
   bg-control: { light: "rgba(9,9,11,0.06)", dark: "#1b1b1f" }
   border-hairline: { light: "rgba(9,9,11,0.08)", dark: "rgba(255,255,255,0.08)" }
