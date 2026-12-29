@@ -1443,6 +1443,18 @@ def file_kind(path):
     return "text" if DOCS.get(ext, "").startswith("text/") or DOCS.get(ext) == "application/json" else "file"
 
 
+_CHAT_SKIP = frozenset({"node_modules", "__pycache__", "dist", "build", "target", "vendor", ".git", ".venv", "venv"})
+
+
+def _chat_broad(d):
+    n = os.path.normpath(d)
+    broad = {"/", "/tmp", os.path.normpath(LOCAL_HOME), os.path.normpath(os.path.join(LOCAL_HOME, "repos"))}
+    if REMOTE_MOUNT:
+        broad.add(os.path.normpath(REMOTE_MOUNT))
+        broad.add(os.path.normpath(os.path.join(REMOTE_MOUNT, "repos")))
+    return n in broad
+
+
 def _chat_file(tid, p, dirs, table):
     host = host_of(tid)
     raw = str(p or "").strip()
@@ -1453,6 +1465,7 @@ def _chat_file(tid, p, dirs, table):
     ct = table.get(raw.rsplit(".", 1)[-1].lower()) if "." in raw else None
     if not ct or "\0" in raw or len(raw) > 1024:
         return None
+    bases = []
     if os.path.isabs(raw):
         if host == REMOTE_ID:
             mp = _remote_local(raw)
@@ -1471,7 +1484,10 @@ def _chat_file(tid, p, dirs, table):
             else:
                 d = os.path.expanduser(d)
             if os.path.isabs(d) and "\0" not in d and len(d) <= 1024:
-                extra.append(d)
+                if os.path.isfile(d):
+                    d = os.path.dirname(d)
+                if d:
+                    extra.append(d)
         r += extra
         bases = list(dict.fromkeys(r))
         for d in dict.fromkeys(extra):
@@ -1485,6 +1501,46 @@ def _chat_file(tid, p, dirs, table):
         c = os.path.realpath(c)
         if os.path.isfile(c) and table.get(c.rsplit(".", 1)[-1].lower()) == ct:
             return c, ct
+    if not os.path.isabs(raw) and not raw.startswith("..") and bases:
+        # Bounded shallow search under cited folders for bare/relative filenames in subdirectories.
+        from collections import deque
+        seen = set()
+        q = deque()
+        for d in bases:
+            if not d or _chat_broad(d):
+                continue
+            if host == REMOTE_ID and d.startswith(REMOTE_MOUNT) and not remote_ok():
+                continue
+            if os.path.isdir(d) and d not in seen:
+                seen.add(d)
+                q.append((d, 0))
+        visited = 0
+        while q and visited < 200:
+            cur, depth = q.popleft()
+            if depth >= 3:
+                continue
+            try:
+                entries = sorted(os.scandir(cur), key=lambda e: e.name)
+            except OSError:
+                continue
+            for ent in entries:
+                if ent.name.startswith(".") or ent.name in _CHAT_SKIP:
+                    continue
+                try:
+                    if not ent.is_dir(follow_symlinks=False):
+                        continue
+                except OSError:
+                    continue
+                sub = ent.path
+                if sub in seen:
+                    continue
+                seen.add(sub)
+                visited += 1
+                cand = os.path.realpath(os.path.join(sub, raw))
+                if os.path.isfile(cand) and table.get(cand.rsplit(".", 1)[-1].lower()) == ct:
+                    return cand, ct
+                if depth + 1 < 3 and visited < 200:
+                    q.append((sub, depth + 1))
     return None
 
 

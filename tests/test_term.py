@@ -1519,6 +1519,12 @@ class Medias(unittest.TestCase):
             self.assertEqual(term.media_path("t1", "c.png", ["/absent/", d + "/"]), (os.path.join(d, "c.png"), "image/png"))
             self.assertIsNone(term.media_path("t1", "c.png", ["relatif/"]))
             self.assertIsNone(term.media_path("t1", "e.html", [d]))
+            # Bare filename inside nested subdirectories of a cited folder (or a cited file's folder)
+            deep = os.path.join(d, "assets", "3d", "vues")
+            os.makedirs(deep)
+            open(os.path.join(deep, "cam-topdown.png"), "wb").write(b"x" * 10)
+            self.assertEqual(term.media_path("t1", "cam-topdown.png", [d]), (os.path.join(deep, "cam-topdown.png"), "image/png"))
+            self.assertEqual(term.media_path("t1", "cam-topdown.png", [os.path.join(d, "c.png")]), (os.path.join(deep, "cam-topdown.png"), "image/png"))
 
     def test_documents(self):
         d = tempfile.mkdtemp()

@@ -1080,7 +1080,7 @@ test("Chat: linked images preview inline, plain paths are shown once (two spelli
   const c = p.d.querySelector(".tchat");
   assert.strictEqual(c.querySelectorAll(".cm.u .bimgs img").length, 1, "same user image in ~/ and /home/ spellings: one thumbnail");
   const a = [...c.querySelectorAll(".cm.a")];
-  assert.strictEqual(a[0].querySelectorAll(".cfile").length, 0, "media file links become previews, not chips");
+  assert.deepStrictEqual([...a[0].querySelectorAll(".cfile.k-image")].map(x => x.textContent), ["hero.png", "browsie.png"], "media file links become interactive image chips");
   const inl = [...a[0].querySelectorAll(".cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
   assert.deepStrictEqual(inl, ["/home/dev/repos/browsie/docs/assets/hero.png", "/home/dev/repos/emoubarak/assets/browsie.png"], "file-linked images preview below the message, once each");
   assert.ok(!/\/home\/dev\/repos/.test(a[0].textContent), "linked image paths stay hidden from the text");
@@ -1166,10 +1166,9 @@ test("Chat: Antigravity items", async () => {
   assert.strictEqual(acts[4].querySelector(".acv").textContent, "fal-ai search_models");
   const msg = c.querySelector(".cm.a");
   const cfiles = [...msg.querySelectorAll(".cfile")];
-  assert.strictEqual(cfiles.length, 1);
-  assert.strictEqual(cfiles[0].textContent, "term.py");
+  assert.deepStrictEqual(cfiles.map(x => x.textContent), ["term.py", "shot.png"]);
   assert.strictEqual(cfiles[0].getAttribute("title"), "~/repos/dashboard/term.py:10-20");
-  assert.ok(cfiles[0].querySelector("svg.i"), "file chip carries a file-type icon");
+  assert.ok(cfiles[0].querySelector("svg.i") && cfiles[1].querySelector("svg.i"), "each file chip carries a file-type icon");
   const links = [...msg.querySelectorAll("a:not(.mdl):not(.cmed a)")];
   assert.deepStrictEqual(links.map(a => a.getAttribute("href")), ["https://example.com", "https://evil.example/x.png"]);
   assert.ok(links.every(a => a.getAttribute("target") === "_blank" && a.getAttribute("href").startsWith("https://")));
@@ -1192,7 +1191,7 @@ test("Chat: linked video previews inline; documents show type icon and file name
   const vids = [...msg.querySelectorAll(".cmed video")];
   assert.strictEqual(vids.length, 1, "the video previews below the message, once even with a mounted spelling and a copy");
   assert.strictEqual(new URL(vids[0].getAttribute("src"), "http://x").searchParams.get("p"), "/home/dev/repos/browsie/browsie-videos/launch-trailer/rendu/2026-12-28-browsie-launch-trailer.mp4");
-  assert.strictEqual(msg.querySelectorAll(".cfile.k-video").length, 0, "the media link is not also a chip");
+  assert.strictEqual(msg.querySelectorAll(".cfile.k-video").length, 1, "the video link is also a clickable chip");
   assert.ok(!/\/mnt\/laptop|\/home\/dev\/repos/.test(msg.textContent), "no raw paths left in the visible text");
   assert.match(msg.textContent, /2026-12-28-browsie-launch-trailer\.mp4/, "the file name stays readable in the sentence");
   const pdf = msg.querySelector(".cfile.k-pdf"), md = msg.querySelector(".cfile.k-markdown");
@@ -1225,13 +1224,48 @@ test("Chat: relative files and previews resolve from a folder cited earlier in t
   assert.strictEqual(vq.get("p"), "ep/rendu/final.mp4");
   assert.ok(vq.getAll("d").includes("/home/dev/repo/instance/show"), "the earlier folder is sent to resolve the relative path");
   const chips = [...msg.querySelectorAll(".cfile")];
-  assert.deepStrictEqual(chips.map(x => x.textContent), ["guide.md", "liste.tsv"], "relative documents become chips");
-  chips[0].click(); await p.settle(); await p.settle();
+  assert.deepStrictEqual(chips.map(x => x.textContent), ["final.mp4", "guide.md", "liste.tsv"], "relative media and documents become chips");
+  chips[1].click(); await p.settle(); await p.settle();
   const call = p.calls.filter(x => x.path.startsWith("/api/term/file")).pop();
   const fq = new URL(call.path, "http://x").searchParams;
   assert.strictEqual(fq.get("p"), "commun/outils/guide.md");
   assert.ok(fq.getAll("d").includes("/home/dev/repo/instance/show"), "the chip carries the folder for its preview");
   assert.ok(p.d.querySelector("#fDlg").open, "clicking the relative chip opens the preview");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: multi-image response shows grid below, clickable image chips and hover preview", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  p.w.matchMedia = () => ({ matches: true, addEventListener() {} });
+  p.w.__chat = { session: "s1", next: 300, items: [
+    { id: "1", role: "assistant", text: "Détail dans `/home/dev/proj/prompts.md`.\n- `blender/set.py` -> `assets/cam.png`, `master.png`\n- p01 : `p01-debut.png` -> `p01-fin.png`\n- p02 : `p02-debut.png` -> `p02-fin.png`" }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a");
+  const grid = msg.querySelector(".cmed.grid");
+  assert.ok(grid, "4+ images render in a compact thumbnail grid");
+  const imgs = [...grid.querySelectorAll("img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
+  assert.deepStrictEqual(imgs, ["assets/cam.png", "master.png", "p01-debut.png", "p01-fin.png", "p02-debut.png", "p02-fin.png"]);
+  const ichips = [...msg.querySelectorAll(".cfile.k-image")];
+  assert.deepStrictEqual(ichips.map(x => x.textContent), ["cam.png", "master.png", "p01-debut.png", "p01-fin.png", "p02-debut.png", "p02-fin.png"]);
+  assert.ok(msg.querySelector(".cfile.k-text"), "python file becomes a clickable chip too");
+  // Hover preview on an image chip
+  ichips[2].dispatchEvent(new p.w.MouseEvent("mouseover", { bubbles: true }));
+  await new Promise(r => setTimeout(r, 150));
+  const hov = p.d.querySelector("#imgHover");
+  assert.ok(hov, "hover popover is created");
+  const himg = hov.querySelector("img");
+  assert.match(himg.getAttribute("src") || "", /\/api\/term\/media\?.*p=p01-debut\.png/);
+  himg.dispatchEvent(new p.w.Event("load"));
+  assert.strictEqual(hov.hidden, false, "hover popover shows when image loads");
+  ichips[2].dispatchEvent(new p.w.MouseEvent("mouseout", { bubbles: true }));
+  assert.strictEqual(hov.hidden, true, "hover popover hides on mouseout");
+  // Click preview on an image chip
+  ichips[2].click(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").open, "clicking an image chip opens the preview dialog");
+  assert.match(p.d.querySelector("#fBody img").getAttribute("src"), /p01-debut\.png/);
   assert.deepStrictEqual(p.errors, []);
 });
 

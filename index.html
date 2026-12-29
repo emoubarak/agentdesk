@@ -690,6 +690,12 @@ body.side-off main.tmall{padding:0}
 .cm.a hr{border:0;height:1px;background:var(--th-line2);margin:16px 0}
 .cmed{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}.cmed .mf{margin:0;position:relative;max-width:100%}
 .cmed img,.cmed video{display:block;max-width:min(100%,560px);max-height:440px;border-radius:var(--r);background:var(--th-code-bg);box-shadow:0 0 0 1px var(--th-line2)}
+.cmed.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;width:100%}
+.cmed.grid .mf.i{display:flex;flex-direction:column;border-radius:var(--r-s);overflow:hidden;background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line2)}
+.cmed.grid .mf.i>a:first-child{display:flex;flex-direction:column;text-decoration:none;color:inherit}
+.cmed.grid .mf.i img{width:100%;height:108px;max-width:none;max-height:none;object-fit:cover;border-radius:0;box-shadow:none}
+.cmed.grid .mf.i figcaption{font-size:12px;line-height:1.35;color:var(--th-fg2);padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmed.grid .mdl{top:5px;right:5px;width:26px;height:26px}
 .cmed .mf.a{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:var(--r);background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line2);width:min(100%,440px);box-sizing:border-box}
 .cmed .mf.a figcaption{flex:1 0 100%;font-size:12.5px;font-weight:500;color:var(--th-fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:34px}
 .cmed audio{flex:1;min-width:0;height:36px}
@@ -702,9 +708,15 @@ body.side-off main.tmall{padding:0}
 .cm.a th{white-space:nowrap;background:var(--th-tint);font-weight:600;color:var(--th-head)}
 .tchat code{font:12.5px/1.5 var(--mono)}
 .cm.a :not(pre)>code{background:var(--th-ic-bg);padding:1px 5px;border-radius:5px;color:var(--th-ic-fg)}
-.cm.a .cfile{display:inline-flex;align-items:center;gap:4px;max-width:min(100%,280px);vertical-align:baseline;background:var(--th-ic-bg);color:var(--th-ic-fg);padding:1px 6px 1px 4px;border-radius:5px;font:500 12.5px/1.5 var(--font)}
+.cm.a .cfile,.fmd .cfile{display:inline-flex;align-items:center;gap:4px;max-width:min(100%,280px);vertical-align:baseline;background:var(--th-ic-bg);color:var(--th-ic-fg);padding:1px 6px 1px 4px;border-radius:5px;font:500 12.5px/1.5 var(--font);cursor:pointer}
+.fmd .cfile{background:var(--bg2);color:var(--text)}
 .cfile svg.i{width:13px;height:13px;flex:none}.cfile .cfn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfile.k-image svg.i{color:var(--accent)}.cfile.k-video svg.i{color:var(--violet)}.cfile.k-audio svg.i{color:var(--ok)}
 .cfile.k-pdf svg.i{color:var(--danger)}.cfile.k-markdown svg.i{color:var(--accent)}.cfile.k-sheet svg.i{color:var(--ok)}.cfile.k-slides svg.i{color:var(--warn)}.cfile.k-archive svg.i{color:var(--violet)}
+.imghov{position:fixed;z-index:9999;pointer-events:none;background:var(--card);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--sh3);padding:5px;max-width:min(360px,80vw);opacity:0;transition:opacity .12s ease}
+.imghov.on{opacity:1}
+.imghov img{display:block;max-width:100%;max-height:min(260px,45vh);border-radius:6px;object-fit:contain;background:var(--bg2)}
+.imghov-cap{font-size:12px;line-height:1.35;color:var(--muted);padding:4px 4px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
 .cm.a pre,.act pre{background:var(--th-code-bg);color:var(--th-code-fg);border-radius:var(--r-m);padding:11px 13px;overflow-x:auto;margin:0 0 12px;white-space:pre;box-shadow:0 0 0 1px var(--th-line)}
 .cm.a .code{position:relative}.cm.a .code pre{margin:0}.cm.a .code{margin:0 0 12px}
 .ccopy{position:absolute;top:6px;right:6px;font:500 12px var(--font);color:var(--th-copy-fg);background:var(--th-copy-bg);box-shadow:0 0 0 1px var(--th-line);border:0;border-radius:6px;padding:3px 8px;min-height:0;opacity:0;transition:opacity .15s}
@@ -2900,7 +2912,6 @@ function loadMd(){if(window.marked&&window.DOMPurify){mdInit();return Promise.re
 function chatMd(t,dirs=[]){if(!window.marked||!window.DOMPurify)return `<p>${esc(t).replace(/\n/g,"<br>")}</p>`;mdInit();
   const d=document.createElement("div");d.innerHTML=DOMPurify.sanitize(marked.parse(t,{gfm:true,breaks:true}),{FORBID_TAGS:["img","style","form","input"],ADD_ATTR:["data-cfile"]});
   d.querySelectorAll("a[data-cfile]").forEach(a=>{const p=a.dataset.cfile,bare=p.replace(/:\d+(?:-\d+)?$/,""),k=fKind(bare),s=document.createElement("span");
-    if(isMedia(bare)){s.className="cname";s.title=p;s.textContent=fBase(bare);a.replaceWith(s);return}
     s.className="cfile k-"+k;s.title=p;s.dataset.cfile=p;s.dataset.kind=k;if(dirs&&dirs.length)s.dataset.d=J(dirs);s.innerHTML=si(fIcon(k));const n=document.createElement("span");n.className="cfn";n.textContent=fBase(bare);s.append(n);a.replaceWith(s)});
   return d.innerHTML}
 const ACT={Bash:["term","Command","cmd"],Read:["code","Read","read"],Edit:["code","Edit","edit"],MultiEdit:["code","Edit","edit"],
@@ -2931,7 +2942,7 @@ function actTarget(it){const i=it.input||{};
   return home(it.summary||"")}
 const CM=new Map();// terminal → {el,list,msgs,ta,next,session,tools,group,timer}
 function chatOf(id){let c=CM.get(id);if(c)return c;
-  const el=document.createElement("div");el.className="tchat";el.hidden=true;
+  const el=document.createElement("div");el.className="tchat";el.dataset.cid=id;el.hidden=true;
   el.innerHTML=`<div class="cl" role="log" aria-label="Conversation with the agent"><div class="cskel" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="msgs"></div><div class="typing" hidden><i><b></b><b></b><b></b></i><span></span></div></div>
     <button type="button" class="cdown" hidden aria-label="Go to the latest message" title="Go to the latest message">${si("send")}</button>
     <div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
@@ -2994,17 +3005,18 @@ const fLabel=p=>{const e=fExt(p);return (e||"file").toUpperCase().slice(0,5)};
 const isMedia=p=>["image","video","audio"].includes(fKind(p));
 const fURL=(id,p,dirs=[])=>{const dd=!/^[~\/]/.test(String(p||""))?dirs||[]:[],dq=dd.map(d=>"&d="+encodeURIComponent(d)).join("");return (isMedia(p)?"/api/term/media":"/api/term/file")+`?id=${encodeURIComponent(id)}&p=${encodeURIComponent(p)}${dq}`};
 const fDlURL=(id,p,dirs=[])=>fURL(id,p,dirs)+(isMedia(p)?"":"&dl=1");
-function mediaFig(id,p,dirs=[]){
+function mediaFig(id,p,dirs=[],grid=false){
   const k=fKind(p),u=fURL(id,p,dirs),n=esc(fBase(p));
   const dl=`<a class="mdl" href="${fDlURL(id,p,dirs)}" download="${n}" aria-label="Download ${n}" title="Download ${n}">${si("dl")}</a>`;
   if(k==="audio")return `<figure class="mf a"><figcaption title="${esc(p)}">${n}</figcaption><audio src="${u}" controls preload="metadata"></audio>${dl}</figure>`;
-  const el=k==="image"?`<a href="${u}" target="_blank" rel="noopener" title="${n}" data-fopen data-id="${esc(id)}" data-p="${esc(p)}" data-d="${esc(J(/^[~\/]/.test(String(p||""))?[]:dirs||[]))}" data-name="${n}"><img src="${u}" alt="${n}" loading="lazy"></a>`:`<video src="${u}" controls preload="metadata" playsinline title="${n}"></video>`;
+  const cap=grid?`<figcaption title="${esc(p)}">${n}</figcaption>`:"";
+  const el=k==="image"?`<a href="${u}" target="_blank" rel="noopener" title="${n}" data-fopen data-id="${esc(id)}" data-p="${esc(p)}" data-d="${esc(J(/^[~\/]/.test(String(p||""))?[]:dirs||[]))}" data-name="${n}"><img src="${u}" alt="${n}" loading="lazy">${cap}</a>`:`<video src="${u}" controls preload="metadata" playsinline title="${n}"></video>`;
   return `<figure class="mf ${k==="image"?"i":"v"}">${el}${dl}</figure>`}
 function fCard(id,p,dirs=[],name=""){
   const k=fKind(p),n=name||fBase(p),dd=/^[~\/]/.test(String(p||""))?[]:dirs||[];
   return `<button type="button" class="fcard k-${k}" data-fopen data-id="${esc(id)}" data-p="${esc(p)}" data-d="${esc(J(dd))}" data-name="${esc(n)}" title="${esc(p)}"><span class="fic">${si(fIcon(k))}</span><span class="ftx"><b class="fnm">${esc(n)}</b><span class="fmeta">${esc(fLabel(p))}</span></span></button>`}
 function fileHtml(c,paths,dirs=[]){const l=[...new Set(paths||[])];if(!l.length)return"";return `<div class="fstack">${l.map(p=>fCard(c.id,p,dirs)).join("")}</div>`}
-function mediaHtml(c,paths,dirs=[]){paths=mediaPick(paths);if(!paths.length)return"";return `<div class="cmed">${paths.map(p=>mediaFig(c.id,p,dirs)).join("")}</div>`}
+function mediaHtml(c,paths,dirs=[]){paths=mediaPick(paths);if(!paths.length)return"";const grid=paths.length>3&&paths.every(p=>fKind(p)==="image");return `<div class="cmed${grid?" grid":""}">${paths.map(p=>mediaFig(c.id,p,dirs,grid)).join("")}</div>`}
 function userFiles(t,imgs,id){
   const ext=Object.keys(FKIND).sort((a,b)=>b.length-a.length).join("|");
   const abs=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:~|/)[\\w.@%+~/\\-]*\\.(?:"+ext+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
@@ -3052,7 +3064,7 @@ async function openFilePreview(o){
   const dl=$("#fDl");dl.href=fDlURL(id,p,dirs);dl.setAttribute("download",name);dl.innerHTML=si("dl");
   const body=$("#fBody");body.innerHTML="";body.scrollTop=0;
   if(!dlg.open){dlg.showModal();try{dlg.focus({preventScroll:true})}catch{}}
-  if(kind==="image"){body.innerHTML=`<img src="${esc(u)}" alt="${esc(name)}">`;return}
+  if(kind==="image"){const im=document.createElement("img");im.src=u;im.alt=name;im.onerror=()=>{if(FP.id===id&&FP.p===p)body.innerHTML=`<div class="ferr">Could not load this image. <button type="button" class="ghost" data-fretry>Retry</button></div>`};body.append(im);return}
   if(kind==="video"){body.innerHTML=`<video src="${esc(u)}" controls playsinline preload="metadata" title="${esc(name)}"></video>`;return}
   if(kind==="audio"){body.innerHTML=`<div class="faudio"><div class="fic">${si("music")}</div><audio src="${esc(u)}" controls preload="metadata"></audio></div>`;return}
   if(kind==="pdf"){body.innerHTML=`<iframe class="fpdf" src="${esc(u)}#view=FitH" title="${esc(name)}"></iframe>`;return}
@@ -3065,7 +3077,8 @@ async function openFilePreview(o){
       if(FP.id!==id||FP.p!==p)return;
       if(kind==="markdown"){
         await loadMd().catch(()=>{});
-        body.innerHTML=`<div class="fmd mdv">${chatMd(t)}</div>`+(cut?`<p class="fhint">File truncated for preview.</p>`:"");
+        const pd=p.includes("/")?p.slice(0,p.lastIndexOf("/")):"",mdirs=mergeDirs(pd?[pd]:[],dirs);
+        body.innerHTML=`<div class="fmd mdv">${chatMd(linkDocs(t),mdirs)}</div>`+(cut?`<p class="fhint">File truncated for preview.</p>`:"");
       }else{
         body.innerHTML=`<div class="fprewrap"><button type="button" class="ccopy fcopy" data-fcopy>Copy</button><pre class="fpre"><code>${esc(t)}</code></pre></div>`;
       }
@@ -3180,16 +3193,43 @@ const MRE=/(?:^|[\s`'"(\[<=:,*])((?:~|\.{1,2})?\/?[\w.@%+~\/-]*\.(png|jpe?g|webp
 const unfile=t=>String(t||"").replace(/\bfile:\/\/(\/[^\s)"'`<>#]+)/gi,(_,p)=>{try{return decodeURIComponent(p)}catch{return p}});
 const canonP=p=>{let s=String(p||"").replace(/\\/g,"/").replace(/\/{2,}/g,"/").replace(/^\.\//,"");
   return s.replace(/^\/mnt\/[^/]+\//,"/").replace(/^\/(?:home|Users)\/[^/]+\//,"/").replace(/^\/?~\/?/,"").replace(/^\/+/,"")};
+// ---------- hover image preview for .cfile.k-image chips ----------
+const imgHov=(()=>{
+  let el=null,img=null,cap=null,chip=null,tm=0,req=0;
+  const ensure=()=>{if(el)return el;el=document.createElement("div");el.id="imgHover";el.className="imghov";el.hidden=true;
+    img=document.createElement("img");cap=document.createElement("div");cap.className="imghov-cap";el.append(img,cap);document.body.append(el);return el};
+  const place=c=>{if(!el||!c)return;const r=c.getBoundingClientRect(),w=el.offsetWidth||280,h=el.offsetHeight||200,m=10;
+    let left=Math.max(m,Math.min(innerWidth-w-m,r.left+r.width/2-w/2));
+    let top=r.top-h-m;if(top<m)top=Math.min(innerHeight-h-m,r.bottom+m);
+    el.style.left=left+"px";el.style.top=Math.max(m,top)+"px"};
+  const hide=()=>{clearTimeout(tm);tm=0;req++;chip=null;if(el){el.classList.remove("on");el.hidden=true}};
+  const show=c=>{if(!c||!c.isConnected)return;const cid=c.closest(".tchat")?.dataset.cid||FP.id,p=(c.dataset.cfile||c.title||"").replace(/:\d+(?:-\d+)?$/,"");
+    if(!cid||!p)return;let dd=[];try{dd=JSON.parse(c.dataset.d||"[]")}catch{}
+    const u=fURL(cid,p,dd),my=++req;ensure();cap.textContent=fBase(p);
+    const reveal=()=>{if(my!==req||chip!==c||!c.isConnected)return;el.hidden=false;place(c);requestAnimationFrame(()=>{if(my===req&&chip===c){place(c);el.classList.add("on")}})};
+    img.onload=reveal;img.onerror=()=>{if(my===req)hide()};
+    if(img.getAttribute("src")===u&&img.complete&&img.naturalWidth)reveal();else img.src=u};
+  document.addEventListener("mouseover",e=>{const c=e.target.closest?.(".cfile.k-image");if(!c){if(chip&&!e.target.closest?.(".cfile.k-image"))hide();return}
+    if(c===chip)return;if(window.matchMedia&&!matchMedia("(hover:hover)").matches)return;
+    const fast=el&&!el.hidden;clearTimeout(tm);chip=c;tm=setTimeout(()=>show(c),fast?0:120)});
+  document.addEventListener("mouseout",e=>{if(!chip)return;const rel=e.relatedTarget;if(!rel||!chip.contains(rel))hide()});
+  document.addEventListener("click",hide,true);
+  document.addEventListener("scroll",hide,true);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")hide()});
+  return {hide};
+})();
 function mediaScan(t){const out=[];let m;t=unfile(t);MRE.lastIndex=0;
-  while((m=MRE.exec(t))&&out.length<16){const p=m[1];if(p.startsWith("//")||/:\/\/\S*$/.test(t.slice(Math.max(0,m.index-300),m.index+1))||out.includes(p))continue;out.push(p)}return out}
-function mediaPaths(t){const out=mediaScan(t).slice(0,8);
-  const abs=new Set(out.filter(p=>/^[~\/]/.test(p)).map(p=>p.split("/").pop()));
-  const seen=new Set();return out.filter(p=>/^[~\/]/.test(p)||!abs.has(p)).filter(p=>{const k=canonP(p),b=p.split("/").pop();if(seen.has(k)||seen.has("b:"+b))return false;seen.add(k);seen.add("b:"+b);return true})}
+  while((m=MRE.exec(t))&&out.length<40){const p=m[1];if(p.startsWith("//")||/:\/\/\S*$/.test(t.slice(Math.max(0,m.index-300),m.index+1))||out.includes(p))continue;out.push(p)}return out}
+function mediaPaths(t){const out=mediaScan(t);
+  const hasDir=new Set(out.filter(p=>p.includes("/")).map(p=>p.split("/").pop()));
+  const seen=new Set();return out.filter(p=>p.includes("/")||!hasDir.has(p)).filter(p=>{const k=canonP(p),b=p.split("/").pop();if(seen.has(k)||seen.has("b:"+b))return false;seen.add(k);seen.add("b:"+b);return true}).slice(0,24)}
 function scrubMedia(box,paths){const ps=[...new Set((paths||[]).filter(Boolean))].sort((a,b)=>b.length-a.length);if(!ps.length)return;
   const w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT),ns=[];while(w.nextNode())ns.push(w.currentNode);
   for(const n of ns){const par=n.parentElement;if(!par||par.closest("pre,.mf"))continue;let t=n.nodeValue,o=t;for(const p of ps)t=t.split(p).join(fBase(p));if(t!==o)n.nodeValue=t}}
-function mediaDirs(t){const out=[];for(const m of unfile(t).matchAll(/(?:^|[\s`'"(\[])((?:~|\/[\w.@%+~-]+)\/[\w.@%+~\/-]*)(?=$|[\s`'")\],;:])/g)){
-  const d=m[1];if(!MEXT[d.split(".").pop().toLowerCase()]&&!out.includes(d)&&out.push(d)>=6)break}return out}
+function mediaDirs(t){const out=[],shallow=/^(?:~|\/|\/home\/[^/]+|\/tmp|\/mnt\/[^/]+)$/;for(const m of unfile(t).matchAll(/(?:^|[\s`'"(\[])((?:~|\/[\w.@%+~-]+)\/[\w.@%+~\/-]*)(?=$|[\s`'")\],;:])/g)){
+  let d=m[1];if(MEXT[d.split(".").pop().toLowerCase()])continue;
+  const b=d.slice(d.lastIndexOf("/")+1);if(b&&!/^\./.test(b)&&/\.[A-Za-z0-9]{1,8}$/.test(b))d=d.slice(0,d.length-b.length-1);
+  if(d&&!shallow.test(d)&&!out.includes(d)&&out.push(d)>=6)break}return out}
 function dirsFrom(t){const out=[],shallow=/^(?:~|\/|\/home\/[^/]+|\/tmp|\/mnt\/[^/]+)$/;for(const m of unfile(t).matchAll(/(?:^|[\s`'"(\[<=,*])((?:~\/|\/)[\w.@%+~/.-]+)/g)){
   let p=m[1].replace(/[.,;:]+$/,"").replace(/\/+$/,"");const b=p.slice(p.lastIndexOf("/")+1);
   if(b&&!/^\./.test(b)&&/\.[A-Za-z0-9]{1,8}$/.test(b))p=p.slice(0,p.length-b.length-1);
@@ -3201,18 +3241,19 @@ function dirsAdd(c,text,older){if(!text)return;let s=String(text);if(s.length>40
   if(c.dirs.length>12)c.dirs.length=12}
 function mergeDirs(a,b){const out=[],seen=new Set();for(const d of [...(a||[]),...(b||[])]){const k=String(d).replace(/\/+$/,"")||d;if(!d||seen.has(k))continue;seen.add(k);out.push(d)}return out.slice(0,12)}
 function mediaPick(paths){const u=[...new Set(paths)],k=p=>MEXT[p.split(".").pop().toLowerCase()];if(u.length<=3)return u;
-  for(const t of ["v","a","i"]){const l=u.filter(p=>k(p)===t);if(l.length)return l.slice(0,3)}return []}
-function docPaths(t){const DOCX="pdf|md|markdown|txt|csv|tsv|json|yaml|yml|toml|ini|cfg|conf|log|docx|xlsx|pptx|odt|ods|odp|zip|svg|html|htm";
-  const out=[],add=p=>{if(p&&out.length<8&&!out.includes(p)&&!out.some(x=>x.endsWith("/"+p)))out.push(p)};
+  const va=u.filter(p=>k(p)==="v"||k(p)==="a"),im=u.filter(p=>k(p)==="i");
+  return [...va.slice(0,6),...im.slice(0,24)]}
+function docPaths(t){const ALLX=Object.keys(FKIND).sort((a,b)=>b.length-a.length).join("|");
+  const out=[],add=p=>{if(p&&out.length<40&&!out.includes(p)&&!out.some(x=>x.endsWith("/"+p)))out.push(p)};
   const s=unfile(t).replace(/\]\([^)]*\)/g,"]()").replace(/\bhref\s*=\s*["'][^"']*["']/gi,"");
-  const re=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:~|/)[\\w.@%+~/\\-]*\\.(?:"+DOCX+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
-  let m;while((m=re.exec(s))&&out.length<8){const p=m[2];if(/:\/\/\S*$/.test(s.slice(Math.max(0,m.index-300),m.index+2)))continue;add(p)}
+  const re=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:~|/)[\\w.@%+~/\\-]*\\.(?:"+ALLX+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
+  let m;while((m=re.exec(s))&&out.length<40){const p=m[2];if(/:\/\/\S*$/.test(s.slice(Math.max(0,m.index-300),m.index+2)))continue;add(p)}
   const rp=/(^|[\s`'"(\[])([\w.@%+~/-]+\.pdf)(?=$|[\s`'")\]>,;:!?])/gi;
-  while((m=rp.exec(s))&&out.length<8){const p=m[2];if(/:\/\//.test(p)||/^https?/i.test(p))continue;add(p)}
-  const rel=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:\\.{1,2}/)?[\\w.@%+-]+(?:/[\\w.@%+-]+)+\\.(?:"+DOCX+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
-  while((m=rel.exec(s))&&out.length<8){const p=m[2];if(/:\/\/\S*$/.test(s.slice(Math.max(0,m.index-300),m.index+2)))continue;add(p)}
-  const bt=new RegExp("`([\\w.@%+-]+(?:/[\\w.@%+-]+)*\\.(?:"+DOCX+"))`","gi");
-  while((m=bt.exec(s))&&out.length<8)add(m[1]);
+  while((m=rp.exec(s))&&out.length<40){const p=m[2];if(/:\/\//.test(p)||/^https?/i.test(p))continue;add(p)}
+  const rel=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:\\.{1,2}/)?[\\w.@%+-]+(?:/[\\w.@%+-]+)+\\.(?:"+ALLX+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
+  while((m=rel.exec(s))&&out.length<40){const p=m[2];if(/:\/\/\S*$/.test(s.slice(Math.max(0,m.index-300),m.index+2)))continue;add(p)}
+  const bt=new RegExp("`([\\w.@%+-]+(?:/[\\w.@%+-]+)*\\.(?:"+ALLX+"))`","gi");
+  while((m=bt.exec(s))&&out.length<40)add(m[1]);
   return out}
 const cleanCmd=t=>String(t||"").replace(/`ouvre-dossier\s+((?:~|\/)[^`\n]+)`/g,"$1").replace(/\bouvre-dossier\s+((?:~|\/)[^\s`)]+)/g,"$1");
 const cleanSurface=t=>String(t||"").replace(/`\s*Surface\s*:[^`\n]*`/gi,"").replace(/\bSurface\s*:\s*`[^`\n]*`/gi,"").replace(/\bSurface\s*:\s*(?:~|\/)[^\s`),;]+/gi,"")
@@ -3223,7 +3264,7 @@ function linkDocs(t,skip=[]){
   const escRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
   const re=new RegExp(ps.map(escRx).join("|"),"g"),link=p=>`[${fBase(p).replace(/[\[\]]/g,"")}](file://${p})`;
   const keep=[],hold=m=>"\u0000"+(keep.push(m)-1)+"\u0000";
-  let s=String(t).replace(/```[\s\S]*?```|\[[^\]\n]*\]\([^)\n]*\)|<a\b[^>]*>[\s\S]*?<\/a>/gi,hold);
+  let s=String(t).replace(/```[\s\S]*?```|!?\[[^\]\n]*\]\([^)\n]*\)|<a\b[^>]*>[\s\S]*?<\/a>/gi,hold);
   s=s.replace(/(`+)([^`\n]*?)\1/g,(m,ticks,body)=>{const one=body.trim();if(ps.includes(one))return hold(link(one));return ticks+body.replace(re,p=>fBase(p))+ticks});
   s=s.replace(re,p=>link(p));
   return s.replace(/\u0000(\d+)\u0000/g,(_,i)=>keep[+i]);
@@ -3252,7 +3293,7 @@ function chatRender(c,items){
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
-    else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),mp=mediaPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,mp):raw;
+    else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),mp=mediaPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw):raw;
       h=`<div class="cm a">${chatMd(src,dirs).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}${mediaHtml(c,mp,dirs)}</div>`}
     else if(it.role==="thinking")h=`<div class="cm th"><div class="thl">Thinking</div>${chatMd(it.text)}</div>`;
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;
