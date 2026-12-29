@@ -785,6 +785,108 @@ def _out_fr(t):
     return t
 
 
+_MIME_EXT = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif",
+             "image/bmp": "bmp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
+             "audio/mpeg": "mp3", "audio/wav": "wav", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/flac": "flac",
+             "audio/aac": "aac", "application/pdf": "pdf", "text/markdown": "md", "text/plain": "txt",
+             "text/csv": "csv", "text/tab-separated-values": "tsv", "application/json": "json",
+             "application/zip": "zip", "application/gzip": "gz", "application/x-tar": "tar",
+             "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+             "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+             "application/vnd.oasis.opendocument.text": "odt", "application/vnd.oasis.opendocument.spreadsheet": "ods",
+             "application/vnd.oasis.opendocument.presentation": "odp"}
+
+
+def _decode_attachment(data, mime=""):
+    """Raw bytes and MIME type of an inline attachment (base64 or data URL)."""
+    if isinstance(data, (bytes, bytearray)):
+        return bytes(data), mime
+    if not isinstance(data, str) or not data:
+        return b"", mime
+    if data.startswith("data:"):
+        head, sep, body = data.partition(",")
+        if not sep:
+            return b"", mime
+        head_mime = head[5:].split(";", 1)[0].strip()
+        if head_mime:
+            mime = head_mime
+        if ";base64" in head:
+            data = body
+        else:
+            try:
+                return urllib.parse.unquote_to_bytes(body), mime
+            except Exception:
+                return b"", mime
+    try:
+        return base64.b64decode(data + "=" * (-len(data) % 4), validate=False), mime
+    except Exception:
+        return b"", mime
+
+
+def _save_attachment(raw, name="", mime=""):
+    """Write an inline attachment once under the terminal images folder, keeping its original name and extension so the
+    page can show it with the same previews and cards as any other file. Folders under chat/ are cleaned with the
+    rest of TERM_IMG after seven days."""
+    if not raw:
+        return ""
+    base = os.path.basename(str(name or "").replace("\\", "/")).strip()
+    base = re.sub(r"[\x00-\x1f\x7f]+", "", base).strip(" /")
+    if "." not in base:
+        ext = _MIME_EXT.get(str(mime or "").split(";", 1)[0].strip().lower(), "")
+        if ext:
+            base = (base or "file") + "." + ext
+    if not base or base in (".", ".."):
+        base = "file"
+    if len(base) > 160:
+        stem, dot, ext = base.rpartition(".")
+        base = ((stem[:140] or "file") + dot + ext[:16]) if dot else base[:160]
+    digest = hashlib.sha1(raw).hexdigest()[:20]
+    folder = os.path.join(config.path("DASH_TERM_IMG", "term-images"), "chat", digest)
+    path = os.path.join(folder, base)
+    try:
+        if not (os.path.isfile(path) and os.path.getsize(path) == len(raw)):
+            os.makedirs(folder, exist_ok=True)
+            tmp = path + ".tmp-" + secrets.token_hex(4)
+            with open(tmp, "wb") as f:
+                f.write(raw)
+            os.replace(tmp, path)
+    except OSError:
+        return ""
+    return path
+
+
+def _file_attachment(f, default_mime=""):
+    """Local previewable path for an inline or file:// attachment stored in an agent transcript, else ''."""
+    if not isinstance(f, dict):
+        return ""
+    src = f.get("source") if isinstance(f.get("source"), dict) else {}
+    name = (f.get("name") or f.get("filename") or f.get("basename")
+            or src.get("name") or src.get("filename") or src.get("basename") or "")
+    mime = (f.get("mime") or f.get("mime_type") or f.get("mimeType") or f.get("contentType")
+            or src.get("mime") or src.get("mime_type") or src.get("mimeType") or src.get("media_type")
+            or src.get("contentType") or default_mime)
+    uri = src.get("uri") or src.get("url") or f.get("uri") or f.get("url") or ""
+    for cand in (uri, f.get("path"), src.get("path"), f.get("file")):
+        if not isinstance(cand, str) or not cand or cand.startswith("data:"):
+            continue
+        if cand.startswith("file://"):
+            cand = urllib.parse.unquote(urllib.parse.urlparse(cand).path)
+        if cand.startswith("/") and os.path.isfile(cand):
+            return cand
+    data = f.get("data") or f.get("base64") or src.get("data") or src.get("base64") or ""
+    if not data and isinstance(uri, str) and uri.startswith("data:"):
+        data = uri
+    raw, mime = _decode_attachment(data, str(mime or ""))
+    if raw:
+        if not name and isinstance(uri, str) and uri.startswith("file://"):
+            name = os.path.basename(urllib.parse.unquote(urllib.parse.urlparse(uri).path))
+        path = _save_attachment(raw, str(name or ""), mime)
+        if path:
+            return path
+    return ""
+
+
 def _items(o, n):
     """Displayable items of one transcript line."""
     if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
@@ -793,10 +895,21 @@ def _items(o, n):
     a = o.get("attachment") if typ == "attachment" else None
     if isinstance(a, dict) and a.get("type") == "queued_command" and a.get("prompt"):
         p = a["prompt"]
+        imgs = []
         if isinstance(p, list):
+            for x in p:
+                if isinstance(x, dict) and x.get("type") == "image":
+                    ip = _file_attachment(x, "image/jpeg")
+                    if ip:
+                        imgs.append(ip)
             p = "\n".join(str(x.get("text", "")) for x in p if isinstance(x, dict) and x.get("type") == "text")
         role, t = _user_text(str(p))
-        return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t else []
+        if not t and not imgs:
+            return []
+        item = {"id": uid, "role": role, "text": _cut(t, 60000)}
+        if imgs:
+            item["images"] = imgs
+        return [item]
     if typ == "system" and o.get("subtype") == "local_command" and isinstance(o.get("content"), str):
         role, t = _user_text(o["content"])
         return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t and role != "user" else []
@@ -816,11 +929,21 @@ def _items(o, n):
         if bt == "text" and str(b.get("text", "")).strip():
             role, t = _user_text(str(b["text"])) if typ == "user" else ("assistant", str(b["text"]).strip())
             if t:
-                out.append({"id": bid, "role": role, "text": _cut(t, 60000)})
+                if role == "user" and out and out[-1].get("role") == "user" and not out[-1].get("text") and out[-1].get("images"):
+                    out[-1]["text"] = _cut(t, 60000)
+                else:
+                    out.append({"id": bid, "role": role, "text": _cut(t, 60000)})
         elif bt == "thinking" and typ == "assistant" and str(b.get("thinking", "")).strip():
             out.append({"id": bid, "role": "thinking", "text": _cut(str(b["thinking"]).strip(), 20000)})
         elif bt == "image":
-            out.append({"id": bid, "role": "user", "text": "[image]"})
+            ip = _file_attachment(b, "image/jpeg")
+            if ip:
+                if out and out[-1].get("role") == "user":
+                    out[-1].setdefault("images", []).append(ip)
+                else:
+                    out.append({"id": bid, "role": "user", "text": "", "images": [ip]})
+            else:
+                out.append({"id": bid, "role": "user", "text": "[image]"})
         elif bt == "tool_use":
             i = b.get("input") if isinstance(b.get("input"), dict) else {}
             out.append({"id": bid, "role": "tool", "tool": str(b.get("id", "")), "name": str(b.get("name", "")),
@@ -900,11 +1023,22 @@ def _pi_items(o, n):
     for j, b in enumerate([{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []):
         bt, bid = b.get("type") if isinstance(b, dict) else "", f"{uid}.{j}"
         if bt == "text" and str(b.get("text", "")).strip():
-            out.append({"id": bid, "role": role, "text": _cut(str(b["text"]).strip(), 60000)})
+            t = _cut(str(b["text"]).strip(), 60000)
+            if role == "user" and out and out[-1].get("role") == "user" and not out[-1].get("text") and out[-1].get("images"):
+                out[-1]["text"] = t
+            else:
+                out.append({"id": bid, "role": role, "text": t})
         elif bt == "thinking" and str(b.get("thinking", "")).strip():
             out.append({"id": bid, "role": "thinking", "text": _cut(str(b["thinking"]).strip(), 20000), "fold": True})
         elif bt == "image":
-            out.append({"id": bid, "role": role, "text": "[image]"})
+            ip = _file_attachment(b, "image/png") if role == "user" else ""
+            if ip:
+                if out and out[-1].get("role") == "user":
+                    out[-1].setdefault("images", []).append(ip)
+                else:
+                    out.append({"id": bid, "role": role, "text": "", "images": [ip]})
+            else:
+                out.append({"id": bid, "role": role, "text": "[image]"})
         elif bt == "toolCall":
             out.append(_tool_item(bid, b.get("id"), b.get("name"), b.get("arguments")))
     if role == "assistant" and m.get("stopReason") == "aborted":
@@ -993,7 +1127,19 @@ def _agy_items(o, n):
     if typ == "USER_INPUT":
         m = re.search(r"<USER_REQUEST>\n?(.*?)\n?</USER_REQUEST>", text, re.S)
         media = [x for x in o.get("media") or [] if isinstance(x, dict)]
-        imgs = [str(x["uri"]) for x in media if str(x.get("uri") or "").startswith("/")]
+        imgs = []
+        for x in media:
+            uri = str(x.get("uri") or "")
+            if uri.startswith("/"):
+                imgs.append(uri)
+            elif uri.startswith("file://"):
+                p = urllib.parse.unquote(urllib.parse.urlparse(uri).path)
+                if p:
+                    imgs.append(p)
+            else:
+                p = _file_attachment(x, "image/png")
+                if p:
+                    imgs.append(p)
         text = ((m.group(1) if m else text).strip() + "\n[image]" * (len(media) - len(imgs))).strip()
         if not text and not imgs:
             return []
@@ -1247,9 +1393,21 @@ def _oc_items(mid, typ, d, parts, closed):
     """Items of an opencode message. closed: nothing will be added; otherwise only its finished parts."""
     t = d.get("text")
     if typ == "user":
-        n = sum(1 for f in d.get("files") or [] if isinstance(f, dict))
-        tx = (str(t or "").strip() + ("\n[image]" * n if n else "")).strip()
-        return [{"id": mid, "role": "user", "text": _cut(tx, 60000)}] if tx else []
+        files = list(d.get("files") or [])
+        imgs, missing = [], 0
+        for f in files:
+            p = _file_attachment(f) if isinstance(f, dict) else (f if isinstance(f, str) and os.path.isfile(f) else "")
+            if p:
+                imgs.append(p)
+            else:
+                missing += 1
+        tx = (str(t or "").strip() + ("\n[image]" * missing if missing else "")).strip()
+        if not tx and not imgs:
+            return []
+        item = {"id": mid, "role": "user", "text": _cut(tx, 60000)}
+        if imgs:
+            item["images"] = imgs
+        return [item]
     if typ == "idle":
         return [{"id": mid, "role": "system", "text": "Interrupted"}] if d.get("outcome") == "interrupted" else []
     if typ == "compaction":

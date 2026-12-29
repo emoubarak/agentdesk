@@ -1,0 +1,19 @@
+{
+ "type": "message",
+ "id": "msg_fixture_pi",
+ "timestamp": "2026-01-01T00:00:00.000Z",
+ "message": {
+  "role": "user",
+  "content": [
+   {
+    "type": "text",
+    "text": "look"
+   },
+   {
+    "type": "image",
+    "data": "/9j/Zml4dHVyZS1waS1qcGc=",
+    "mimeType": "image/jpeg"
+   }
+  ]
+ }
+}

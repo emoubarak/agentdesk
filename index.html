@@ -3313,6 +3313,17 @@ function userFiles(t,imgs,id){
   text=text.replace(/\[Image #?\d+\] ?/g,()=>{markers++;return""}).replace(/(^|\n)\[image\](?=\n|$)/g,(m,a)=>{markers++;return a}).replace(/[ \t]{2,}/g," ").replace(/[ \t]+([.,;:!?])/g,"$1").trim();
   const seen=new Set();return {text,paths:paths.filter(p=>{const k=canonP(p);if(seen.has(k))return false;seen.add(k);return true}),markers};
 }
+function chatUserAttachments(it){
+  const out=[];
+  for(const list of [it.images,it.files]){
+    if(!Array.isArray(list))continue;
+    for(const x of list){
+      if(typeof x==="string"){out.push(x);continue}
+      const p=x&&(x.path||x.p||x.file);if(typeof p==="string"&&p)out.push(p);
+    }
+  }
+  return out;
+}
 function chatU(t,id,imgs){
   const {text,paths,markers}=userFiles(t,imgs,id);
   const list=id?paths:[];
@@ -3951,7 +3962,7 @@ function chatRender(c,items){
       r.innerHTML=`<summary>${si(ic)}<span class="acv">${esc(verb)}</span><span class="acg">${esc(actTarget(it))}</span><i class="tst run"></i></summary><div class="tb">${chatTool(it)}</div>`;
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
-    if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
+    if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=`<div class="cm u"><div class="bub">${chatU(it.text,c.id,chatUserAttachments(it))}</div></div>`}
     else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),fl=folderPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,[],c.docs,fl):raw;
       h=`<div class="cm a">${chatMd(src,dirs).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}</div>`}
     else if(it.role==="thinking")h=`<div class="cm th"><div class="thl">Thinking</div>${chatMd(it.text)}</div>`;

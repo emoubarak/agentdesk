@@ -883,12 +883,20 @@ class Handler(BaseHTTPRequestHandler):
             fn = time.strftime("image-%Y%m%d-%H%M%S-") + os.urandom(2).hex() + "." + ext
         os.makedirs(TERM_IMG, exist_ok=True)
         now = time.time()
-        for f in os.listdir(TERM_IMG):
-            try:
-                if now - os.path.getmtime(os.path.join(TERM_IMG, f)) > 7 * 86400:
-                    os.remove(os.path.join(TERM_IMG, f))
-            except OSError:
-                pass
+        for root, _, files in os.walk(TERM_IMG):
+            for f in files:
+                p = os.path.join(root, f)
+                try:
+                    if now - os.path.getmtime(p) > 7 * 86400:
+                        os.remove(p)
+                except OSError:
+                    pass
+        for root, _, _ in os.walk(TERM_IMG, topdown=False):
+            if root != TERM_IMG:
+                try:
+                    os.rmdir(root)
+                except OSError:
+                    pass
         p = os.path.join(TERM_IMG, fn)
         with open(p, "wb") as f:
             f.write(b)

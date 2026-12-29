@@ -1,0 +1,36 @@
+{
+ "time": {
+  "created": 0
+ },
+ "text": "[Image 1] [Image 2] check these",
+ "files": [
+  {
+   "data": "iVBORw0KGgpmaXh0dXJlLXBuZw==",
+   "mime": "image/png",
+   "source": {
+    "type": "inline"
+   },
+   "name": "capture.png",
+   "mention": {
+    "start": 0,
+    "end": 9,
+    "text": "[Image 1]"
+   }
+  },
+  {
+   "data": "JVBERi0xLjQKZml4dHVyZS1wZGYK",
+   "mime": "application/pdf",
+   "source": {
+    "type": "uri",
+    "uri": "file:///tmp/absent-rapport.pdf"
+   },
+   "name": "rapport.pdf",
+   "mention": {
+    "start": 10,
+    "end": 19,
+    "text": "[Image 2]"
+   }
+  }
+ ],
+ "agents": []
+}
