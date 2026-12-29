@@ -133,13 +133,16 @@ body.side-off #sideShow{display:inline-flex}
 #editBtn.on{color:var(--text)}
 .foot{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:2px}
 .footrow{display:flex;align-items:center;gap:2px}.footrow #setBtn{flex:1}.foot .sidetog{width:30px;height:30px;margin-left:0}
-.cu{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:var(--r-s);padding:6px 10px;margin:2px 0 8px;cursor:pointer;color:var(--muted)}
+.cu{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:var(--r-s);padding:6px 10px;margin:2px 0 8px;cursor:pointer;color:var(--muted);white-space:normal;flex:none}
 .cu:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cu-h{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:500}
 .cu-h b{color:var(--text);font-weight:600}.cu.over .cu-h em{color:var(--warn)}.cu-h em{font-style:normal}
+.cu-h5{margin-top:10px}
 .cu-bar{position:relative;height:4px;border-radius:2px;background:var(--bg2);margin-top:5px}
 .cu-bar i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--ok)}
-.cu.over .cu-bar i{background:var(--warn)}.cu.crit .cu-bar i{background:var(--danger)}
+.cu.over .cu-bar:not(.b5) i{background:var(--warn)}.cu.crit .cu-bar:not(.b5) i{background:var(--danger)}
+.cu-bar.b5 i{background:var(--ok)}
+.cu-bar.b5.warn i{background:var(--warn)}.cu-bar.b5.crit i{background:var(--danger)}
 .cu-bar s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--text);opacity:.55}
 
 /* forms and buttons */
@@ -3959,21 +3962,27 @@ $("#sDlg").addEventListener("change",e=>{const t=e.target;
 $("#sDlg").addEventListener("input",e=>{if(e.target.id==="ricQ")ricFilter(e.target.value)});
 
 const CU={d:null};
+const cuLeft=s=>{s=Math.max(0,Math.round(s));if(s<60)return s+"s";const m=Math.round(s/60);if(m<60)return m+" min";const h=Math.floor(m/60),r=m%60;return h+" h"+(r?" "+r+" min":"")};
 function cuPaint(){const el=$("#cu");if(!el)return;const d=CU.d,fmt=n=>Math.round(n)+"%";
   const when=t=>new Date(t).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
   const brand=d?.plan==="Antigravity"||!d?.plan?"Antigravity":"Claude";
   const w=d?.limits&&(d.limits.find(l=>l.kind==="weekly_all")||d.limits.find(l=>l.group==="weekly"));
   if(!w){el.className="cu";el.innerHTML=`<div class="cu-h"><span>${brand}</span><span>–</span></div><div class="cu-bar"><i style="width:0"></i></div>`;el.title=(d?.error||"Could not read.")+" Click to retry.";return}
   const end=w.resets_at?Date.parse(w.resets_at):NaN;
-  if(Number.isFinite(end)&&end<=Date.now()&&Date.now()-(CU.again||0)>60000){CU.again=Date.now();loadCU(true);return}
-  const used=w.percent,fh=d.five_hour,fhTxt=fh&&fh.percent!=null?` 5h: ${fmt(fh.percent)} used${fh.resets_at?" (resets "+when(fh.resets_at)+")":""}.`:"";
+  const fh=d.five_hour,fhEnd=fh?.resets_at?Date.parse(fh.resets_at):NaN;
+  if((Number.isFinite(end)&&end<=Date.now()||Number.isFinite(fhEnd)&&fhEnd<=Date.now())&&Date.now()-(CU.again||0)>60000){CU.again=Date.now();loadCU(true);return}
+  const used=w.percent,u5=fh&&fh.percent!=null?Math.max(0,Math.min(100,Number(fh.percent)||0)):null;
+  const rem5=u5!=null&&Number.isFinite(fhEnd)?Math.max(0,(fhEnd-Date.now())/1000):null;
+  const remTxt=rem5==null?"":rem5<=0?"resetting":"reset in "+cuLeft(rem5);
+  const fhRow=u5==null?"":`<div class="cu-h cu-h5"><span>5h</span><span><b>${fmt(u5)}</b>${remTxt?` <em>${remTxt}</em>`:""}</span></div><div class="cu-bar b5${u5>=90?" crit":u5>75?" warn":""}"><i style="width:${u5}%"></i></div>`;
+  const fhTxt=u5!=null?` 5h: ${fmt(u5)} used${remTxt?` (${remTxt})`:""}.`:"";
   if(!Number.isFinite(end)){
     el.className="cu"+(used>=90?" crit":"");
-    el.innerHTML=`<div class="cu-h"><span>${brand}</span><span><b>${fmt(used)}</b></span></div><div class="cu-bar"><i style="width:${Math.min(100,used)}%"></i></div>`;
+    el.innerHTML=`<div class="cu-h"><span>${brand}</span><span><b>${fmt(used)}</b></span></div><div class="cu-bar"><i style="width:${Math.min(100,used)}%"></i></div>${fhRow}`;
     el.title=`${brand}: ${fmt(used)} of the week used.${fhTxt}${d.stale?" Old reading: "+d.stale:""} Click to refresh.`;el.setAttribute("aria-label",el.title);return}
   const start=end-7*864e5,k=Math.min(7,Math.max(1,Math.floor((Date.now()-start)/864e5)+1)),cap=k*100/7;
   el.className="cu"+(used>=90?" crit":used>cap?" over":"");
-  el.innerHTML=`<div class="cu-h"><span>${brand}</span><span><b>${fmt(used)}</b> <em>/ ${fmt(cap)}</em></span></div><div class="cu-bar"><i style="width:${Math.min(100,used)}%"></i>${k<7?`<s style="left:${cap}%"></s>`:""}</div>`;
+  el.innerHTML=`<div class="cu-h"><span>${brand}</span><span><b>${fmt(used)}</b> <em>/ ${fmt(cap)}</em></span></div><div class="cu-bar"><i style="width:${Math.min(100,used)}%"></i>${k<7?`<s style="left:${cap}%"></s>`:""}</div>${fhRow}`;
   el.title=`${brand}: ${fmt(used)} of the week used. Today's limit (day ${k}/7): ${fmt(cap)}, until ${when(start+k*864e5)}. Resets ${when(end)}.${fhTxt}${d.stale?" Old reading: "+d.stale:""} Click to refresh.`;el.setAttribute("aria-label",el.title)}
 async function loadCU(fresh){if(!CFG.usage){const e=$("#cu");if(e)e.hidden=true;return}const d=await fetch("/api/claude-usage"+(fresh?"?fresh=1":"")).then(r=>r.ok?r.json():{error:"The dashboard did not respond (HTTP "+r.status+")."}).catch(()=>({error:"Dashboard unreachable."}));CU.d=d;cuPaint()}
 $("#cu").onclick=()=>loadCU(true);

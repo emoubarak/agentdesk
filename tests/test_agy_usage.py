@@ -26,6 +26,20 @@ class ResetPassed(unittest.TestCase):
         self.assertFalse(cu._reset_passed({"limits": [{"resets_at": None}, {}]}))
         self.assertFalse(cu._reset_passed(None))
 
+    def test_five_hour_reset_passed_is_reread(self):
+        old = {"limits": [{"percent": 50, "resets_at": "2099-01-01T00:00:00+00:00"}],
+               "five_hour": {"percent": 100, "resets_at": "2020-01-01T00:00:00+00:00"}}
+        cu._CACHE.update(t=time.time(), res=old)
+        calls = []
+        cu._fetch = lambda: calls.append(1) or {"limits": [{"percent": 50, "resets_at": "2099-01-01T00:00:00+00:00"}],
+                                                "five_hour": {"percent": 0, "resets_at": "2099-01-01T05:00:00+00:00"}}
+        self.assertEqual(cu.usage()["five_hour"]["percent"], 0)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(cu.usage()["five_hour"]["percent"], 0)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(cu._reset_passed({"five_hour": {"resets_at": "2020-01-01T00:00:00Z"}}))
+        self.assertFalse(cu._reset_passed({"five_hour": {"resets_at": "2099-01-01T00:00:00Z"}}))
+
     def test_parse_agy(self):
         raw = {
             "status": "SUCCESS",

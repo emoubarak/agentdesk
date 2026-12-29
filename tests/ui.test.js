@@ -100,6 +100,11 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
                    { title: "CA3", start: "2026-10-15", end: "2026-10-25", allDay: true, cal: "books", color: "#f76b15", where: "", note: "", href: "/a/c.ics", etag: "y", calId: "books", rec: false, recId: null, repo: "", shared: false, ro: true }] });
         if (url.pathname.startsWith("/api/files/")) return res(200, []);
         if (url.pathname === "/api/agents") return res(200, agents || { instances: [], links: {} });
+        if (url.pathname === "/api/claude-usage") return res(200, w.__usage || {
+          plan: "Antigravity",
+          limits: [{ kind: "weekly_all", group: "weekly", percent: 49, resets_at: "2026-10-24T10:00:00", active: true }],
+          five_hour: { percent: 100, resets_at: "2026-10-17T11:17:00" },
+        });
         if (url.pathname === "/api/agents/send") { const b = JSON.parse(o.body); return res(200, { inst: b.inst, profile: b.profile, kind: "task", id: 300, when: "now", next: null, ended: false, status: "en_attente", word: "waiting", question: "", takeover: "", url: "http://pc:8090/#taches/300" }) }
         return res(404, {});
       };
@@ -1291,4 +1296,20 @@ test("Chat files: attachments in a message, document cards, preview dialog, send
   assert.match(sent.images[0], /-rapport\.pdf$/);
   assert.ok(c.querySelector(".cm.u.pend .fcard.k-pdf"), "pending bubble shows the file card");
   assert.deepStrictEqual(p.errors, []);
+});
+
+test("Sidebar usage: 5-hour Antigravity curve and reset countdown sit under the week curve", async () => {
+  const p = page({});
+  await p.settle();
+  const cu = p.d.querySelector("#cu");
+  const h5 = cu.querySelector(".cu-h5");
+  assert.ok(h5, "5h row is rendered");
+  assert.match(h5.textContent, /5h/);
+  assert.match(h5.textContent, /100%/);
+  assert.match(h5.textContent, /reset in 1 h 17 min/);
+  const bars = cu.querySelectorAll(".cu-bar");
+  assert.equal(bars.length, 2, "week bar then 5h bar");
+  assert.ok(bars[1].classList.contains("b5") && bars[1].classList.contains("crit"), "5h bar is red at 100%");
+  assert.ok(cu.querySelector(".cu-h") && !cu.querySelector(".cu-h").classList.contains("cu-h5"));
+  assert.ok(cu.title.includes("5h: 100% used"), "tooltip keeps the 5h reading");
 });

@@ -60,12 +60,14 @@ def _fetch():
 
 
 def _reset_passed(res):
-    """True if a limit of the cached reading has already reset: its percentage no longer holds."""
-    for l in (res or {}).get("limits") or []:
+    """True if a limit or the 5-hour window of the cached reading has already reset: its percentage no longer holds."""
+    cuts = [l.get("resets_at") for l in (res or {}).get("limits") or [] if isinstance(l, dict)]
+    cuts.append(((res or {}).get("five_hour") or {}).get("resets_at"))
+    for cut in cuts:
         try:
-            if datetime.datetime.fromisoformat(l["resets_at"].replace("Z", "+00:00")).timestamp() <= time.time():
+            if cut and datetime.datetime.fromisoformat(cut.replace("Z", "+00:00")).timestamp() <= time.time():
                 return True
-        except (KeyError, TypeError, ValueError, AttributeError):
+        except (AttributeError, TypeError, ValueError):
             pass
     return False
 
