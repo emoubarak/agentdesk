@@ -1297,8 +1297,9 @@ def _oc_db(host=""):
 
 
 def _oc_read(sid, frm, before=None, db_path=None):
-    """opencode conversation: its database, read only. The cursor is the seq of the first unfinished message."""
-    none = {"session": "", "items": [], "next": None}
+    """opencode conversation: its database, read only. The cursor is the seq of the first unfinished message.
+    cost: dollars spent on OpenRouter messages of this conversation (other providers are subscription or free)."""
+    none = {"session": "", "items": [], "next": None, "cost": 0.0}
     try:
         db = sqlite3.connect("file:" + urllib.parse.quote(db_path or OC_DB) + "?mode=ro", uri=True, timeout=3)
     except sqlite3.Error:
@@ -1307,6 +1308,13 @@ def _oc_read(sid, frm, before=None, db_path=None):
         top = db.execute("select max(seq) from session_message where session_id=?", (sid,)).fetchone()[0]
         if top is None:
             return none
+        try:
+            cost = float(db.execute(
+                "select coalesce(sum(json_extract(data,'$.cost')),0) from session_message "
+                "where session_id=? and type='assistant' and json_extract(data,'$.model.providerID')='openrouter'",
+                (sid,)).fetchone()[0] or 0)
+        except (sqlite3.Error, ValueError, TypeError):
+            cost = 0.0
         first = before is None and (frm is None or frm > top + 1)
         if before is not None:
             rows = db.execute("select id,type,seq,data from session_message where session_id=? and seq<? order by seq desc limit ?", (sid, before, CHAT_OLD)).fetchall()[::-1]
@@ -1334,8 +1342,8 @@ def _oc_read(sid, frm, before=None, db_path=None):
             prev = items[-CHAT_MAX]["p"]
             items = [x for x in items if x["p"] >= prev]
         if before is not None:
-            return {"session": sid, "items": items, "prev": prev}
-        return {"session": sid, "items": items, "prev": prev if first else None, "next": nxt if nxt is not None else top + 1, "reset": first and frm is not None}
+            return {"session": sid, "items": items, "prev": prev, "cost": cost}
+        return {"session": sid, "items": items, "prev": prev if first else None, "next": nxt if nxt is not None else top + 1, "reset": first and frm is not None, "cost": cost}
     except (sqlite3.Error, ValueError):
         return none
     finally:

@@ -816,6 +816,7 @@ body.side-off main.tmall{padding:0}
 .typing i{display:inline-flex;gap:4px}
 .typing i b{width:5px;height:5px;border-radius:50%;background:var(--th-faint);animation:cdot 1.2s ease-in-out infinite}
 .typing i b:nth-child(2){animation-delay:.15s}.typing i b:nth-child(3){animation-delay:.3s}
+.typing .tcost{color:var(--th-faint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 @keyframes cdot{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-2px)}}
 .tchat .cst{display:flex;align-items:center;gap:10px;margin:0 auto 8px;padding:8px 11px;border-radius:var(--r-m);background:color-mix(in srgb,var(--th-warn) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--th-warn) 40%,transparent);color:var(--th-warn);font-size:12.5px;max-width:var(--cw);width:calc(100% - 40px)}
 .tchat .cst:empty{display:none}
@@ -3049,7 +3050,7 @@ function actTarget(it){const i=it.input||{};
 const CM=new Map();// terminal → {el,list,msgs,ta,next,session,tools,group,timer}
 function chatOf(id){let c=CM.get(id);if(c)return c;
   const el=document.createElement("div");el.className="tchat";el.dataset.cid=id;el.hidden=true;
-  el.innerHTML=`<div class="cl" role="log" aria-label="Conversation with the agent"><div class="cskel" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="msgs"></div><div class="typing" hidden><i><b></b><b></b><b></b></i><span></span></div></div>
+  el.innerHTML=`<div class="cl" role="log" aria-label="Conversation with the agent"><div class="cskel" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="msgs"></div><div class="typing" hidden><i><b></b><b></b><b></b></i><span class="wt"></span><span class="tcost" title="Spent on OpenRouter in this conversation" hidden></span></div></div>
     <button type="button" class="cdown" hidden aria-label="Go to the latest message" title="Go to the latest message">${si("send")}</button>
     <div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
     <div class="cpop" id="cpop-${id}" role="listbox" aria-label="Commands" hidden></div>
@@ -3057,7 +3058,7 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     <form class="cin"><div class="cimgs" hidden></div><input type="file" multiple hidden><button type="button" class="cadd" aria-label="Add files" title="Add files (or paste, or drop them here)">${si("clip")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form>`;
   tScreens.append(el);
   c={id,el,list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
-    next:null,session:"",tools:new Map(),seen:new Set(),group:null,timer:0,loading:false,stick:true,pop:el.querySelector(".cpop"),cmds:null,imgs:[],items:[],orph:new Map(),old:null,dirs:[],docs:new Map(),mediaSeen:new Map(),born:Date.now()};CM.set(id,c);c.kept=chatKept(c);
+    next:null,session:"",cost:0,tools:new Map(),seen:new Set(),group:null,timer:0,loading:false,stick:true,pop:el.querySelector(".cpop"),cmds:null,imgs:[],items:[],orph:new Map(),old:null,dirs:[],docs:new Map(),mediaSeen:new Map(),born:Date.now()};CM.set(id,c);c.kept=chatKept(c);
   const down=el.querySelector(".cdown"),atBottom=()=>c.list.scrollHeight-c.list.scrollTop-c.list.clientHeight<60;
   const syncDown=()=>{const bottom=atBottom();if(bottom)c.stick=true;down.hidden=c.stick||bottom};
   let user=0;const mark=()=>{user=Date.now()};["wheel","touchmove","keydown","pointerdown"].forEach(k=>c.list.addEventListener(k,mark,{passive:true}));
@@ -3636,11 +3637,16 @@ function chatBtn(c){const busy=TS.find(s=>s.id===c.id)?.state==="busy",stop=busy
 const SNOW=new Set();
 const snowBtn=s=>`<button type="button" class="snow" data-snow="${s.id}"${SNOW.has(s.id)?" disabled":""} title="${cWho(s)==="Claude"?"Claude reads it right away; a running command continues in the background":s.chat==="agy"?"Antigravity reads it at its next step, without waiting for the end":cWho(s)+" stops what it is doing and reads it right away"}">Send now</button>`;
 async function sendNow(id){if(SNOW.has(id))return;SNOW.add(id);paintTerm();try{await tpost("sendnow",{id});const s=TS.find(x=>x.id===id);if(s)s.queue=[]}catch(err){toast(err.message)}finally{SNOW.delete(id);paintTerm()}}
+const fmtUSD=n=>"$"+(n>=0.01?n.toFixed(2):n.toFixed(4));
+function chatTyping(c){const s=TS.find(x=>x.id===c.id),ty=c.el.querySelector(".typing"),who=s?cWho(s):"Claude";
+  ty.hidden=s?.state!=="busy";ty.querySelector(".wt").textContent=who+" is working…";
+  const tc=ty.querySelector(".tcost"),cost=+c.cost||0,show=s?.chat==="opencode"&&cost>0;
+  tc.hidden=!show;tc.textContent=show?fmtUSD(cost):""}
 function chatState(c){const s=TS.find(x=>x.id===c.id),st=c.el.querySelector(".cst");
   const who=s?cWho(s):"Claude",ask=!!s?.ask;
   st.innerHTML=ask?`${tdot("wait",tWho(s))}<span title="${esc(s.msg)}">${esc(s.msg||tWho(s)+" is waiting for your answer")}</span><button type="button" data-cgo>Answer in the terminal</button>`:"";
   {const q=c.el.querySelector(".cqu"),l=ask?[]:s?.queue||[],h=l.length?`<span title="${esc(l.join("\n"))}"><b>${l.length>1?l.length+" messages":"1 message"} queued</b>, ${esc(l[l.length-1]||"message")}</span>${snowBtn(s)}`:"";if(q._h!==h)q.innerHTML=q._h=h}
-  {const ty=c.el.querySelector(".typing");ty.hidden=s?.state!=="busy";ty.querySelector("span").textContent=who+" is working…"}
+  chatTyping(c);
   
   c.ta.disabled=ask&&!(KB.on&&document.activeElement===c.ta);
   c.ta.placeholder=ask?"Answer its question in the terminal first":isPhone()?"Message "+who:"Write to "+who+"…"+(who==="Claude"?" ( / for commands)":"");
@@ -3685,7 +3691,9 @@ function chatDraft(c,t){if((c.dtxt||"")===t)return;c.dtxt=t;let e=c.draftEl;
   e.innerHTML=chatMd(t)}
 function chatAdd(c,d){
   c.el.querySelector(".cskel")?.remove();
-  if(d.reset||c.session&&d.session!==c.session){c.session="";c.next=null;c.items=[];c.msgs.innerHTML="";c.tools.clear();c.seen.clear();c.orph.clear();c.old=null;c.gen=(c.gen||0)+1;c.group=null;c.dirs=[];c.mediaSeen.clear();chatDraft(c,"");c.cmds=c.cmdsP=null;cmdsLoad(c);if(!d.reset)return}
+  if(d.reset||c.session&&d.session!==c.session){c.session="";c.next=null;c.cost=0;c.items=[];c.msgs.innerHTML="";c.tools.clear();c.seen.clear();c.orph.clear();c.old=null;c.gen=(c.gen||0)+1;c.group=null;c.dirs=[];c.mediaSeen.clear();chatDraft(c,"");c.cmds=c.cmdsP=null;cmdsLoad(c);if(!d.reset){chatTyping(c);return}}
+  if("cost" in d)c.cost=+d.cost||0;
+  chatTyping(c);
   if(!d.session){c.next=null;if(!c.msgs.children.length)c.msgs.innerHTML='<p class="cempty">The conversation will appear here once the agent has started.</p>';return}
   const first=c.next==null;c.session=d.session;c.next=d.next;if(first){c.stick=true;c.old=c.kprev=d.prev??null}
   if(d.items.length)c.msgs.querySelector(".cempty")?.remove();

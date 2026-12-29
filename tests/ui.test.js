@@ -868,6 +868,28 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Chat: OpenRouter spend shown beside OpenCode working", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "opencode", created: 1792280000, state: "busy", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  await p.settle(); await p.settle();
+  p.w.__chat = { session: "s1", next: 200, cost: 0.4851569, items: [{ id: "1", role: "user", text: "Hi" }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const ty = p.d.querySelector(".tchat .typing"), tc = ty.querySelector(".tcost");
+  assert.ok(!ty.hidden, "OpenCode is working");
+  assert.strictEqual(ty.querySelector(".wt").textContent, "opencode is working…");
+  assert.strictEqual(tc.hidden, false, "the OpenRouter spend is shown");
+  assert.strictEqual(tc.textContent, "$0.49");
+  p.w.__chat = { session: "s1", next: 201, cost: 0.9, items: [] };
+  await new Promise(r => setTimeout(r, 1350)); await p.settle();
+  assert.strictEqual(tc.textContent, "$0.90", "the spend follows the conversation");
+  assert.deepStrictEqual(p.errors, []);
+  const q = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "opencode", created: 1792280000, state: "busy", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  await q.settle(); await q.settle();
+  q.w.__chat = { session: "s1", next: 200, cost: 0, items: [{ id: "1", role: "user", text: "Hi" }] };
+  q.d.querySelector('#tbar [data-tview="chat"]').click(); await q.settle(); await q.settle();
+  assert.strictEqual(q.d.querySelector(".tchat .typing .tcost").hidden, true, "no mounted cost: nothing shown");
+  assert.deepStrictEqual(q.errors, []);
+});
+
 test("Terminal: a first message sent in the terminal view opens the Chat", async () => {
   const p = page({ hash: "#terminals", term: [
     { id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true },
