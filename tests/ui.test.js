@@ -25,6 +25,7 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
   const dom = new JSDOM(HTML, {
     url: "http://127.0.0.1:8421/" + hash, runScripts: "dangerously", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder;
       const RealDate = w.Date;
       w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW.getTime()])) } static now() { return NOW.getTime() } };
       w.matchMedia = q => ({ matches: !!phone && /coarse|max-width/.test(q), media: q, addEventListener() {}, removeEventListener() {} });
@@ -38,7 +39,7 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
       w.__clip = "";
       try { Object.defineProperty(w.navigator, "clipboard", { value: { writeText: async t => { w.__clip = t } }, configurable: true }); } catch {}
       const A = class { constructor(a, b) { if (b?.writeText) w.__clipWrite = b.writeText } fit() {} dispose() {} onContextLoss() {} };
-      w.Terminal = class { constructor() { this.cols = 80; this.rows = 24; this.unicode = {} } loadAddon() {} open(el) { el.textContent = "xterm" } attachCustomKeyEventHandler() {} onData() {} onBinary() {} onResize() {} write() {} focus() {} dispose() {} };
+      w.Terminal = class { constructor() { this.cols = 80; this.rows = 24; this.unicode = {}; this.options = { fontSize: 13 } } loadAddon() {} open(el) { el.textContent = "xterm" } attachCustomKeyEventHandler() {} onData(cb) { this.ondata = cb } onBinary() {} onResize() {} write() {} focus() {} dispose() {} paste(v) { this.pasted = (this.pasted || "") + v } };
       Object.assign(w, { FitAddon: { FitAddon: A }, WebLinksAddon: { WebLinksAddon: A }, ClipboardAddon: { ClipboardAddon: A }, Unicode11Addon: { Unicode11Addon: A }, WebglAddon: { WebglAddon: A } });
       w.__ws = []; w.WebSocket = class { constructor(u) { this.url = u; w.__ws.push(u) } send() {} close() {} };
       w.marked = { parse: t => "<p>" + t + "</p>" }; w.DOMPurify = { sanitize: x => x, addHook() {} };
@@ -864,6 +865,48 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   p.d.querySelector('#tbar [data-tview="term"]').click(); await p.settle();
   assert.ok(c.hidden, "Chat view hidden");
   assert.ok(!p.d.querySelector(".termhost.chatmode"));
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Terminal: a first message sent in the terminal view opens the Chat", async () => {
+  const p = page({ hash: "#terminals", term: [
+    { id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true },
+    { id: "t00000002", repo: "~/repos", kind: "shell", created: 1792280001, state: "", t: 0, msg: "", unseen: false, chat: false }] });
+  await p.settle(); await p.settle();
+  const key = async (id, ...ks) => { const cb = p.w.eval(`TM.get("${id}").term.ondata`); for (const k of ks) cb(k); await p.settle(); };
+  // a shell terminal stays in Terminal view
+  p.d.querySelector('#tbar [data-tsel="t00000002"]').click(); await p.settle();
+  await key("t00000002", "l", "s", "\r");
+  assert.ok(!p.d.querySelector(".tchat:not([hidden])"), "a shell command does not open the Chat");
+  assert.ok(!p.w.eval('tView["t00000002"]'), "no Chat view chosen for the shell");
+  // first message typed in the Claude terminal: switch to Chat
+  p.d.querySelector('#tbar [data-tsel="t00000001"]').click(); await p.settle();
+  await key("t00000001", "H", "i", "\r"); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat");
+  assert.ok(c && !c.hidden, "the Chat view is shown after the first message");
+  assert.ok(p.d.querySelector('#tbar [data-tview="chat"][aria-pressed="true"]'), "the Chat button is pressed");
+  assert.ok(p.d.querySelector(".termhost.chatmode"));
+  assert.ok(p.calls.some(x => x.path === "/api/term/chat?id=t00000001"), "the conversation is read");
+  // an explicit return to Terminal is kept on the next message
+  p.d.querySelector('#tbar [data-tview="term"]').click(); await p.settle();
+  await key("t00000001", "a", "g", "a", "i", "n", "\r");
+  assert.ok(c.hidden, "the chosen Terminal view stays");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Phone: a first message sent from the terminal composer opens the Chat", async () => {
+  const p = page({ phone: true, hash: "#terminals", term: [
+    { id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
+  await p.settle(); await p.settle();
+  p.w.eval('TM.get("t00000001").ws.readyState = 1');
+  const ta = p.d.querySelector(".tcomp textarea");
+  ta.value = "Hello from the composer"; ta.dispatchEvent(new p.w.Event("input", { bubbles: true }));
+  p.d.querySelector("[data-tsend]").click(); await p.settle();
+  await new Promise(r => setTimeout(r, 260)); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat");
+  assert.ok(c && !c.hidden, "the Chat view is shown");
+  assert.strictEqual(p.w.eval('TM.get("t00000001").term.pasted'), "Hello from the composer");
+  assert.ok(p.d.querySelector('#tbar [data-tview="chat"][aria-pressed="true"]'));
   assert.deepStrictEqual(p.errors, []);
 });
 

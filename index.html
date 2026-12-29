@@ -2933,7 +2933,7 @@ function termOf(id){let t=TM.get(id);if(t)return t;
   el.addEventListener("paste",e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith("image/"));if(!f)return;
     e.preventDefault();e.stopPropagation();pasteImage(t,f)},true);
   t={id,term,fit,el,ws:null,tries:0,claim:tClaimNew.delete(id),own:undefined,win:null};TM.set(id,t);
-  term.onData(d=>{if(Date.now()-(t.kd||0)<1000)tclaim(t);tkeyBytes(t,d)});
+  term.onData(d=>{if(Date.now()-(t.kd||0)<1000)tclaim(t);tkeyBytes(t,d);ttyped(t,d)});
   term.onResize(({cols,rows})=>{if(t.ws?.readyState===1)t.ws.send(J({cols,rows}))});
   new ResizeObserver(()=>{if(el.offsetWidth)tfit(t)}).observe(el);
   document.fonts?.ready.then(()=>tfit(t));
@@ -4134,7 +4134,24 @@ function tcompFlush(t,ta){const v=ta.value;if(!v)return false;
   t.term.paste(v);ta.value="";tDraft[t.id]="";saveDraft();tcompFit(ta);return true}
 function tcompSend(){const ta=tcompTa(),t=TM.get(ta?.dataset.id||curTid());
 if(!ta||!t)return;tclaim(t);
-  try{const sent=tcompFlush(t,ta);setTimeout(()=>tkeyBytes(t,"\r"),sent?150:0)}catch{}}
+  try{const sent=tcompFlush(t,ta);setTimeout(()=>{tkeyBytes(t,"\r");if(sent)tchatFirst(t.id)},sent?150:0)}catch{}}
+function tchatFirst(id){if(tView[id])return false;const s=TS.find(x=>x.id===id);
+  if(!s||!(s.chat||AGENTN[s.kind])||s.ask||s.state==="wait")return false;
+  tView[id]="chat";tViewSave();paintTerm();
+  if(matchMedia("(pointer:fine)").matches)requestAnimationFrame(()=>CM.get(id)?.ta.focus({preventScroll:true}));return true}
+function ttyped(t,d){let b=t.tbuf||"",paste=!!t.tpaste,sub=false;
+  for(let i=0;i<d.length;i++){const c=d[i];
+    if(c==="\x1b"){
+      if(d.startsWith("\x1b[200~",i)){paste=true;i+=5;continue}
+      if(d.startsWith("\x1b[201~",i)){paste=false;i+=5;continue}
+      const m=/^(?:\[[0-?]*[ -/]*[@-~]|O.)/.exec(d.slice(i+1));if(m){i+=m[0].length;continue}
+      b="";continue}
+    if(c==="\r"){if(paste){b+="\n";continue}if(b.trim())sub=true;b="";continue}
+    if(c==="\n"){b+="\n";continue}
+    if(c==="\x7f"||c==="\b"){b=b.slice(0,-1);continue}
+    if(c==="\x03"||c==="\x15"){b="";continue}
+    if(c>=" ")b+=c}
+  t.tbuf=b.length>10000?b.slice(-10000):b;t.tpaste=paste;if(sub)tchatFirst(t.id)}
 document.addEventListener("input",e=>{if(!e.target.matches?.(".tcomp textarea"))return;const id=e.target.dataset.id||curTid();if(id){tDraft[id]=e.target.value;saveDraft()}tcompFit(e.target)});
 document.addEventListener("keydown",e=>{const ta=e.target;if(!ta.matches?.(".tcomp textarea"))return;const t=TM.get(curTid());if(!t)return;tclaim(t);if(e.isComposing)return;
   if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();return tcompSend()}
