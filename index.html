@@ -2754,7 +2754,7 @@ const TKINDS=[["shell","Terminal"],["claude-ask","Claude"],["claude","Claude (by
 const kindName=k=>TKINDS.find(([x])=>x===k)?.[1]||"Terminal";// full name (menu, tooltip)
 const AGENTN={claude:"Claude","claude-ask":"Claude",opencode:"opencode","opencode-auto":"opencode",pi:"Pi",agy:"Antigravity","agy-auto":"Antigravity"};
 const LAUNCH=[["claude-ask","Claude"],["opencode","OpenCode"],["agy","Antigravity"],["pi","Pi"]];
-const launchHtml=s=>{if(!s)return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Open an agent in this folder">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Open ${l} in this folder" title="Open ${l} in this folder">${l}</button>`).join("")}</div>`:""};
+const launchHtml=s=>{if(!s||s.kind!=="shell")return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Open an agent in this folder">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Open ${l} in this folder" title="Open ${l} in this folder">${l}</button>`).join("")}</div>`:""};
 $("#iClaude").innerHTML=si("spark")+"Assign to "+(AGENTN[CFG.agent]||"agent");
 const tWho=s=>s.agent||AGENTN[s.kind]||({pi:"Pi",opencode:"opencode",agy:"Antigravity"})[s.chat]||"Claude";
 const termAuto=(s,l)=>{const n=tRepo(s.repo),same=l.filter(x=>!x.name||x.id===s.id).sort((a,b)=>a.created-b.created||(a.id<b.id?-1:1));

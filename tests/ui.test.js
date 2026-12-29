@@ -986,6 +986,22 @@ test("Phone: the program chips of the new-terminal sheet choose what opens", asy
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Phone: agent launch buttons only on a blank (shell) terminal", async () => {
+  const T = (id, kind) => ({ id, repo: "demo-user/tool", kind, created: 1792280000, state: "", t: 0, msg: "", unseen: false });
+  const p = page({ phone: true, term: [T("t00000001", "claude")] });
+  await p.settle(); await p.settle(); await p.settle();
+  p.w.eval('go("@term")'); await p.settle(); await p.settle();
+  assert.ok(p.d.querySelector('#tbar .tab.on[data-tsel="t00000001"]'));
+  assert.equal(p.d.querySelectorAll(".tband [data-launch]").length, 0, "agent terminal: no launch buttons");
+  p.w.__es.emit([T("t00000001", "claude"), T("t00000002", "shell")]); await p.settle(); await p.settle();
+  p.d.querySelector('#tbar .tab[data-tsel="t00000002"]').click(); await p.settle(); await p.settle();
+  const b = [...p.d.querySelectorAll(".tband [data-launch]")].map(x => x.dataset.launch);
+  assert.deepStrictEqual(b, ["claude-ask", "opencode", "agy", "pi"], "shell terminal: launch buttons shown");
+  p.d.querySelector('#tbar .tab[data-tsel="t00000001"]').click(); await p.settle(); await p.settle();
+  assert.equal(p.d.querySelectorAll(".tband [data-launch]").length, 0);
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("#overview goes to All issues; #loop is a dedicated tab with PRs and ready issues", async () => {
   const gh = JSON.parse(JSON.stringify(GH)), rs = gh.owners.flatMap(o => o.repos), shown = rs.find(r => r.issues.length);
   const base = shown.issues[0], hid = rs.find(r => r.full === "demo-user/cache");
