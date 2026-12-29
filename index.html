@@ -3786,7 +3786,7 @@ function folderPaths(t){
   let m;
   while((m=re.exec(s))&&out.length<4){
     let p=m[2].replace(/[.,;:]+$/,"").replace(/\/+$/,"");
-    if(!p||/:\/\//.test(s.slice(Math.max(0,m.index-300),m.index+2)))continue;
+    if(!/^(?:~\/|\/)/.test(p)||/:\/\//.test(s.slice(Math.max(0,m.index-300),m.index+2)))continue;
     const b=p.split("/").pop()||"";
     if(!b||b==="."||b===".."||/\.[A-Za-z0-9]{1,8}$/.test(b))continue;
     if(FSKIP.test(p)||canonP(p)==="repos"||!canonP(p))continue;

@@ -1201,6 +1201,25 @@ test("Chat: a folder cited in the answer lists its media files and names them in
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Chat: approximate values (~3,5 M, ~0,80 $) are not taken for folders", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  p.w.__chat = { session: "s1", next: 120, items: [{ id: "1", role: "assistant", text:
+    "| Poste | Tokens | Coût |\n| --- | --- | --- |\n| Réparations, tests | ~3,5 M | ~0,80 $ |\n| Vérification | ~2,7 M | ~0,90 $ |\n\nEnviron 0,55 $ et ~3 M de plus." }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a");
+  assert.strictEqual(msg.querySelectorAll(".cfile.k-folder").length, 0, "no folder chip for approximate numbers");
+  assert.strictEqual(msg.querySelector(".cfolder"), null, "no folder panel requested");
+  assert.match(msg.textContent, /~3,5 M/);
+  assert.match(msg.textContent, /~0,80 \$/);
+  assert.match(msg.textContent, /~2,7 M/);
+  assert.match(msg.textContent, /~0,90 \$/);
+  assert.strictEqual(p.w.eval('JSON.stringify(folderPaths("~3,5 M ~0,80 $ ~/demo /home/dev/Partage/ecoute-locale"))'), JSON.stringify(["~/demo", "/home/dev/Partage/ecoute-locale"]));
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Chat: a code folder with documents stays folded until its folder chip is clicked", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
   await p.settle(); await p.settle();
