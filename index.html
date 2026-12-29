@@ -3041,7 +3041,7 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     <form class="cin"><div class="cimgs" hidden></div><input type="file" multiple hidden><button type="button" class="cadd" aria-label="Add files" title="Add files (or paste, or drop them here)">${si("clip")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form>`;
   tScreens.append(el);
   c={id,el,list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
-    next:null,session:"",tools:new Map(),seen:new Set(),group:null,timer:0,loading:false,stick:true,pop:el.querySelector(".cpop"),cmds:null,imgs:[],items:[],orph:new Map(),old:null,dirs:[],mediaSeen:new Map(),born:Date.now()};CM.set(id,c);c.kept=chatKept(c);
+    next:null,session:"",tools:new Map(),seen:new Set(),group:null,timer:0,loading:false,stick:true,pop:el.querySelector(".cpop"),cmds:null,imgs:[],items:[],orph:new Map(),old:null,dirs:[],docs:new Map(),mediaSeen:new Map(),born:Date.now()};CM.set(id,c);c.kept=chatKept(c);
   const down=el.querySelector(".cdown"),atBottom=()=>c.list.scrollHeight-c.list.scrollTop-c.list.clientHeight<60;
   const syncDown=()=>{const bottom=atBottom();if(bottom)c.stick=true;down.hidden=c.stick||bottom};
   let user=0;const mark=()=>{user=Date.now()};["wheel","touchmove","keydown","pointerdown"].forEach(k=>c.list.addEventListener(k,mark,{passive:true}));
@@ -3487,7 +3487,8 @@ async function openFilePreview(o){
       if(kind==="markdown"){
         await loadMd().catch(()=>{});
         const pd=p.includes("/")?p.slice(0,p.lastIndexOf("/")):"",mdirs=mergeDirs(pd?[pd]:[],dirs);
-        body.innerHTML=`<div class="fmd mdv">${chatMd(linkDocs(t),mdirs)}</div>`+(cut?`<p class="fhint">File truncated for preview.</p>`:"");
+        const reg=new Map();docsRegAdd(reg,t);
+        body.innerHTML=`<div class="fmd mdv">${chatMd(linkDocs(t,[],reg),mdirs)}</div>`+(cut?`<p class="fhint">File truncated for preview.</p>`:"");
       }else{
         body.innerHTML=`<div class="fprewrap"><button type="button" class="ccopy fcopy" data-fcopy>Copy</button><pre class="fpre"><code>${esc(t)}</code></pre></div>`;
       }
@@ -3744,15 +3745,29 @@ function docPaths(t){const ALLX=Object.keys(FKIND).sort((a,b)=>b.length-a.length
 const cleanCmd=t=>String(t||"").replace(/`ouvre-dossier\s+((?:~|\/)[^`\n]+)`/g,"$1").replace(/\bouvre-dossier\s+((?:~|\/)[^\s`)]+)/g,"$1");
 const cleanSurface=t=>String(t||"").replace(/`\s*Surface\s*:[^`\n]*`/gi,"").replace(/\bSurface\s*:\s*`[^`\n]*`/gi,"").replace(/\bSurface\s*:\s*(?:~|\/)[^\s`),;]+/gi,"")
   .replace(/\s*;\s*(?=\))/g,"").replace(/\(\s*\)/g,"").replace(/[ \t]+([.,;:!?])/g,"$1").replace(/[ \t]{2,}/g," ");
-function linkDocs(t,skip=[]){
+function docsRegAdd(reg,text){
+  if(!reg||!text)return;
+  let s=String(text);if(s.length>40000)s=s.slice(0,36000)+"\n"+s.slice(-4000);
+  const ALLX=Object.keys(FKIND).sort((a,b)=>b.length-a.length).join("|");
+  const re=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:~|/)[\\w.@%+~/\\-]*\\.(?:"+ALLX+"))(?=$|[\\s`'\")\\]>,;:!?*])","gi");
+  let m;while((m=re.exec(s))){const p=m[2].replace(/[.,;:!?]+$/,""),b=p.split("/").pop().toLowerCase();
+    if(!b)continue;let a=reg.get(b);if(!a)reg.set(b,a=[]);if(a.length<8&&!a.includes(p))a.push(p)}
+}
+function linkDocs(t,skip=[],reg=null){
   const ps=docPaths(t).filter(p=>!skip.includes(p)&&!skip.some(s=>canonP(s)===canonP(p))).sort((a,b)=>b.length-a.length);
   if(!ps.length)return t;
+  const homeRel=x=>String(x).replace(/^~\/?/,"").replace(/^\/(?:home|Users)\/[^/]+\//,"");
+  const resolve=p=>{
+    if(/^(?:~|\/)/.test(p)||!reg)return p;
+    const cands=reg.get(p.split("/").pop().toLowerCase())||[],want=homeRel(p);
+    return cands.find(x=>{const h=homeRel(x);return h===want||h.endsWith("/"+want)})||p};
+  const full=new Map(ps.map(p=>[p,resolve(p)]));
   const escRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
   const re=new RegExp(ps.map(escRx).join("|"),"g"),link=p=>`[${fBase(p).replace(/[\[\]]/g,"")}](file://${p})`;
   const keep=[],hold=m=>"\u0000"+(keep.push(m)-1)+"\u0000";
   let s=String(t).replace(/```[\s\S]*?```|!?\[[^\]\n]*\]\([^)\n]*\)|<a\b[^>]*>[\s\S]*?<\/a>/gi,hold);
-  s=s.replace(/(`+)([^`\n]*?)\1/g,(m,ticks,body)=>{const one=body.trim();if(ps.includes(one))return hold(link(one));return ticks+body.replace(re,p=>fBase(p))+ticks});
-  s=s.replace(re,p=>link(p));
+  s=s.replace(/(`+)([^`\n]*?)\1/g,(m,ticks,body)=>{const one=body.trim();if(ps.includes(one))return hold(link(full.get(one)));return ticks+body.replace(re,p=>fBase(p))+ticks});
+  s=s.replace(re,p=>link(full.get(p)||p));
   return s.replace(/\u0000(\d+)\u0000/g,(_,i)=>keep[+i]);
 }
 function mediaDrop(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a")&&!x.dataset.fin)x.querySelector(":scope>.cmed")?.remove()}
@@ -3769,7 +3784,7 @@ function chatRender(c,items){
   const touched=new Set();
   for(const it of items){
     if(c.seen.has(it.id))continue;c.seen.add(it.id);c.items.push(it);c.dirty=true;
-    dirsAdd(c,it.role==="tool"||it.fold?J(it.input||{})+" "+(it.text||""):(it.text||""),c.oldR);
+    const ctx=it.role==="tool"||it.fold?J(it.input||{})+" "+(it.text||""):(it.text||"");dirsAdd(c,ctx,c.oldR);docsRegAdd(c.docs,ctx);
     if(it.role==="turn"){turnEnd(c.msgs);continue}
     if(it.role==="result"){const r=c.tools.get(it.tool);if(!r)c.orph.set(it.tool,it);else{chatResult(c,it,r);touched.add(r.closest(".acts"))}continue}
     if(it.role==="tool"||it.fold){mediaDrop(c.msgs);
@@ -3784,7 +3799,7 @@ function chatRender(c,items){
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
-    else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),mp=mediaPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw):raw;
+    else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),mp=mediaPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,[],c.docs):raw;
       h=`<div class="cm a">${chatMd(src,dirs).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}${mediaHtml(c,mp,dirs)}</div>`}
     else if(it.role==="thinking")h=`<div class="cm th"><div class="thl">Thinking</div>${chatMd(it.text)}</div>`;
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;

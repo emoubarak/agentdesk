@@ -1241,6 +1241,27 @@ test("Chat: relative files and previews resolve from a folder cited earlier in t
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Chat: a bare file name links to the full path cited earlier in the conversation", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  p.w.__chat = { session: "s1", next: 300, items: [
+    { id: "1", role: "tool", tool: "t1", name: "Read", summary: "/home/dev/.claude/rules/avis-nuance.md", input: { file_path: "/home/dev/.claude/rules/avis-nuance.md" } },
+    { id: "2", role: "result", tool: "t1", text: "===== /home/dev/.claude/rules/avis-nuance.md =====", error: false },
+    { id: "3", role: "assistant", text: "Condenser `avis-nuance.md` en 3 lignes." }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const chip = p.d.querySelector(".tchat .cm.a .cfile");
+  assert.ok(chip, "the bare backticked file name becomes a chip");
+  assert.strictEqual(chip.getAttribute("title"), "~/.claude/rules/avis-nuance.md", "chip points to the full path cited in the conversation");
+  chip.click(); await p.settle(); await p.settle();
+  const call = p.calls.filter(x => x.path.startsWith("/api/term/file")).pop();
+  const fq = new URL(call.path, "http://x").searchParams;
+  assert.strictEqual(fq.get("p"), "~/.claude/rules/avis-nuance.md", "preview requests the full path, not the bare name");
+  assert.ok(p.d.querySelector("#fDlg").open, "the preview opens");
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Chat: multi-image response shows grid below, clickable image chips and hover preview", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
   await p.settle(); await p.settle();
