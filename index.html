@@ -3010,9 +3010,14 @@ function mdInit(){if(mdHook||!window.DOMPurify)return;mdHook=true;
 function loadMd(){if(window.marked&&window.DOMPurify){mdInit();return Promise.resolve()}return mdP||=Promise.all(["/vendor/marked/marked.umd.js","/vendor/dompurify/purify.min.js"].map(u=>new Promise((ok,ko)=>{
   const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>{mdP=null;ko(new Error("The formatting library failed to load."))};document.head.append(s)}))).then(mdInit)}
 function chatMd(t,dirs=[]){if(!window.marked||!window.DOMPurify)return `<p>${esc(t).replace(/\n/g,"<br>")}</p>`;mdInit();
-  const d=document.createElement("div");d.innerHTML=DOMPurify.sanitize(marked.parse(t,{gfm:true,breaks:true}),{FORBID_TAGS:["img","style","form","input"],ADD_ATTR:["data-cfile"]});
-  d.querySelectorAll("a[data-cfile]").forEach(a=>{const p0=a.dataset.cfile,fold=/\/$/.test(p0),p=fold?p0.replace(/\/+$/,""):p0,bare=p.replace(/:\d+(?:-\d+)?$/,""),k=fold?"folder":fKind(bare),s=document.createElement("span");
-    s.className="cfile k-"+k;s.title=p;s.dataset.cfile=p;s.dataset.kind=k;if(fold)s.dataset.cfolder=p;else if(dirs&&dirs.length)s.dataset.d=J(dirs);s.innerHTML=si(fIcon(k));const n=document.createElement("span");n.className="cfn";n.textContent=fold?(bare.split("/").pop()||bare):fBase(bare);s.append(n);a.replaceWith(s)});
+  const d=document.createElement("div");d.innerHTML=DOMPurify.sanitize(marked.parse(t,{gfm:true,breaks:true}),{FORBID_TAGS:["style","form","input"],ADD_ATTR:["data-cfile"]});
+  const chip=(p,fold=false)=>{const bare=p.replace(/:\d+(?:-\d+)?$/,""),k=fold?"folder":fKind(bare),s=document.createElement("span");
+    s.className="cfile k-"+k;s.title=p;s.dataset.cfile=p;s.dataset.kind=k;if(fold)s.dataset.cfolder=p;else if(dirs&&dirs.length)s.dataset.d=J(dirs);s.innerHTML=si(fIcon(k));const n=document.createElement("span");n.className="cfn";n.textContent=fold?(bare.split("/").pop()||bare):fBase(bare);s.append(n);return s};
+  d.querySelectorAll("a[data-cfile]").forEach(a=>{const p0=a.dataset.cfile,fold=/\/$/.test(p0),p=fold?p0.replace(/\/+$/,""):p0;a.replaceWith(chip(p,fold))});
+  d.querySelectorAll("img").forEach(im=>{const raw=im.getAttribute("src")||"";
+    if(!raw||/^(?:https?:|data:)/i.test(raw)){im.remove();return}
+    let p=raw.replace(/^file:\/\//i,"");try{p=decodeURIComponent(p)}catch{}
+    if(!p){im.remove();return}im.replaceWith(chip(p))});
   d.querySelectorAll("p").forEach(p=>{if(!p.children.length&&!p.textContent.trim())p.remove()});
   return d.innerHTML}
 const ACT={Bash:["term","Command","cmd"],Read:["code","Read","read"],Edit:["code","Edit","edit"],MultiEdit:["code","Edit","edit"],
@@ -3864,7 +3869,7 @@ function mediaPick(paths){const u=[...new Set(paths)],k=p=>MEXT[p.split(".").pop
   const vs=u.filter(p=>k(p)==="v"),im=u.filter(p=>k(p)==="i"),au=u.filter(p=>k(p)==="a");
   return [...vs.slice(0,12),...im.slice(0,24),...au]}
 function docPaths(t){const ALLX=Object.keys(FKIND).sort((a,b)=>b.length-a.length).join("|");
-  const out=[],add=p=>{if(p&&out.length<40&&!out.includes(p)&&!out.some(x=>x.endsWith("/"+p)))out.push(p)};
+  const out=[],add=p=>{if(p&&out.length<40&&!out.includes(p)&&!out.some(x=>x.endsWith("/"+p)||home(x)===home(p)))out.push(p)};
   const s=unfile(t).replace(/\]\([^)]*\)/g,"]()").replace(/\bhref\s*=\s*["'][^"']*["']/gi,"");
   const re=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:~|/)[\\w.@%+~/\\-]*\\.(?:"+ALLX+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
   let m;while((m=re.exec(s))&&out.length<40){const p=m[2];if(/:\/\/\S*$/.test(s.slice(Math.max(0,m.index-300),m.index+2)))continue;add(p)}
@@ -3939,15 +3944,15 @@ function chatRender(c,items){
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
-    else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),fl=folderPaths(raw),mp=mediaPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,[],c.docs,fl):raw;
-      h=`<div class="cm a">${chatMd(src,dirs).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}${mediaHtml(c,mp,dirs)}</div>`}
+    else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),fl=folderPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,[],c.docs,fl):raw;
+      h=`<div class="cm a">${chatMd(src,dirs).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}</div>`}
     else if(it.role==="thinking")h=`<div class="cm th"><div class="thl">Thinking</div>${chatMd(it.text)}</div>`;
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;
     else if(it.role==="system"){if(it.text.startsWith("/"))c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());
       h=`<div class="cm s"><span title="${esc(it.text)}">${esc(it.text)}</span></div>`;
       if(it.text==="Interrupted")c.msgs.querySelectorAll(".act .tst.run").forEach(x=>{x.className="tst off";touched.add(x.closest(".acts"))})}
     if(h){c.msgs.insertAdjacentHTML("beforeend",h);
-      if(it.role==="assistant"){const el=c.msgs.lastElementChild;el.dataset.md=raw;scrubMedia(el,mediaScan(raw));mediaDedup(el.querySelector(".cmed"),c);scheduleFolders(c,el,raw)}}}
+      if(it.role==="assistant"){const el=c.msgs.lastElementChild;el.dataset.md=raw;scrubMedia(el,mediaScan(raw))}}}
   touched.forEach(g=>g&&actSum(g))}
 function chatCopies(c){
   c.msgs.querySelectorAll(":scope>.cmc").forEach(x=>x.remove());

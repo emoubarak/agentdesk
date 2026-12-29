@@ -1067,6 +1067,8 @@ test("Dictation: no button when the server has no stt.py", async () => {
 test("Chat: the answer of a turn keeps its media", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
   await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
   p.w.__chat = { session: "s1", next: 120, items: [
     { id: "1", role: "user", text: "make the board" }, { id: "2", role: "assistant", text: "I generate `/tmp/plan1.png`." },
     { id: "3", role: "tool", tool: "tu1", name: "Bash", summary: "gen", input: { command: "gen" } }, { id: "4", role: "result", tool: "tu1", text: "ok", error: false },
@@ -1076,22 +1078,26 @@ test("Chat: the answer of a turn keeps its media", async () => {
   p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const a = [...p.d.querySelectorAll(".tchat .cm.a")];
   assert.strictEqual(a.length, 3);
-  assert.ok(!a[0].querySelector(".cmed"), "message followed by an action: no media");
-  assert.match(a[1].querySelector(".cmed img")?.getAttribute("src") || "", /board\.png/, "final answer before the hook: its image stays");
+  assert.ok(!p.d.querySelector(".tchat .cmed"), "no media deck is appended below answers");
+  assert.deepStrictEqual([...a[0].querySelectorAll(".cfile.k-image")].map(x => x.getAttribute("title")), ["/tmp/plan1.png"], "cited image is an inline chip");
+  assert.deepStrictEqual([...a[1].querySelectorAll(".cfile.k-image")].map(x => x.getAttribute("title")), ["/tmp/board.png"], "final answer before the hook keeps its file chip");
   assert.ok(!p.d.querySelector(".tchat .cm[data-role='turn'], .tchat .cm:empty"), "the end of turn is not shown");
 });
 
 test("Chat: bare file names under a folder cited apart are shown", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
   await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
   p.w.__chat = { session: "s1", next: 120, items: [
     { id: "1", role: "user", text: "a banner" },
     { id: "2", role: "assistant", text: "Files in `/home/x/repo/docs/linkedin/` (Laptop : `/mnt/pc/docs/linkedin/`) :\n- `a-photo.png` : dark\n- `/tmp/b.png` : cream" }] };
   p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
-  const u = [...p.d.querySelectorAll(".tchat .cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams);
-  assert.deepStrictEqual(u.map(q => q.get("p")), ["a-photo.png", "/tmp/b.png"]);
-  assert.deepStrictEqual(u[0].getAll("d"), ["/home/x/repo/docs/linkedin/", "/mnt/pc/docs/linkedin/"]);
-  assert.deepStrictEqual(u[1].getAll("d"), [], "absolute path: no folder");
+  const chips = [...p.d.querySelectorAll(".tchat .cm.a .cfile.k-image")];
+  assert.deepStrictEqual(chips.map(c => c.getAttribute("title")), ["a-photo.png", "/tmp/b.png"]);
+  assert.deepStrictEqual(JSON.parse(chips[0].dataset.d), ["/home/x/repo/docs/linkedin/", "/mnt/pc/docs/linkedin/"], "bare file carries the cited folders");
+  assert.strictEqual(p.w.eval('fURL("t00000001", "/tmp/b.png", ["/a/"]).includes("&d=")'), false, "absolute path: no folder");
+  assert.ok(!p.d.querySelector(".tchat .cmed"), "no media deck is appended");
 });
 
 test("Chat: a folder cited in the answer lists its media files and names them in place", async () => {
@@ -1107,18 +1113,21 @@ test("Chat: a folder cited in the answer lists its media files and names them in
     { id: "1", role: "assistant", text: "Tout est dans `" + dir + "` (5 mp3, `~/Partage/ecoute-locale`), clé dans `notes.md`. À toi : `voix-A` à `voix-B`, `foule-*`." }] };
   p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const msg = p.d.querySelector(".tchat .cm.a");
-  await until(() => msg.querySelector(".cfolder"));
+  await new Promise(r => setTimeout(r, 60));
+  assert.strictEqual(msg.querySelector(".cfolder"), null, "a cited folder is not listed on its own");
   assert.ok(!msg.textContent.includes(dir), "raw folder path is replaced inline");
   const chips = [...msg.querySelectorAll(".cfile.k-folder")];
   assert.deepStrictEqual(chips.map(c => c.textContent), ["ecoute-locale", "ecoute-locale"], "both spellings become folder chips");
+  chips[0].click(); await p.settle(); await p.settle();
   const box = msg.querySelector(".cfolder");
+  assert.ok(box && !box.hidden, "clicking the folder chip lists the folder on demand");
   assert.strictEqual(box.querySelector(".cfhead b").textContent, "ecoute-locale");
   const audios = [...box.querySelectorAll("figure.mf.a audio")].map(a => new URL(a.getAttribute("src"), "http://x").searchParams.get("p"));
   assert.deepStrictEqual(audios.map(x => x.split("/").pop()), ["chanson-A.mp3", "foule-A.mp3", "souffle-A.mp3", "voix-A.mp3", "voix-B.mp3"], "every media file in the folder is listed");
-  assert.strictEqual(box.querySelectorAll(".fcard.k-markdown").length, 0, "an explicitly cited file is not repeated in the folder panel");
+  assert.strictEqual(box.querySelectorAll(".fcard.k-markdown").length, 1, "the folder lists all its files, including notes.md");
   const stems = [...msg.querySelectorAll(".cfile.k-audio")].map(x => [x.textContent, x.getAttribute("title")]);
   assert.deepStrictEqual(stems.map(x => x[0]), ["voix-A.mp3", "voix-B.mp3"], "bare names become clickable audio chips");
-  assert.strictEqual(stems[0][1], dir + "/voix-A.mp3");
+  assert.strictEqual(stems[0][1], "~/Partage/ecoute-locale/voix-A.mp3");
   chips[0].click(); assert.strictEqual(box.hidden, true, "clicking the folder chip folds the panel");
   chips[1].click(); assert.strictEqual(box.hidden, false, "either spelling reopens it");
   msg.querySelector(".cfile.k-audio").click(); await p.settle();
@@ -1160,12 +1169,13 @@ test("Chat: linked images preview inline, plain paths are shown once (two spelli
   const c = p.d.querySelector(".tchat");
   assert.strictEqual(c.querySelectorAll(".cm.u .bimgs img").length, 1, "same user image in ~/ and /home/ spellings: one thumbnail");
   const a = [...c.querySelectorAll(".cm.a")];
-  assert.deepStrictEqual([...a[0].querySelectorAll(".cfile.k-image")].map(x => x.textContent), ["hero.png", "browsie.png"], "media file links become interactive image chips");
-  const inl = [...a[0].querySelectorAll(".cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
-  assert.deepStrictEqual(inl, ["/home/dev/repos/browsie/docs/assets/hero.png", "/home/dev/repos/emoubarak/assets/browsie.png"], "file-linked images preview below the message, once each");
+  assert.ok(!c.querySelector(".cm.a .cmed"), "no media deck is appended below answers");
+  const ch0 = [...a[0].querySelectorAll(".cfile.k-image")];
+  assert.deepStrictEqual(ch0.map(x => x.textContent), ["hero.png", "browsie.png"], "media file links become interactive image chips");
+  assert.deepStrictEqual(ch0.map(x => x.getAttribute("title")), ["~/repos/browsie/docs/assets/hero.png", "~/repos/emoubarak/assets/browsie.png"]); // public-ok: fictive test path
   assert.ok(!/\/home\/dev\/repos/.test(a[0].textContent), "linked image paths stay hidden from the text");
-  const meds = [...a[1].querySelectorAll(".cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
-  assert.deepStrictEqual(meds, ["~/src/x/docs/shot.png", "/tmp/view.png"], "one path in two spellings shown once; a markdown image still previews");
+  const ch1 = [...a[1].querySelectorAll(".cfile.k-image")];
+  assert.deepStrictEqual(ch1.map(x => x.getAttribute("title")), ["~/src/x/docs/shot.png", "/tmp/view.png"], "one path in two spellings becomes one chip; a markdown image becomes a chip");
   assert.ok(!/\/home\/dev\/src\/x\/docs\//.test(a[1].textContent), "plain media paths are hidden from the text");
   assert.deepStrictEqual(p.errors, []);
 });
@@ -1252,8 +1262,9 @@ test("Chat: Antigravity items", async () => {
   const links = [...msg.querySelectorAll("a:not(.mdl):not(.cmed a)")];
   assert.deepStrictEqual(links.map(a => a.getAttribute("href")), ["https://example.com", "https://evil.example/x.png"]);
   assert.ok(links.every(a => a.getAttribute("target") === "_blank" && a.getAttribute("href").startsWith("https://")));
-  const meds = [...msg.querySelectorAll(".cmed img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
-  assert.deepStrictEqual(meds, ["/home/dev/scratch/shot.png"], "file:// linked image previews below the message");
+  const meds = [...msg.querySelectorAll(".cmed")];
+  assert.strictEqual(meds.length, 0, "no media deck is appended below the answer");
+  assert.strictEqual(cfiles[1].getAttribute("title"), "~/scratch/shot.png", "file:// image link is an inline chip");
   assert.ok(!msg.textContent.includes("/home/dev/scratch"), "linked image path stays hidden");
   assert.deepStrictEqual(p.errors, []);
 });
@@ -1268,10 +1279,10 @@ test("Chat: linked video previews inline; documents show type icon and file name
     { id: "1", role: "assistant", text: "Fait : trailer dans [2026-12-28-browsie-launch-trailer.mp4](file://" + V + ") (`Surface : /mnt/laptop/repos/browsie/browsie-videos/launch-trailer/rendu/2026-12-28-browsie-launch-trailer.mp4`), rapport [~/src/x/out/rapport.pdf](file:///home/dev/src/x/out/rapport.pdf) et [/home/dev/out/notes.md](file:///home/dev/out/notes.md)." }] };
   p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const msg = p.d.querySelector(".tchat .cm.a");
-  const vids = [...msg.querySelectorAll(".cmed video")];
-  assert.strictEqual(vids.length, 1, "the video previews below the message, once even with a mounted spelling and a copy");
-  assert.strictEqual(new URL(vids[0].getAttribute("src"), "http://x").searchParams.get("p"), "/home/dev/repos/browsie/browsie-videos/launch-trailer/rendu/2026-12-28-browsie-launch-trailer.mp4");
-  assert.strictEqual(msg.querySelectorAll(".cfile.k-video").length, 1, "the video link is also a clickable chip");
+  assert.strictEqual(msg.querySelectorAll(".cmed").length, 0, "no video player is appended below the answer");
+  const vids = [...msg.querySelectorAll(".cfile.k-video")];
+  assert.strictEqual(vids.length, 1, "the video is a clickable chip, once even with a mounted spelling and a copy");
+  assert.strictEqual(vids[0].getAttribute("title"), "~/repos/browsie/browsie-videos/launch-trailer/rendu/2026-12-28-browsie-launch-trailer.mp4"); // public-ok: fictive test path
   assert.ok(!/\/mnt\/laptop|\/home\/dev\/repos/.test(msg.textContent), "no raw paths left in the visible text");
   assert.match(msg.textContent, /2026-12-28-browsie-launch-trailer\.mp4/, "the file name stays readable in the sentence");
   const pdf = msg.querySelector(".cfile.k-pdf"), md = msg.querySelector(".cfile.k-markdown");
@@ -1298,13 +1309,17 @@ test("Chat: relative files and previews resolve from a folder cited earlier in t
     { id: "4", role: "assistant", text: "Vidéo : `ep/rendu/final.mp4`. Notes : `commun/outils/guide.md` et `commun/outils/liste.tsv`." }] };
   p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const msg = p.d.querySelector(".tchat .cm.a");
-  const vid = msg.querySelector(".cmed video");
-  assert.ok(vid, "relative video preview keeps its player");
-  const vq = new URL(vid.getAttribute("src"), "http://x").searchParams;
-  assert.strictEqual(vq.get("p"), "ep/rendu/final.mp4");
-  assert.ok(vq.getAll("d").includes("/home/dev/repo/instance/show"), "the earlier folder is sent to resolve the relative path");
+  assert.strictEqual(msg.querySelectorAll(".cmed").length, 0, "no media deck is appended below the answer");
   const chips = [...msg.querySelectorAll(".cfile")];
   assert.deepStrictEqual(chips.map(x => x.textContent), ["final.mp4", "guide.md", "liste.tsv"], "relative media and documents become chips");
+  assert.strictEqual(chips[0].getAttribute("title"), "ep/rendu/final.mp4");
+  chips[0].click(); await p.settle();
+  const vv = p.d.querySelector("#fBody video");
+  assert.ok(vv, "clicking the video chip opens the preview");
+  const vq = new URL(vv.getAttribute("src"), "http://x").searchParams;
+  assert.strictEqual(vq.get("p"), "ep/rendu/final.mp4");
+  assert.ok(vq.getAll("d").includes("/home/dev/repo/instance/show"), "the earlier folder is sent to resolve the relative path");
+  p.d.querySelector("#fClose").click();
   chips[1].click(); await p.settle(); await p.settle();
   const call = p.calls.filter(x => x.path.startsWith("/api/term/file")).pop();
   const fq = new URL(call.path, "http://x").searchParams;
@@ -1345,10 +1360,7 @@ test("Chat: multi-image response shows grid below, clickable image chips and hov
     { id: "1", role: "assistant", text: "Détail dans `/home/dev/proj/prompts.md`.\n- `blender/set.py` -> `assets/cam.png`, `master.png`\n- p01 : `p01-debut.png` -> `p01-fin.png`\n- p02 : `p02-debut.png` -> `p02-fin.png`" }] };
   p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const msg = p.d.querySelector(".tchat .cm.a");
-  const grid = msg.querySelector(".cmed.grid");
-  assert.ok(grid, "4+ images render in a compact thumbnail grid");
-  const imgs = [...grid.querySelectorAll("img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
-  assert.deepStrictEqual(imgs, ["assets/cam.png", "master.png", "p01-debut.png", "p01-fin.png", "p02-debut.png", "p02-fin.png"]);
+  assert.strictEqual(msg.querySelector(".cmed"), null, "no image grid is appended below the answer");
   const ichips = [...msg.querySelectorAll(".cfile.k-image")];
   assert.deepStrictEqual(ichips.map(x => x.textContent), ["cam.png", "master.png", "p01-debut.png", "p01-fin.png", "p02-debut.png", "p02-fin.png"]);
   assert.ok(msg.querySelector(".cfile.k-text"), "python file becomes a clickable chip too");
@@ -1370,128 +1382,51 @@ test("Chat: multi-image response shows grid below, clickable image chips and hov
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("Chat: two or three images sit in one compact row, and two identical copies show once", async () => {
-  const mk = () => page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
-  const loadMd = p => { p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
-    p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8")); };
-  // Three distinct images: one row of compact thumbnails, captions kept
-  const p = mk(); await p.settle(); await p.settle(); loadMd(p);
+test("Chat: markdown images become inline chips and dotfiles are not media", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
   p.w.__chat = { session: "s1", next: 200, items: [
-    { id: "1", role: "assistant", text: "Vues : `p01-debut.png`, `p01-fin.png`, `p01-v4.png`" }] };
-  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
-  let box = p.d.querySelector(".tchat .cmed");
-  assert.ok(box.classList.contains("row") && box.classList.contains("n3"), "three images share a compact row");
-  assert.ok(!box.classList.contains("grid"));
-  assert.strictEqual(box.querySelectorAll("figure.mf.i img").length, 3);
-  assert.deepStrictEqual([...box.querySelectorAll("figcaption")].map(x => x.textContent), ["p01-debut.png", "p01-fin.png", "p01-v4.png"]);
-  // Two images with identical content under two names: one thumbnail remains, single-image layout
-  const q = mk(); await q.settle(); await q.settle(); loadMd(q);
-  q.w.__mediaSha = { "p01-fin.png": "same-sha", "p01-fin-v4.png": "same-sha", "prompts-v5.md": "sha-md" };
-  q.w.__chat = { session: "s1", next: 200, items: [
-    { id: "1", role: "assistant", text: "Fait : `p01-fin.png` est maintenant la v4 (identique à `p01-fin-v4.png`)." }] };
-  q.d.querySelector('#tbar [data-tview="chat"]').click(); await q.settle(); await q.settle();
-  await until(() => q.d.querySelectorAll(".tchat .cmed img").length === 1);
-  box = q.d.querySelector(".tchat .cmed");
-  const left = [...box.querySelectorAll("img")].map(i => new URL(i.getAttribute("src"), "http://x").searchParams.get("p"));
-  assert.deepStrictEqual(left, ["p01-fin.png"], "the identical second copy is not shown again");
-  assert.ok(!box.classList.contains("row") && !box.classList.contains("n2") && !box.querySelector("figcaption"), "one image left: plain single-image layout");
-  assert.ok(q.calls.some(c => c.path.startsWith("/api/term/media") && /meta=1/.test(c.path)), "the content digest is asked once per image");
-  assert.deepStrictEqual(p.errors, []); assert.deepStrictEqual(q.errors, []);
-});
-
-test("Chat: mixed videos + images render in one compact labeled grid, hide matching contact sheets, cap >6, and dedup videos/cross-turn", async () => {
-  const mk = () => page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
-  const loadMd = p => { p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
-    p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8")); };
-  // 1. Real mixed scenario: 2 videos + 2 matching contact sheets + 2 images + stray bare .png
-  const p = mk(); await p.settle(); await p.settle(); loadMd(p);
-  p.w.__chat = { session: "s1", next: 200, items: [
-    { id: "1", role: "assistant", text: "Fix `p01-debut.png` (extension `.png`) et `p01-pih3.mp4` :\n\n![planche p01](/home/dev/proj/qa/planche-p01-pih3.jpg)\n\nScène 2 `assets/clips/p02-pih3.mp4` :\n\n![planche p02](/home/dev/proj/qa/planche-p02-pih3.jpg)\n\nAncien : `qa/p01-debut-avec-ordi-fantome.png`." }] };
+    { id: "1", role: "assistant", text: "Voir ![planche](/home/dev/proj/qa/planche-p01.jpg) et `qa/p01.png`, pas `.env.png`." }] };
   p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
   const msg = p.d.querySelector(".tchat .cm.a");
-  const box = msg.querySelector(".cmed");
-  assert.ok(box.classList.contains("grid") && box.classList.contains("n4"), "4 remaining visual assets form a balanced 2x2 grid");
-  const visFigs = [...box.querySelectorAll(":scope>figure.mf:not(.sheet-x)")];
-  assert.deepStrictEqual(visFigs.map(f => f.dataset.name), ["p01-pih3.mp4", "p02-pih3.mp4", "p01-debut.png", "p01-debut-avec-ordi-fantome.png"], "videos first, contact sheets hidden, bare .png ignored");
-  assert.ok(visFigs.every(f => f.querySelector("figcaption")?.textContent === f.dataset.name), "every tile carries its filename");
-  const sheets = [...box.querySelectorAll(":scope>figure.mf.sheet-x")];
-  assert.deepStrictEqual(sheets.map(f => f.dataset.name), ["planche-p01-pih3.jpg", "planche-p02-pih3.jpg"], "matching video contact sheets are folded out of the main deck");
-  const shBtn = box.querySelector("[data-med-sheets]");
-  assert.ok(shBtn && /2 contact sheets hidden/.test(shBtn.textContent), "quiet toggle reveals hidden contact sheets on demand");
-  assert.strictEqual(msg.querySelectorAll("p:empty").length, 0, "stripped markdown images leave no empty paragraphs");
-  // Clicking the first tile opens the interactive Lightbox gallery with filmstrip, prev/next, and compare mode
-  visFigs[0].querySelector("a[data-fopen]").click(); await p.settle();
-  assert.ok(p.d.querySelector("#fDlg").open, "lightbox opens");
-  assert.strictEqual(p.d.querySelector("#fCnt").textContent, "1 / 4", "gallery counter shows position in message deck");
-  assert.strictEqual(p.d.querySelectorAll("#fStrip .fthumb").length, 4, "filmstrip lists all 4 visual assets");
-  p.d.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-  assert.strictEqual(p.d.querySelector("#fCnt").textContent, "2 / 4");
-  assert.strictEqual(p.d.querySelector("#fTitle").textContent, "p02-pih3.mp4");
+  assert.strictEqual(msg.querySelector(".cmed"), null, "no media deck is appended below the answer");
+  const chips = [...msg.querySelectorAll(".cfile.k-image")];
+  assert.deepStrictEqual(chips.slice(0, 2).map(x => [x.textContent, x.getAttribute("title")]), [["planche-p01.jpg", "/home/dev/proj/qa/planche-p01.jpg"], ["p01.png", "qa/p01.png"]]);
+  assert.ok(!/\]\(/.test(msg.textContent), "no raw markdown image/link left in the visible text");
+  assert.ok(!p.w.eval('mediaScan("file `.env.png`")').length, "dotfiles like .env.png are not matched as media");
+  assert.deepStrictEqual([...p.w.eval('mediaScan("file `./other.png` and `../a.mp4`")')], ["./other.png", "../a.mp4"]);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: a folder opened on demand lists its media and opens the lightbox", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  const dir = "/home/dev/repos/demo/out";
+  p.w.__folders = { [dir]: [{ n: "clip.mp4", k: "video", s: 20 }, { n: "shot.png", k: "image", s: 10 }] };
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "assistant", text: "Dans `~/repos/demo/out` : `clip.mp4` et `shot.png`." }] }; // public-ok: fictive test path
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a");
+  assert.strictEqual(msg.querySelector(".cfolder"), null, "no folder panel is appended on its own");
+  assert.strictEqual(msg.querySelector(".cmed"), null, "no media deck is appended on its own");
+  const folderChip = msg.querySelector(".cfile.k-folder");
+  assert.ok(folderChip, "the cited folder is an inline chip");
+  folderChip.click(); await p.settle(); await p.settle();
+  const box = msg.querySelector(".cfolder");
+  assert.ok(box, "clicking the folder chip lists the folder");
+  assert.strictEqual(box.querySelectorAll(".cmed figure.mf").length, 2, "its media files are shown");
+  box.querySelector("figure.mf a[data-fopen]").click(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").open, "the lightbox opens from the folder panel");
+  assert.strictEqual(p.d.querySelector("#fCnt").textContent, "1 / 2", "counter lists both files");
+  assert.strictEqual(p.d.querySelectorAll("#fStrip .fthumb").length, 2, "filmstrip lists both files");
   p.d.querySelector("#fCmp").click();
-  assert.strictEqual(p.d.querySelectorAll("#fBody .fcmp-pane").length, 2, "compare mode renders two side-by-side panes");
-  p.d.querySelector("#fClose").click();
-  // Revealing contact sheets shows all 6 and promotes to 3-col grid
-  shBtn.click();
-  assert.ok(box.classList.contains("show-sheets") && !box.classList.contains("n4"), "revealing contact sheets expands grid cleanly");
-  assert.ok(sheets.every(s => !!s.querySelector("img").getAttribute("src")), "contact sheet images hydrate only when revealed");
-  // 2. Video + image SHA dedup (mixed media + video copies) and cross-turn dedup + >6 overflow cap
-  const q = mk(); await q.settle(); await q.settle(); loadMd(q);
-  q.w.__mediaSha = { "v3.mp4": "sha-v", "final.mp4": "sha-v", "demo.png": "sha-demo", "a1.png": "s1", "a2.png": "s2", "a3.png": "s3", "a4.png": "s4", "a5.png": "s5", "a6.png": "s6", "a7.png": "s7", "a8.png": "s8" };
-  q.w.__chat = { session: "s1", next: 300, items: [
-    { id: "1", role: "assistant", text: "Clips : `v3.mp4` et `final.mp4`." },
-    { id: "2", role: "turn" },
-    { id: "3", role: "assistant", text: "Aperçu `demo.png`." },
-    { id: "4", role: "turn" },
-    { id: "5", role: "assistant", text: "README mis à jour avec `demo.png`." },
-    { id: "6", role: "turn" },
-    { id: "7", role: "assistant", text: "Lot : `a1.png`, `a2.png`, `a3.png`, `a4.png`, `a5.png`, `a6.png`, `a7.png`, `a8.png`." }] };
-  q.d.querySelector('#tbar [data-tview="chat"]').click(); await q.settle(); await q.settle();
-  const msgs = [...q.d.querySelectorAll(".tchat .cm.a")];
-  await until(() => msgs[0].querySelectorAll(".cmed figure.mf.v").length === 1);
-  assert.ok(msgs[0].querySelector(".cmed figure.mf.v.solo video[controls]"), "two identical videos collapse to one solo playable player");
-  await until(() => !msgs[1].querySelector(".cmed"));
-  assert.strictEqual(msgs[2].querySelectorAll(".cmed img").length, 1, "cross-turn duplicate retires the older copy and keeps the latest");
-  const big = msgs[3].querySelector(".cmed");
-  assert.strictEqual(big.querySelectorAll(":scope>figure.mf.cap-x").length, 2, "8 items cap at 6 visible with 2 folded");
-  assert.strictEqual(big.querySelector(".mvmore")?.textContent, "+2", "6th tile shows +2 overflow badge");
-  big.querySelector("[data-med-all]").click();
-  assert.ok(big.classList.contains("show-all"), "Show all button expands overflow tiles inline");
-  assert.ok([...big.querySelectorAll("img")].every(i => !!i.getAttribute("src")), "expanded overflow images hydrate");
-  // Scope toggle in Lightbox switches between current message and all chat assets
-  big.querySelector("figure.mf a[data-fopen]").click(); await q.settle();
-  assert.strictEqual(q.d.querySelector("#fScope").hidden, false, "All chat scope button appears when other messages have assets");
-  const firstThumb = q.d.querySelector("#fStrip .fthumb");
-  q.d.dispatchEvent(new q.w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-  assert.strictEqual(q.d.querySelector("#fStrip .fthumb"), firstThumb, "stepping in the lightbox reuses filmstrip nodes without rebuilding");
-  q.d.querySelector('[data-fgscope="chat"]').click();
-  assert.strictEqual(q.d.querySelectorAll("#fStrip .fthumb").length, 10, "All chat gallery collects all 10 unique visual assets across turns");
-  // Regression checks: solo<->compact video keeps dataset.sha + mediaSeen, orphan contact sheets cleaned on dedup, compare errors/active-pane stepping, dotfile regex
-  const r = mk(); await r.settle(); await r.settle(); loadMd(r);
-  r.w.__mediaSha = { "clip.mp4": "sha-clip", "clip-copy.mp4": "sha-clip", "other.png": "sha-other" };
-  r.w.__chat = { session: "s1", next: 400, items: [
-    { id: "1", role: "assistant", text: "Voir `clip.mp4`, `clip-copy.mp4` et ![sheet](/tmp/planche-clip-copy.jpg) (pas `.env.png` mais `./other.png`)." },
-    { id: "2", role: "turn" },
-    { id: "3", role: "assistant", text: "Nouveau : `clip.mp4` et ![sheet](/tmp/planche-clip.jpg)." }] };
-  r.d.querySelector('#tbar [data-tview="chat"]').click(); await r.settle(); await r.settle();
-  const rmsgs = [...r.d.querySelectorAll(".tchat .cm.a")];
-  await until(() => rmsgs[0].querySelectorAll(".cmed figure.mf").length === 1);
-  assert.strictEqual(rmsgs[0].querySelector(".cmed figure.mf").dataset.name, "other.png", "retired video and its orphan contact sheets are removed from msg 0");
-  assert.strictEqual(rmsgs[0].querySelector("[data-med-sheets]"), null, "no orphan contact sheet bar left behind");
-  assert.strictEqual(rmsgs[1].querySelector(".cmed figure.mf.v.solo")?.dataset.sha, "sha-clip", "solo video preserves dataset.sha");
-  assert.ok(!r.w.eval('mediaScan("file `.env.png`")').length, "dotfiles like .env.png are not matched as media");
-  assert.deepStrictEqual([...r.w.eval('mediaScan("file `./other.png` and `../a.mp4`")')], ["./other.png", "../a.mp4"]);
-  // Compare mode: ArrowRight steps only active slot B without replacing slot A node, and per-pane error renders fallback
-  r.d.querySelector(".tchat .cm.a .cmed a[data-fopen]").click(); await r.settle();
-  r.d.querySelector('[data-fgscope="chat"]').click();
-  r.d.querySelector("#fCmp").click();
-  const panes = [...r.d.querySelectorAll("#fBody .fcmp-pane")];
-  assert.strictEqual(panes.length, 2);
-  assert.ok(r.d.querySelector("#fClose svg.i"), "lightbox close button has an icon");
-  const mediaA = panes[0].querySelector(".fcmp-media>*");
-  mediaA.dispatchEvent(new r.w.Event("error"));
-  assert.ok(panes[0].querySelector(".ferr [data-fretry]"), "failed pane in compare mode renders per-pane Retry fallback");
-  assert.ok(panes[1].querySelector(".fcmp-media>*"), "other pane stays intact");
-  assert.deepStrictEqual(p.errors, []); assert.deepStrictEqual(q.errors, []); assert.deepStrictEqual(r.errors, []);
+  assert.strictEqual(p.d.querySelectorAll("#fBody .fcmp-pane").length, 2, "compare mode renders two panes");
+  assert.ok(p.d.querySelector("#fBody .fcmp-pane .fcmp-media video, #fBody .fcmp-pane .fcmp-media img"), "the media loads in the pane");
+  assert.deepStrictEqual(p.errors, []);
 });
 
 test("default settings: no bypass kinds, no machine picker, the run button names Claude", async () => {
