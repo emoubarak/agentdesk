@@ -5,10 +5,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="dashboard-browsie-")
-for _k, _v in dict(DASH_DATA=os.path.join(TMP, "data.json"), DASH_FILES=os.path.join(TMP, "files"), DASH_GH_CACHE=os.path.join(TMP, "gh.json"),
+_TMP_ROOT = os.path.realpath(tempfile.gettempdir())
+os.environ["DASH_CONFIG"] = os.devnull
+for _k, _v in dict(DASH_DATA=os.path.join(TMP, "data.json"), DASH_FILES=os.path.join(TMP, "files"), DASH_BACKUPS=os.path.join(TMP, "backups"), DASH_GH_CACHE=os.path.join(TMP, "gh.json"),
                   DASH_NO_SYNC="1", DASH_CONFIG=os.devnull, DASH_HOME=TMP, DASH_SECRETS=os.path.join(TMP, "secrets"), DASH_BYPASS="1", DASH_SCRUB_PREFIXES="RUNNER_,_RUNNER_,TERMINAL_", DASH_SCRUB_DIR=os.path.expanduser("~/.runner"), DASH_LOCAL_TERMINALS="1", DASH_SCOPE="0",
                   DASH_REMOTE_ID="laptop", DASH_REMOTE_LABEL="Laptop", DASH_REMOTE_HOST="laptop", DASH_REMOTE_VIEW="/mnt/dash-home", DASH_REMOTE_MOUNT="/mnt/dash-remote", DASH_AGENTS=os.path.join(TMP, "agents.json"), DASH_AGENTS_LINKS=os.path.join(TMP, "links.json")).items():
-    os.environ.setdefault(_k, _v)
+    if _k in ("DASH_DATA", "DASH_FILES", "DASH_BACKUPS", "DASH_HOME", "DASH_GH_CACHE", "DASH_SECRETS", "DASH_AGENTS", "DASH_AGENTS_LINKS"):
+        if not os.path.realpath(os.environ.get(_k, "")).startswith(_TMP_ROOT + os.sep):
+            os.environ[_k] = _v
+    else:
+        os.environ.setdefault(_k, _v)
 sys.path.insert(0, ROOT)
 import agents, github, server  # noqa: E402
 

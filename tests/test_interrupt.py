@@ -3,6 +3,10 @@ import datetime, json, os, sqlite3, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_TMP = tempfile.mkdtemp(prefix="dashboard-interrupt-")
+os.environ["DASH_CONFIG"] = os.devnull
+for _k, _v in (("DASH_HOME", _TMP), ("DASH_DATA", os.path.join(_TMP, "data.json")), ("DASH_NO_SYNC", "1")):
+    os.environ.setdefault(_k, _v)
 sys.path.insert(0, ROOT)
 import term  # noqa: E402
 

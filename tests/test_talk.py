@@ -2,6 +2,11 @@
 import base64, json, os, queue, sys, tempfile, threading, time, unittest
 from unittest import mock
 
+_TMP = tempfile.mkdtemp(prefix="dashboard-talk-")
+os.environ["DASH_CONFIG"] = os.devnull
+for _k, _v in (("DASH_HOME", _TMP), ("DASH_DATA", os.path.join(_TMP, "data.json")), ("DASH_NO_SYNC", "1")):
+    os.environ.setdefault(_k, _v)
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
     import talk  # noqa: E402
