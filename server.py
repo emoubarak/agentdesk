@@ -724,7 +724,13 @@ class Handler(BaseHTTPRequestHandler):
             if not m:
                 return self._send(404, b"{}")
             if q.get("meta", [""])[0] == "1":
-                return self._send(200, json.dumps({"sha": term.media_sha(m[0]) if m[1].startswith("image/") else ""}).encode())
+                kind = m[1].split("/", 1)[0]
+                try:
+                    sha = term.media_sha(m[0]) if kind in ("image", "video", "audio") else ""
+                    size = os.path.getsize(m[0])
+                except OSError:
+                    sha, size = "", 0
+                return self._send(200, json.dumps({"sha": sha, "kind": kind, "size": size}).encode())
             return self._media(*m)
         if path == "/api/term/file":
             tid = q.get("id", [""])[0]

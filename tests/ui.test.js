@@ -1305,6 +1305,72 @@ test("Chat: two or three images sit in one compact row, and two identical copies
   assert.deepStrictEqual(p.errors, []); assert.deepStrictEqual(q.errors, []);
 });
 
+test("Chat: mixed videos + images render in one compact labeled grid, hide matching contact sheets, cap >6, and dedup videos/cross-turn", async () => {
+  const mk = () => page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  const loadMd = p => { p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+    p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8")); };
+  // 1. Real mixed scenario: 2 videos + 2 matching contact sheets + 2 images + stray bare .png
+  const p = mk(); await p.settle(); await p.settle(); loadMd(p);
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "assistant", text: "Fix `p01-debut.png` (extension `.png`) et `p01-pih3.mp4` :\n\n![planche p01](/home/dev/proj/qa/planche-p01-pih3.jpg)\n\nScène 2 `assets/clips/p02-pih3.mp4` :\n\n![planche p02](/home/dev/proj/qa/planche-p02-pih3.jpg)\n\nAncien : `qa/p01-debut-avec-ordi-fantome.png`." }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a");
+  const box = msg.querySelector(".cmed");
+  assert.ok(box.classList.contains("grid") && box.classList.contains("n4"), "4 remaining visual assets form a balanced 2x2 grid");
+  const visFigs = [...box.querySelectorAll(":scope>figure.mf:not(.sheet-x)")];
+  assert.deepStrictEqual(visFigs.map(f => f.dataset.name), ["p01-pih3.mp4", "p02-pih3.mp4", "p01-debut.png", "p01-debut-avec-ordi-fantome.png"], "videos first, contact sheets hidden, bare .png ignored");
+  assert.ok(visFigs.every(f => f.querySelector("figcaption")?.textContent === f.dataset.name), "every tile carries its filename");
+  const sheets = [...box.querySelectorAll(":scope>figure.mf.sheet-x")];
+  assert.deepStrictEqual(sheets.map(f => f.dataset.name), ["planche-p01-pih3.jpg", "planche-p02-pih3.jpg"], "matching video contact sheets are folded out of the main deck");
+  const shBtn = box.querySelector("[data-med-sheets]");
+  assert.ok(shBtn && /2 contact sheets hidden/.test(shBtn.textContent), "quiet toggle reveals hidden contact sheets on demand");
+  assert.strictEqual(msg.querySelectorAll("p:empty").length, 0, "stripped markdown images leave no empty paragraphs");
+  // Clicking the first tile opens the interactive Lightbox gallery with filmstrip, prev/next, and compare mode
+  visFigs[0].querySelector("a[data-fopen]").click(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").open, "lightbox opens");
+  assert.strictEqual(p.d.querySelector("#fCnt").textContent, "1 / 4", "gallery counter shows position in message deck");
+  assert.strictEqual(p.d.querySelectorAll("#fStrip .fthumb").length, 4, "filmstrip lists all 4 visual assets");
+  p.d.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  assert.strictEqual(p.d.querySelector("#fCnt").textContent, "2 / 4");
+  assert.strictEqual(p.d.querySelector("#fTitle").textContent, "p02-pih3.mp4");
+  p.d.querySelector("#fCmp").click();
+  assert.strictEqual(p.d.querySelectorAll("#fBody .fcmp-pane").length, 2, "compare mode renders two side-by-side panes");
+  p.d.querySelector("#fClose").click();
+  // Revealing contact sheets shows all 6 and promotes to 3-col grid
+  shBtn.click();
+  assert.ok(box.classList.contains("show-sheets") && !box.classList.contains("n4"), "revealing contact sheets expands grid cleanly");
+  assert.ok(sheets.every(s => !!s.querySelector("img").getAttribute("src")), "contact sheet images hydrate only when revealed");
+  // 2. Video + image SHA dedup (mixed media + video copies) and cross-turn dedup + >6 overflow cap
+  const q = mk(); await q.settle(); await q.settle(); loadMd(q);
+  q.w.__mediaSha = { "v3.mp4": "sha-v", "final.mp4": "sha-v", "demo.png": "sha-demo", "a1.png": "s1", "a2.png": "s2", "a3.png": "s3", "a4.png": "s4", "a5.png": "s5", "a6.png": "s6", "a7.png": "s7", "a8.png": "s8" };
+  q.w.__chat = { session: "s1", next: 300, items: [
+    { id: "1", role: "assistant", text: "Clips : `v3.mp4` et `final.mp4`." },
+    { id: "2", role: "turn" },
+    { id: "3", role: "assistant", text: "Aperçu `demo.png`." },
+    { id: "4", role: "turn" },
+    { id: "5", role: "assistant", text: "README mis à jour avec `demo.png`." },
+    { id: "6", role: "turn" },
+    { id: "7", role: "assistant", text: "Lot : `a1.png`, `a2.png`, `a3.png`, `a4.png`, `a5.png`, `a6.png`, `a7.png`, `a8.png`." }] };
+  q.d.querySelector('#tbar [data-tview="chat"]').click(); await q.settle(); await q.settle();
+  const msgs = [...q.d.querySelectorAll(".tchat .cm.a")];
+  await until(() => msgs[0].querySelectorAll(".cmed figure.mf.v").length === 1);
+  assert.ok(msgs[0].querySelector(".cmed figure.mf.v.solo video[controls]"), "two identical videos collapse to one solo playable player");
+  await until(() => !msgs[1].querySelector(".cmed"));
+  assert.strictEqual(msgs[2].querySelectorAll(".cmed img").length, 1, "cross-turn duplicate retires the older copy and keeps the latest");
+  const big = msgs[3].querySelector(".cmed");
+  assert.strictEqual(big.querySelectorAll(":scope>figure.mf.cap-x").length, 2, "8 items cap at 6 visible with 2 folded");
+  assert.strictEqual(big.querySelector(".mvmore")?.textContent, "+2", "6th tile shows +2 overflow badge");
+  big.querySelector("[data-med-all]").click();
+  assert.ok(big.classList.contains("show-all"), "Show all button expands overflow tiles inline");
+  assert.ok([...big.querySelectorAll("img")].every(i => !!i.getAttribute("src")), "expanded overflow images hydrate");
+  // Scope toggle in Lightbox switches between current message and all chat assets
+  big.querySelector("figure.mf a[data-fopen]").click(); await q.settle();
+  assert.strictEqual(q.d.querySelector("#fScope").hidden, false, "All chat scope button appears when other messages have assets");
+  q.d.querySelector('[data-fgscope="chat"]').click();
+  assert.strictEqual(q.d.querySelectorAll("#fStrip .fthumb").length, 10, "All chat gallery collects all 10 unique visual assets across turns");
+  assert.deepStrictEqual(p.errors, []); assert.deepStrictEqual(q.errors, []);
+});
+
 test("default settings: no bypass kinds, no machine picker, the run button names Claude", async () => {
   const dom = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), { runScripts: "dangerously", url: "http://localhost/",
     beforeParse(w) { w.fetch = () => new Promise(() => {}); w.matchMedia = () => ({ matches: false, addEventListener() {} }); w.EventSource = class { close() {} addEventListener() {} }; } });

@@ -1535,6 +1535,16 @@ class Medias(unittest.TestCase):
         open(c, "wb").write(b"other")
         self.assertEqual(term.media_sha(a), term.media_sha(b))
         self.assertNotEqual(term.media_sha(a), term.media_sha(c))
+        # Video copies and symlinks share the same content hash; large files hash via head/mid/tail sampling
+        v1, v2, vlink = (os.path.join(d, n) for n in ("v1.mp4", "v2.mp4", "vlink.mp4"))
+        open(v1, "wb").write(b"\x00\x00\x00\x18ftypmp42" + b"frame-data" * 100)
+        open(v2, "wb").write(b"\x00\x00\x00\x18ftypmp42" + b"frame-data" * 100)
+        os.symlink(v1, vlink)
+        self.assertEqual(term.media_sha(v1), term.media_sha(v2))
+        self.assertEqual(term.media_sha(v1), term.media_sha(vlink))
+        with mock.patch.object(term, "_MEDIA_FULL_HASH_MAX", 64), mock.patch.object(term, "_MEDIA_SAMPLE_CHUNK", 16):
+            term._MEDIA_SHA.clear()
+            self.assertEqual(term.media_sha(v1), term.media_sha(v2))
 
     def test_documents(self):
         d = tempfile.mkdtemp()
