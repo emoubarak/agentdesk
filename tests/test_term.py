@@ -1531,6 +1531,10 @@ class Medias(unittest.TestCase):
         self.assertEqual(term.doc_path("t1", os.path.join(d, "a.zip"))[1], "application/zip")
         self.assertIsNone(term.doc_path("t1", os.path.join(d, "absent.md")))
         self.assertIsNone(term.media_path("t1", os.path.join(d, "plan.md")), "documents are not media")
+        sub = os.path.join(d, "episode")
+        os.makedirs(sub)
+        with mock.patch.object(term, "tmux", return_value=subprocess.CompletedProcess([], 0, "/nulle/part\t/nulle/part\n", "")):
+            self.assertEqual(term.doc_path("t1", "plan.md", [sub])[1], "text/plain", "a cited folder's parent resolves sibling relative paths")
         self.assertEqual(term.file_kind("plan.md"), "markdown")
         self.assertEqual(term.file_kind("photo.png"), "image")
         self.assertEqual(term.file_kind("page.html"), "text")

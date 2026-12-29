@@ -2892,11 +2892,11 @@ function mdInit(){if(mdHook||!window.DOMPurify)return;mdHook=true;
   DOMPurify.addHook("afterSanitizeAttributes",n=>{if(n.tagName==="A"&&n.getAttribute("href")){n.setAttribute("target","_blank");n.setAttribute("rel","noopener noreferrer")}})}
 function loadMd(){if(window.marked&&window.DOMPurify){mdInit();return Promise.resolve()}return mdP||=Promise.all(["/vendor/marked/marked.umd.js","/vendor/dompurify/purify.min.js"].map(u=>new Promise((ok,ko)=>{
   const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>{mdP=null;ko(new Error("The formatting library failed to load."))};document.head.append(s)}))).then(mdInit)}
-function chatMd(t){if(!window.marked||!window.DOMPurify)return `<p>${esc(t).replace(/\n/g,"<br>")}</p>`;mdInit();
+function chatMd(t,dirs=[]){if(!window.marked||!window.DOMPurify)return `<p>${esc(t).replace(/\n/g,"<br>")}</p>`;mdInit();
   const d=document.createElement("div");d.innerHTML=DOMPurify.sanitize(marked.parse(t,{gfm:true,breaks:true}),{FORBID_TAGS:["img","style","form","input"],ADD_ATTR:["data-cfile"]});
   d.querySelectorAll("a[data-cfile]").forEach(a=>{const p=a.dataset.cfile,bare=p.replace(/:\d+(?:-\d+)?$/,""),k=fKind(bare),s=document.createElement("span");
     if(isMedia(bare)){s.className="cname";s.title=p;s.textContent=fBase(bare);a.replaceWith(s);return}
-    s.className="cfile k-"+k;s.title=p;s.dataset.cfile=p;s.dataset.kind=k;s.innerHTML=si(fIcon(k));const n=document.createElement("span");n.className="cfn";n.textContent=fBase(bare);s.append(n);a.replaceWith(s)});
+    s.className="cfile k-"+k;s.title=p;s.dataset.cfile=p;s.dataset.kind=k;if(dirs&&dirs.length)s.dataset.d=J(dirs);s.innerHTML=si(fIcon(k));const n=document.createElement("span");n.className="cfn";n.textContent=fBase(bare);s.append(n);a.replaceWith(s)});
   return d.innerHTML}
 const ACT={Bash:["term","Command","cmd"],Read:["code","Read","read"],Edit:["code","Edit","edit"],MultiEdit:["code","Edit","edit"],
   Write:["code","Create","edit"],NotebookEdit:["code","Edit","edit"],Grep:["eye","Search","find"],Glob:["eye","Files","find"],
@@ -2935,7 +2935,7 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     <form class="cin"><div class="cimgs" hidden></div><input type="file" multiple hidden><button type="button" class="cadd" aria-label="Add files" title="Add files (or paste, or drop them here)">${si("clip")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form>`;
   tScreens.append(el);
   c={id,el,list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
-    next:null,session:"",tools:new Map(),seen:new Set(),group:null,timer:0,loading:false,stick:true,pop:el.querySelector(".cpop"),cmds:null,imgs:[],items:[],orph:new Map(),old:null,born:Date.now()};CM.set(id,c);c.kept=chatKept(c);
+    next:null,session:"",tools:new Map(),seen:new Set(),group:null,timer:0,loading:false,stick:true,pop:el.querySelector(".cpop"),cmds:null,imgs:[],items:[],orph:new Map(),old:null,dirs:[],born:Date.now()};CM.set(id,c);c.kept=chatKept(c);
   const down=el.querySelector(".cdown"),atBottom=()=>c.list.scrollHeight-c.list.scrollTop-c.list.clientHeight<60;
   const syncDown=()=>{const bottom=atBottom();if(bottom)c.stick=true;down.hidden=c.stick||bottom};
   let user=0;const mark=()=>{user=Date.now()};["wheel","touchmove","keydown","pointerdown"].forEach(k=>c.list.addEventListener(k,mark,{passive:true}));
@@ -2968,7 +2968,7 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     if(!c.pop.hidden&&c.popL?.length)return cpopPick(c,c.hot,true);
     c.btn.classList.contains("stop")?chatInt(c):chatSend(c)});
   el.addEventListener("click",e=>{const fo=e.target.closest("[data-fopen]");if(fo){e.preventDefault();let dd=[];try{dd=JSON.parse(fo.dataset.d||"[]")}catch{}openFilePreview({id:fo.dataset.id||c.id,p:fo.dataset.p,dirs:dd,name:fo.dataset.name||""});return}
-    const cf=e.target.closest(".cfile");if(cf&&cf.title){e.preventDefault();const p=cf.title.replace(/:\d+(?:-\d+)?$/,"");openFilePreview({id:c.id,p,dirs:[],name:fBase(p)});return}
+    const cf=e.target.closest(".cfile");if(cf&&cf.title){e.preventDefault();const p=cf.title.replace(/:\d+(?:-\d+)?$/,"");let dd=[];try{dd=JSON.parse(cf.dataset.d||"[]")}catch{}openFilePreview({id:c.id,p,dirs:dd,name:fBase(p)});return}
     const fpp=e.target.closest("[data-fp]");if(fpp){e.preventDefault();openFilePreview({id:c.id,p:fpp.dataset.fp,dirs:[],name:fBase(fpp.dataset.fp)});return}
     const m=e.target.closest(".cmc");if(m){copyText(m.dataset.md);const l=m.querySelector("span");m.classList.add("ok");l.textContent="Copied";setTimeout(()=>{m.classList.remove("ok");l.textContent="Copy"},1400);return}
     const b=e.target.closest(".ccopy");if(b){copyText(b.parentElement.querySelector("pre").innerText);b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1200)}});
@@ -3074,7 +3074,7 @@ $("#fDlg").addEventListener("click",e=>{if(e.target===$("#fDlg"))$("#fDlg").clos
 $("#fBody").addEventListener("click",e=>{
   if(e.target.closest("[data-fretry]")){openFilePreview(FP);return}
   const cp=e.target.closest("[data-fcopy]");if(cp){const pre=$("#fBody pre");if(pre){copyText(pre.innerText);cp.textContent="Copied";setTimeout(()=>cp.textContent="Copy",1200)}return}
-  const cf=e.target.closest(".cfile");if(cf&&cf.title){e.preventDefault();const p=cf.title.replace(/:\d+(?:-\d+)?$/,"");openFilePreview({id:FP.id,p,dirs:[],name:fBase(p)})}
+  const cf=e.target.closest(".cfile");if(cf&&cf.title){e.preventDefault();const p=cf.title.replace(/:\d+(?:-\d+)?$/,"");let dd=[];try{dd=JSON.parse(cf.dataset.d||"[]")}catch{}openFilePreview({id:FP.id,p,dirs:dd.length?dd:FP.dirs||[],name:fBase(p)})}
 });
 const chatStop=c=>{c.el.hidden=true;clearTimeout(c.timer);c.timer=0};
 function chatShow(id){
@@ -3140,7 +3140,7 @@ function chatDraft(c,t){if((c.dtxt||"")===t)return;c.dtxt=t;let e=c.draftEl;
   e.innerHTML=chatMd(t)}
 function chatAdd(c,d){
   c.el.querySelector(".cskel")?.remove();
-  if(d.reset||c.session&&d.session!==c.session){c.session="";c.next=null;c.items=[];c.msgs.innerHTML="";c.tools.clear();c.seen.clear();c.orph.clear();c.old=null;c.gen=(c.gen||0)+1;c.group=null;chatDraft(c,"");c.cmds=c.cmdsP=null;cmdsLoad(c);if(!d.reset)return}
+  if(d.reset||c.session&&d.session!==c.session){c.session="";c.next=null;c.items=[];c.msgs.innerHTML="";c.tools.clear();c.seen.clear();c.orph.clear();c.old=null;c.gen=(c.gen||0)+1;c.group=null;c.dirs=[];chatDraft(c,"");c.cmds=c.cmdsP=null;cmdsLoad(c);if(!d.reset)return}
   if(!d.session){c.next=null;if(!c.msgs.children.length)c.msgs.innerHTML='<p class="cempty">The conversation will appear here once the agent has started.</p>';return}
   const first=c.next==null;c.session=d.session;c.next=d.next;if(first){c.stick=true;c.old=c.kprev=d.prev??null}
   if(d.items.length)c.msgs.querySelector(".cempty")?.remove();
@@ -3156,11 +3156,11 @@ async function chatOlder(c){if(c.old==null||c.oldL||c.oldT>Date.now())return;c.o
   try{const r=await fetch(`/api/term/chat?id=${c.id}&before=${c.old}`,{cache:"no-store",signal:AbortSignal.timeout(20000)});if(!r.ok)throw new Error("error "+r.status);const d=await r.json();await loadMd();
     if(gen!==c.gen||d.session!==c.session)return;
     const h=c.list.scrollHeight,t=c.list.scrollTop,live=c.msgs,group=c.group,items=c.items,dirty=c.dirty;
-    c.msgs=document.createElement("div");c.group=null;c.items=[];
+    c.msgs=document.createElement("div");c.group=null;c.items=[];c.oldR=true;
     try{chatRender(c,d.items);
       for(const [k,it] of c.orph)if(c.tools.get(k)){c.orph.delete(k);chatResult(c,it,c.tools.get(k))}
       c.msgs.querySelectorAll(".act .tst.run").forEach(x=>x.className="tst off");c.msgs.querySelectorAll(".acts").forEach(actSum)}
-    finally{const box=c.msgs;c.msgs=live;c.group=group;c.items=items;c.dirty=dirty;
+    finally{const box=c.msgs;c.msgs=live;c.group=group;c.items=items;c.dirty=dirty;c.oldR=false;
       const a=box.lastElementChild,b=live.firstElementChild;
       if(a?.matches(".acts")&&b?.matches(".acts")){b.querySelector(".al").prepend(...a.querySelector(".al").children);a.remove();actSum(b)}
       wait.remove();live.prepend(...box.children)}
@@ -3185,14 +3185,29 @@ function scrubMedia(box,paths){const ps=[...new Set((paths||[]).filter(Boolean))
   for(const n of ns){const par=n.parentElement;if(!par||par.closest("pre,.mf"))continue;let t=n.nodeValue,o=t;for(const p of ps)t=t.split(p).join(fBase(p));if(t!==o)n.nodeValue=t}}
 function mediaDirs(t){const out=[];for(const m of unfile(t).matchAll(/(?:^|[\s`'"(\[])((?:~|\/[\w.@%+~-]+)\/[\w.@%+~\/-]*)(?=$|[\s`'")\],;:])/g)){
   const d=m[1];if(!MEXT[d.split(".").pop().toLowerCase()]&&!out.includes(d)&&out.push(d)>=6)break}return out}
+function dirsFrom(t){const out=[],shallow=/^(?:~|\/|\/home\/[^/]+|\/tmp|\/mnt\/[^/]+)$/;for(const m of unfile(t).matchAll(/(?:^|[\s`'"(\[<=,*])((?:~\/|\/)[\w.@%+~/.-]+)/g)){
+  let p=m[1].replace(/[.,;:]+$/,"").replace(/\/+$/,"");const b=p.slice(p.lastIndexOf("/")+1);
+  if(b&&!/^\./.test(b)&&/\.[A-Za-z0-9]{1,8}$/.test(b))p=p.slice(0,p.length-b.length-1);
+  if(!p||shallow.test(p))continue;
+  if(out.length<12&&!out.includes(p))out.push(p)}
+  return out}
+function dirsAdd(c,text,older){if(!text)return;let s=String(text);if(s.length>40000)s=s.slice(0,36000)+"\n"+s.slice(-4000);
+  for(const d of dirsFrom(s)){const i=c.dirs.indexOf(d);if(i>=0)c.dirs.splice(i,1);if(older)c.dirs.push(d);else c.dirs.unshift(d)}
+  if(c.dirs.length>12)c.dirs.length=12}
+function mergeDirs(a,b){const out=[],seen=new Set();for(const d of [...(a||[]),...(b||[])]){const k=String(d).replace(/\/+$/,"")||d;if(!d||seen.has(k))continue;seen.add(k);out.push(d)}return out.slice(0,12)}
 function mediaPick(paths){const u=[...new Set(paths)],k=p=>MEXT[p.split(".").pop().toLowerCase()];if(u.length<=3)return u;
   for(const t of ["v","a","i"]){const l=u.filter(p=>k(p)===t);if(l.length)return l.slice(0,3)}return []}
 function docPaths(t){const DOCX="pdf|md|markdown|txt|csv|tsv|json|yaml|yml|toml|ini|cfg|conf|log|docx|xlsx|pptx|odt|ods|odp|zip|svg|html|htm";
-  const out=[],s=unfile(t).replace(/\]\([^)]*\)/g,"]()").replace(/\bhref\s*=\s*["'][^"']*["']/gi,"");
+  const out=[],add=p=>{if(p&&out.length<8&&!out.includes(p)&&!out.some(x=>x.endsWith("/"+p)))out.push(p)};
+  const s=unfile(t).replace(/\]\([^)]*\)/g,"]()").replace(/\bhref\s*=\s*["'][^"']*["']/gi,"");
   const re=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:~|/)[\\w.@%+~/\\-]*\\.(?:"+DOCX+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
-  let m;while((m=re.exec(s))&&out.length<8){const p=m[2];if(/:\/\/\S*$/.test(s.slice(Math.max(0,m.index-300),m.index+2))||out.includes(p))continue;out.push(p)}
+  let m;while((m=re.exec(s))&&out.length<8){const p=m[2];if(/:\/\/\S*$/.test(s.slice(Math.max(0,m.index-300),m.index+2)))continue;add(p)}
   const rp=/(^|[\s`'"(\[])([\w.@%+~/-]+\.pdf)(?=$|[\s`'")\]>,;:!?])/gi;
-  while((m=rp.exec(s))&&out.length<8){const p=m[2];if(/:\/\//.test(p)||/^https?/i.test(p)||out.includes(p)||out.some(x=>x.endsWith("/"+p)))continue;out.push(p)}
+  while((m=rp.exec(s))&&out.length<8){const p=m[2];if(/:\/\//.test(p)||/^https?/i.test(p))continue;add(p)}
+  const rel=new RegExp("(^|[\\s`'\"(\\[<=,*])((?:\\.{1,2}/)?[\\w.@%+-]+(?:/[\\w.@%+-]+)+\\.(?:"+DOCX+"))(?=$|[\\s`'\")\\]>,;:!?*]|\\.(?=\\s|$))","gi");
+  while((m=rel.exec(s))&&out.length<8){const p=m[2];if(/:\/\/\S*$/.test(s.slice(Math.max(0,m.index-300),m.index+2)))continue;add(p)}
+  const bt=new RegExp("`([\\w.@%+-]+(?:/[\\w.@%+-]+)*\\.(?:"+DOCX+"))`","gi");
+  while((m=bt.exec(s))&&out.length<8)add(m[1]);
   return out}
 const cleanCmd=t=>String(t||"").replace(/`ouvre-dossier\s+((?:~|\/)[^`\n]+)`/g,"$1").replace(/\bouvre-dossier\s+((?:~|\/)[^\s`)]+)/g,"$1");
 const cleanSurface=t=>String(t||"").replace(/`\s*Surface\s*:[^`\n]*`/gi,"").replace(/\bSurface\s*:\s*`[^`\n]*`/gi,"").replace(/\bSurface\s*:\s*(?:~|\/)[^\s`),;]+/gi,"")
@@ -3201,7 +3216,7 @@ function linkDocs(t,skip=[]){
   const ps=docPaths(t).filter(p=>!skip.includes(p)&&!skip.some(s=>canonP(s)===canonP(p))).sort((a,b)=>b.length-a.length);
   if(!ps.length)return t;
   const escRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-  const re=new RegExp(ps.map(escRx).join("|"),"g"),link=p=>`[${fBase(p).replace(/[\[\]]/g,"")}](file://${p.startsWith("~/")?p:p.startsWith("/")?p:"/"+p})`;
+  const re=new RegExp(ps.map(escRx).join("|"),"g"),link=p=>`[${fBase(p).replace(/[\[\]]/g,"")}](file://${p})`;
   const keep=[],hold=m=>"\u0000"+(keep.push(m)-1)+"\u0000";
   let s=String(t).replace(/```[\s\S]*?```|\[[^\]\n]*\]\([^)\n]*\)|<a\b[^>]*>[\s\S]*?<\/a>/gi,hold);
   s=s.replace(/(`+)([^`\n]*?)\1/g,(m,ticks,body)=>{const one=body.trim();if(ps.includes(one))return hold(link(one));return ticks+body.replace(re,p=>fBase(p))+ticks});
@@ -3217,6 +3232,7 @@ function chatRender(c,items){
   const touched=new Set();
   for(const it of items){
     if(c.seen.has(it.id))continue;c.seen.add(it.id);c.items.push(it);c.dirty=true;
+    dirsAdd(c,it.role==="tool"||it.fold?J(it.input||{})+" "+(it.text||""):(it.text||""),c.oldR);
     if(it.role==="turn"){turnEnd(c.msgs);continue}
     if(it.role==="result"){const r=c.tools.get(it.tool);if(!r)c.orph.set(it.tool,it);else{chatResult(c,it,r);touched.add(r.closest(".acts"))}continue}
     if(it.role==="tool"||it.fold){mediaDrop(c.msgs);
@@ -3231,8 +3247,8 @@ function chatRender(c,items){
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
-    else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mediaDirs(raw),mp=mediaPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,mp):raw;
-      h=`<div class="cm a">${chatMd(src).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}${mediaHtml(c,mp,dirs)}</div>`}
+    else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),mp=mediaPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,mp):raw;
+      h=`<div class="cm a">${chatMd(src,dirs).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}${mediaHtml(c,mp,dirs)}</div>`}
     else if(it.role==="thinking")h=`<div class="cm th"><div class="thl">Thinking</div>${chatMd(it.text)}</div>`;
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;
     else if(it.role==="system"){if(it.text.startsWith("/"))c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());

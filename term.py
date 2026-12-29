@@ -1462,7 +1462,7 @@ def _chat_file(tid, p, dirs, table):
     else:
         r = tmux("display-message", "-p", "-t", "=" + tid + ":", "#{pane_current_path}\t#{pane_start_path}").stdout.strip().split("\t")
         extra = []
-        for x in dirs[:6]:
+        for x in dirs[:12]:
             d = str(x or "").strip()
             if host == REMOTE_ID:
                 if d.startswith("~/"):
@@ -1473,7 +1473,12 @@ def _chat_file(tid, p, dirs, table):
             if os.path.isabs(d) and "\0" not in d and len(d) <= 1024:
                 extra.append(d)
         r += extra
-        cands = [os.path.join(d, raw) for d in dict.fromkeys(r) if d]
+        bases = list(dict.fromkeys(r))
+        for d in dict.fromkeys(extra):
+            par = os.path.dirname(d.rstrip("/"))
+            if par and par not in bases and par != "/":
+                bases.append(par)
+        cands = [os.path.join(d, raw) for d in bases if d]
     for c in cands:
         if host == REMOTE_ID and c.startswith(REMOTE_MOUNT) and not remote_ok():
             continue

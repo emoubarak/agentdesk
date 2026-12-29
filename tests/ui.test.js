@@ -1207,6 +1207,34 @@ test("Chat: linked video previews inline; documents show type icon and file name
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Chat: relative files and previews resolve from a folder cited earlier in the conversation", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  p.w.__chat = { session: "s1", next: 300, items: [
+    { id: "1", role: "user", text: "go" },
+    { id: "2", role: "tool", tool: "b1", name: "Bash", summary: "cd show", input: { command: "cd /home/dev/repo/instance/show && ls" } },
+    { id: "3", role: "result", tool: "b1", text: "ok", error: false },
+    { id: "4", role: "assistant", text: "Vidéo : `ep/rendu/final.mp4`. Notes : `commun/outils/guide.md` et `commun/outils/liste.tsv`." }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a");
+  const vid = msg.querySelector(".cmed video");
+  assert.ok(vid, "relative video preview keeps its player");
+  const vq = new URL(vid.getAttribute("src"), "http://x").searchParams;
+  assert.strictEqual(vq.get("p"), "ep/rendu/final.mp4");
+  assert.ok(vq.getAll("d").includes("/home/dev/repo/instance/show"), "the earlier folder is sent to resolve the relative path");
+  const chips = [...msg.querySelectorAll(".cfile")];
+  assert.deepStrictEqual(chips.map(x => x.textContent), ["guide.md", "liste.tsv"], "relative documents become chips");
+  chips[0].click(); await p.settle(); await p.settle();
+  const call = p.calls.filter(x => x.path.startsWith("/api/term/file")).pop();
+  const fq = new URL(call.path, "http://x").searchParams;
+  assert.strictEqual(fq.get("p"), "commun/outils/guide.md");
+  assert.ok(fq.getAll("d").includes("/home/dev/repo/instance/show"), "the chip carries the folder for its preview");
+  assert.ok(p.d.querySelector("#fDlg").open, "clicking the relative chip opens the preview");
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("default settings: no bypass kinds, no machine picker, the run button names Claude", async () => {
   const dom = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), { runScripts: "dangerously", url: "http://localhost/",
     beforeParse(w) { w.fetch = () => new Promise(() => {}); w.matchMedia = () => ({ matches: false, addEventListener() {} }); w.EventSource = class { close() {} addEventListener() {} }; } });
