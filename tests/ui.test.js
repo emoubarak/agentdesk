@@ -970,6 +970,22 @@ test("Phone: bottom bar, new-terminal sheet, buttons never take focus", async ()
   const host = $(".termhost"); ta.focus(); w.eval("render()"); assert.equal($(".termhost"), host); assert.equal(w.document.activeElement, ta);
 });
 
+test("Phone: the program chips of the new-terminal sheet choose what opens", async () => {
+  const p = page({ term: [], phone: true }), w = p.w, calls = p.calls, wait = p.settle, $ = s => p.d.querySelector(s);
+  await wait(); await wait();
+  w.eval('go("@term")'); await wait();
+  $("[data-tmenu]").dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
+  assert.equal($('#tSheet [data-shk][aria-checked="true"]').dataset.shk, "shell");
+  $('#tSheet [data-shk="claude"]').click(); await wait();
+  assert.equal($('#tSheet [data-shk="claude"]').getAttribute("aria-checked"), "true", "chosen chip is selected");
+  assert.equal($('#tSheet [data-shk="shell"]').getAttribute("aria-checked"), "false");
+  const b = $('#tSheet [data-shgo]:not([data-shgo="~/repos"])');
+  b.click(); await wait();
+  assert.deepStrictEqual(JSON.parse(calls.filter(x => x.path === "/api/term/new").pop().body), { repo: b.dataset.shgo, kind: "claude" });
+  assert.ok(!$("#tSheet").open);
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("#overview goes to All issues; #loop is a dedicated tab with PRs and ready issues", async () => {
   const gh = JSON.parse(JSON.stringify(GH)), rs = gh.owners.flatMap(o => o.repos), shown = rs.find(r => r.issues.length);
   const base = shown.issues[0], hid = rs.find(r => r.full === "demo-user/cache");

@@ -3547,15 +3547,15 @@ document.addEventListener("keydown",e=>{const m=$("#tmenu");if(!m)return;const l
   else if(e.key==="Tab")tmenuClose()},true);
 document.addEventListener("pointerover",e=>{const it=e.target.closest?.("#tmenu button");if(it&&!it.classList.contains("hot"))tmenuHot(it)});
 addEventListener("resize",()=>tmenuClose());
-const SH={mode:"",q:"",repo:"",host:""};
+const SH={mode:"",q:"",repo:"",host:"",kind:"shell"};
 const shKinds=TMENU.filter(x=>x&&(CFG.bypass||!x[4])).map(x=>({k:x[0],ic:x[1],l:x[2],d:x[0]==="claude"?"Acts without asking":x[0]==="agy-auto"?"Acts without asking":x[3],b:x[4]}));
 const shAllowed=()=>shKinds.filter(x=>hostKindOK(x.k,SH.host));
-const shKind=()=>{const l=shAllowed();return l.some(x=>x.k==="shell")?"shell":(l[0]||{k:"shell"}).k};
+const shKind=()=>{const l=shAllowed();return l.some(x=>x.k===SH.kind)?SH.kind:(l.some(x=>x.k==="shell")?"shell":(l[0]||{k:"shell"}).k)};
 const shName=x=>x.l+(x.b?" bypass":"");
 function shOpen(){const d=$("#tSheet");document.activeElement?.blur?.();if(!d.open)d.showModal();shPaint()}
 function shClose(){const d=$("#tSheet");if(d.open)d.close()}
 const shList=()=>{SH.mode="list";shOpen()};
-const shNew=repo=>{SH.mode="new";SH.repo=repo||(cur.startsWith("r:")?cur.slice(2):"");SH.q="";SH.host="";shOpen()};
+const shNew=repo=>{SH.mode="new";SH.repo=repo||(cur.startsWith("r:")?cur.slice(2):"");SH.q="";SH.host="";SH.kind="shell";shOpen()};
 const shUsed=()=>{try{return JSON.parse(localStorage.tused||"[]")}catch{return []}};
 function shRepos(){const all=owners().flatMap(o=>o.repos.filter(r=>r.local).map(r=>({o,r}))),q=SH.q.trim().toLowerCase();
   if(q)return [["",all.filter(x=>x.r.full.toLowerCase().includes(q)).sort((a,b)=>(a.r.name.toLowerCase().startsWith(q)?0:1)-(b.r.name.toLowerCase().startsWith(q)?0:1)||a.r.name.localeCompare(b.r.name))]];
@@ -3585,16 +3585,16 @@ function shPaint(){const d=$("#tSheet");if(!d.open)return;const top=d.querySelec
     setHTML(d.querySelector("#shH"),`${SH.host===RID?`Runs on ${RL}. `:""}${K.d}. Touch a project to open it there.`);setHTML(d.querySelector(".sl"),shRows())}
   const l=d.querySelector(".sl");if(l)l.scrollTop=top}
 async function shGo(kind,repo,b){if(!await newTerm(kind,b,repo,SH.host))return;
-  try{localStorage.tkind2=kind;localStorage.tused=J([repo,...shUsed().filter(x=>x!==repo)].slice(0,6))}catch{}shClose()}
+  try{localStorage.tused=J([repo,...shUsed().filter(x=>x!==repo)].slice(0,6))}catch{}shClose()}
 let shDown=false;
 $("#tSheet").addEventListener("pointerdown",e=>{shDown=e.target===e.currentTarget});
 $("#tSheet").addEventListener("click",async e=>{const d=$("#tSheet");if(e.target===d){const was=shDown;shDown=false;if(was)return shClose();return}
   const b=e.target.closest("button");if(!b||b.disabled)return;const s=b.dataset;
   if(s.shx!==undefined)return shClose();
-  if(s.shnew!==undefined)return SH.mode="new",SH.repo="",SH.q="",SH.host="",shPaint();
+  if(s.shnew!==undefined)return SH.mode="new",SH.repo="",SH.q="",SH.host="",SH.kind="shell",shPaint();
   if(s.shother!==undefined)return SH.repo="",SH.q="",shPaint();
-  if(s.shhost!==undefined)return SH.host=s.shhost,shPaint();
-  if(s.shk){try{localStorage.tkind2=s.shk}catch{}return shPaint()}
+  if(s.shhost!==undefined)return SH.host=s.shhost,SH.kind=shKind(),shPaint();
+  if(s.shk)return SH.kind=s.shk,shPaint();
   if(s.shrun)return shGo(s.shrun,SH.repo,b);
   if(s.shgo)return shGo(shKind(),s.shgo,b);
   if(s.shren){SH.mode="name";SH.id=s.shren;return shPaint()}
