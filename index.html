@@ -663,10 +663,10 @@ body.side-off main.tmall{padding:0}
 .termhost.chatmode .tbar .tview button{border:0;box-shadow:none;background:transparent;backdrop-filter:none;border-radius:999px}
 .termhost.chatmode .tbar .tview button[aria-pressed=true]{background:var(--th-surf2);color:var(--th-fg)}
 .tchat{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;--cw:720px}
-.tchat::after{content:"";position:absolute;left:0;right:0;bottom:0;height:96px;background:linear-gradient(to top,var(--th-bg) 52%,transparent);/* slop-ok: soft canvas fade behind floating pill composer */pointer-events:none;z-index:2}
 .tchat[hidden]{display:none}
-.tchat .cl{flex:1;overflow-y:auto;padding:68px 20px 104px;scrollbar-width:thin;scrollbar-color:var(--th-scroll) transparent;overscroll-behavior:contain;overflow-anchor:none}
-.tchat .msgs{display:flex;flex-direction:column;gap:16px}
+.tchat .cl{flex:1;display:flex;flex-direction:column;overflow-y:auto;padding:68px 20px 16px;scrollbar-width:thin;scrollbar-color:var(--th-scroll) transparent;overscroll-behavior:contain;overflow-anchor:none}
+.tchat .msgs{display:flex;flex-direction:column;gap:16px;margin-top:auto}
+.tchat .msgs:has(.cempty){margin-bottom:auto}
 .tchat .msgs>*,.tchat .typing,.tchat .cdraft{max-width:var(--cw);width:100%;margin:0 auto}
 .cm{font-size:14.5px;line-height:1.62;color:var(--th-fg);overflow-wrap:anywhere}
 .cm.a{color:var(--th-fg2);background:var(--th-abub);border-radius:20px;padding:18px 22px}
@@ -766,7 +766,7 @@ button.snow:disabled{opacity:.5}
 @media(pointer:coarse){.tlaunch{display:flex}.tchat .claunch{display:block}.tlaunchslot{display:block}}
 .termhost.chatmode .tband .snow{display:none}
 .tchat .cst,.tchat .cqu,.tchat .claunch{position:relative;z-index:4}
-.tchat .cin{position:relative;z-index:4;display:flex;align-items:flex-end;gap:8px;margin:0 auto 16px;padding:7px 8px 7px 10px;background:var(--th-in);border-radius:28px;max-width:var(--cw);width:calc(100% - 40px);box-shadow:var(--th-in-sh);transition:box-shadow .2s var(--ease);flex-wrap:wrap}
+.tchat .cin{position:relative;z-index:4;display:flex;align-items:flex-end;gap:8px;margin:0 auto 16px;padding:7px 8px;background:var(--th-in);border-radius:28px;max-width:var(--cw);width:calc(100% - 40px);box-shadow:var(--th-in-sh);transition:box-shadow .2s var(--ease);flex-wrap:wrap}
 .tchat .cin:focus-within{box-shadow:0 0 0 1px var(--th-line2),var(--th-in-sh)}
 .tchat .cin .cadd{width:34px;height:34px;min-height:34px;border-radius:50%;background:var(--th-surf);color:var(--th-fg2);padding:0;display:grid;place-items:center;border:0;flex:none}
 .tchat .cin .cadd:hover{background:var(--th-surf2);color:var(--th-fg)}
@@ -805,7 +805,7 @@ button.snow:disabled{opacity:.5}
 .cskel i{height:44px;border-radius:15px;background:var(--th-surf);width:78%}
 .cskel i:nth-child(odd){justify-self:end;width:46%;height:34px}
 @keyframes ckin{to{opacity:1}}
-.tchat .cempty{margin:18vh auto 0;color:var(--th-faint);text-align:center;font-size:13.5px;max-width:420px}
+.tchat .cempty{margin:0 auto;color:var(--th-faint);text-align:center;font-size:13.5px;max-width:420px}
 @media(max-width:700px){.tchat .cl{padding:16px 12px 12px}.tchat .cin,.tchat .cst,.tchat .cqu,.tchat .cpop,.tchat .claunch{width:calc(100% - 20px)}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.spin,.typing i b{animation:none}}
 .tscreens{flex:1;position:relative;min-height:0}
@@ -837,14 +837,14 @@ html:has(.termhost .tscreens),html:has(.termhost .tscreens) body{overscroll-beha
 .citem.up{opacity:.6}
 .citem>button{position:absolute;top:50%;right:5px;transform:translateY(-50%);width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--th-surf2);color:var(--th-fg);display:grid;place-items:center}
 .citem>button svg.i{width:12px;height:12px}
-.tchat .cadd{flex:none;width:34px;height:34px;min-height:34px;margin-left:-9px;padding:0;border:0;border-radius:50%;background:none;color:var(--th-mut);display:grid;place-items:center}
+.tchat .cadd{flex:none;width:34px;height:34px;min-height:34px;padding:0;border:0;border-radius:50%;background:none;color:var(--th-mut);display:grid;place-items:center}
 .tchat .cadd:hover{background:var(--th-surf);color:var(--th-fg)}.tchat .cadd svg{display:block;width:18px;height:18px}
 .ichip{display:inline-flex;align-items:center;gap:5px;margin-right:8px;padding:2px 8px;border-radius:7px;background:var(--th-line);font-size:12px;vertical-align:1px}
 .ichip svg{width:14px;height:14px}
 .tchat.drop .cin{box-shadow:0 0 0 2px var(--th-link)}
 .bimgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.bimgs img{max-width:160px;max-height:120px;border-radius:var(--r-m);display:block}
 .tchat:focus{outline:none}
-@media(max-width:800px) and (pointer:coarse),(max-device-height:500px) and (pointer:coarse){.tchat .cin .cadd{width:44px;height:44px;min-height:44px;margin-left:-13px}.tchat .cin .tmic{display:flex;width:44px;height:44px;min-height:44px}}
+@media(max-width:800px) and (pointer:coarse),(max-device-height:500px) and (pointer:coarse){.tchat .cin .cadd{width:44px;height:44px;min-height:44px}.tchat .cin .tmic{display:flex;width:44px;height:44px;min-height:44px}}
 .tchat .cin textarea::-webkit-scrollbar{display:none}
 
 /* terminal list sheet (mobile), follows page theme */
@@ -1016,10 +1016,10 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .tchat .cmc{min-height:38px;margin-top:-9px}
   .act>summary,.acts>summary{min-height:40px}
   .ccopy{min-height:32px;padding:3px 11px}
-  .tchat .cin{padding:5px 5px 5px 15px;margin-bottom:8px;border-radius:24px}
+  .tchat .cin{padding:5px;margin-bottom:8px;border-radius:24px}
   .tchat .cin textarea{font-size:16px;padding:9px 0}
   .tchat .csend{width:42px;height:42px;min-height:42px}
-  .tchat .cadd{width:44px;height:44px;min-height:44px;margin-left:-13px}
+  .tchat .cadd{width:44px;height:44px;min-height:44px}
   .tchat .cdown{width:42px;height:42px;min-height:42px}
   .tchat .cst button,button.snow{min-height:40px}
   .tchat .cl{padding-bottom:10px}
