@@ -1509,7 +1509,7 @@ class Medias(unittest.TestCase):
         self.assertEqual(term.file_kind("plan.md"), "markdown")
         self.assertEqual(term.file_kind("photo.png"), "image")
         self.assertEqual(term.file_kind("page.html"), "text")
-        self.assertEqual(term.file_kind("a.zip"), "file")
+        self.assertEqual(term.file_kind("a.zip"), "archive")
 
     def test_end_of_turn(self):
         self.assertEqual(term._items({"type": "system", "subtype": "stop_hook_summary", "uuid": "u1"}, 0), [{"id": "u1", "role": "turn"}])
