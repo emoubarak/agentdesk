@@ -1366,9 +1366,38 @@ test("Chat: mixed videos + images render in one compact labeled grid, hide match
   // Scope toggle in Lightbox switches between current message and all chat assets
   big.querySelector("figure.mf a[data-fopen]").click(); await q.settle();
   assert.strictEqual(q.d.querySelector("#fScope").hidden, false, "All chat scope button appears when other messages have assets");
+  const firstThumb = q.d.querySelector("#fStrip .fthumb");
+  q.d.dispatchEvent(new q.w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  assert.strictEqual(q.d.querySelector("#fStrip .fthumb"), firstThumb, "stepping in the lightbox reuses filmstrip nodes without rebuilding");
   q.d.querySelector('[data-fgscope="chat"]').click();
   assert.strictEqual(q.d.querySelectorAll("#fStrip .fthumb").length, 10, "All chat gallery collects all 10 unique visual assets across turns");
-  assert.deepStrictEqual(p.errors, []); assert.deepStrictEqual(q.errors, []);
+  // Regression checks: solo<->compact video keeps dataset.sha + mediaSeen, orphan contact sheets cleaned on dedup, compare errors/active-pane stepping, dotfile regex
+  const r = mk(); await r.settle(); await r.settle(); loadMd(r);
+  r.w.__mediaSha = { "clip.mp4": "sha-clip", "clip-copy.mp4": "sha-clip", "other.png": "sha-other" };
+  r.w.__chat = { session: "s1", next: 400, items: [
+    { id: "1", role: "assistant", text: "Voir `clip.mp4`, `clip-copy.mp4` et ![sheet](/tmp/planche-clip-copy.jpg) (pas `.env.png` mais `./other.png`)." },
+    { id: "2", role: "turn" },
+    { id: "3", role: "assistant", text: "Nouveau : `clip.mp4` et ![sheet](/tmp/planche-clip.jpg)." }] };
+  r.d.querySelector('#tbar [data-tview="chat"]').click(); await r.settle(); await r.settle();
+  const rmsgs = [...r.d.querySelectorAll(".tchat .cm.a")];
+  await until(() => rmsgs[0].querySelectorAll(".cmed figure.mf").length === 1);
+  assert.strictEqual(rmsgs[0].querySelector(".cmed figure.mf").dataset.name, "other.png", "retired video and its orphan contact sheets are removed from msg 0");
+  assert.strictEqual(rmsgs[0].querySelector("[data-med-sheets]"), null, "no orphan contact sheet bar left behind");
+  assert.strictEqual(rmsgs[1].querySelector(".cmed figure.mf.v.solo")?.dataset.sha, "sha-clip", "solo video preserves dataset.sha");
+  assert.ok(!r.w.eval('mediaScan("file `.env.png`")').length, "dotfiles like .env.png are not matched as media");
+  assert.deepStrictEqual([...r.w.eval('mediaScan("file `./other.png` and `../a.mp4`")')], ["./other.png", "../a.mp4"]);
+  // Compare mode: ArrowRight steps only active slot B without replacing slot A node, and per-pane error renders fallback
+  r.d.querySelector(".tchat .cm.a .cmed a[data-fopen]").click(); await r.settle();
+  r.d.querySelector('[data-fgscope="chat"]').click();
+  r.d.querySelector("#fCmp").click();
+  const panes = [...r.d.querySelectorAll("#fBody .fcmp-pane")];
+  assert.strictEqual(panes.length, 2);
+  assert.ok(r.d.querySelector("#fClose svg.i"), "lightbox close button has an icon");
+  const mediaA = panes[0].querySelector(".fcmp-media>*");
+  mediaA.dispatchEvent(new r.w.Event("error"));
+  assert.ok(panes[0].querySelector(".ferr [data-fretry]"), "failed pane in compare mode renders per-pane Retry fallback");
+  assert.ok(panes[1].querySelector(".fcmp-media>*"), "other pane stays intact");
+  assert.deepStrictEqual(p.errors, []); assert.deepStrictEqual(q.errors, []); assert.deepStrictEqual(r.errors, []);
 });
 
 test("default settings: no bypass kinds, no machine picker, the run button names Claude", async () => {
