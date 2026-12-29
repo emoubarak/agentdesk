@@ -835,6 +835,30 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Chat: the jump-to-bottom button hides when collapsed tools remove the scroll", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
+  await p.settle(); await p.settle();
+  const ros = [];
+  p.w.ResizeObserver = class { constructor(cb) { this.cb = cb; ros.push(this) } observe() {} };
+  p.w.__chat = { session: "s1", next: 120, items: [{ id: "1", role: "assistant", text: "Done." }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), cl = c.querySelector(".cl"), down = c.querySelector(".cdown");
+  let sh = 1200, ch = 400, st = 0;
+  Object.defineProperties(cl, { scrollHeight: { get: () => sh, configurable: true }, clientHeight: { get: () => ch, configurable: true },
+    scrollTop: { get: () => st, set: v => { st = Math.max(0, Math.min(v, Math.max(0, sh - ch))) }, configurable: true } });
+  cl.scrollTo = o => { st = o.top ?? 0 };
+  // a tall tool is open and the user scrolled up: the button offers the way back
+  sh = 2000; st = 0;
+  cl.dispatchEvent(new p.w.Event("pointerdown")); cl.dispatchEvent(new p.w.Event("scroll"));
+  assert.strictEqual(down.hidden, false, "away from the bottom with a scroll: button shown");
+  // the tool folds back, the conversation no longer scrolls: no button left behind
+  p.w.__chat = { session: "s1", next: 121, items: [{ id: "2", role: "assistant", text: "Short." }] };
+  sh = 300; st = 0;
+  ros.forEach(r => r.cb([])); await p.settle();
+  assert.strictEqual(down.hidden, true, "no vertical scroll: button hidden");
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Chat: \"/\" menu (commands, model, MCP servers)", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
   await p.settle(); await p.settle();

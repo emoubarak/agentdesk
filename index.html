@@ -2933,13 +2933,14 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
   tScreens.append(el);
   c={id,el,list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
     next:null,session:"",tools:new Map(),seen:new Set(),group:null,timer:0,loading:false,stick:true,pop:el.querySelector(".cpop"),cmds:null,imgs:[],items:[],orph:new Map(),old:null,born:Date.now()};CM.set(id,c);c.kept=chatKept(c);
-  const down=el.querySelector(".cdown");
+  const down=el.querySelector(".cdown"),atBottom=()=>c.list.scrollHeight-c.list.scrollTop-c.list.clientHeight<60;
+  const syncDown=()=>{const bottom=atBottom();if(bottom)c.stick=true;down.hidden=c.stick||bottom};
   let user=0;const mark=()=>{user=Date.now()};["wheel","touchmove","keydown","pointerdown"].forEach(k=>c.list.addEventListener(k,mark,{passive:true}));
-  c.list.addEventListener("scroll",()=>{const bottom=c.list.scrollHeight-c.list.scrollTop-c.list.clientHeight<60;c.top=c.list.scrollTop;
+  c.list.addEventListener("scroll",()=>{const bottom=atBottom();c.top=c.list.scrollTop;
     if(c.list.scrollTop<800&&!c.el.hidden)chatOlder(c);
-    if(bottom)c.stick=true;else if(Date.now()-user<1500)c.stick=false;down.hidden=c.stick});
+    if(bottom)c.stick=true;else if(Date.now()-user<1500)c.stick=false;down.hidden=c.stick||bottom});
   down.addEventListener("click",()=>{c.stick=true;down.hidden=true;c.list.scrollTo({top:c.list.scrollHeight,behavior:"smooth"})});
-  const ro=new ResizeObserver(()=>{if(c.stick)c.list.scrollTop=c.list.scrollHeight;down.hidden=c.stick;el.style.setProperty("--cinh",el.querySelector(".cin").offsetHeight+"px")});
+  const ro=new ResizeObserver(()=>{if(c.stick)c.list.scrollTop=c.list.scrollHeight;syncDown();el.style.setProperty("--cinh",el.querySelector(".cin").offsetHeight+"px")});
   ro.observe(c.list);ro.observe(c.msgs);ro.observe(el.querySelector(".cin"));
   const fit=()=>{const l=c.list,st=l.scrollTop;c.ta.style.height="auto";c.ta.style.height=Math.min(c.ta.scrollHeight,innerHeight*.4)+"px";l.scrollTop=c.stick?l.scrollHeight:st;chatBtn(c)};
   c.ta.addEventListener("input",()=>{tDraft["c:"+id]=c.ta.value;saveDraft();fit();cpopUpdate(c)});
