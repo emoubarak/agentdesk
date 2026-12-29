@@ -1834,7 +1834,7 @@ function renderSide(){
   const rs0=repoSearch(rQ);
   if(rs0){
     $("#tree").innerHTML=rs0.length?rs0.map(({o,r})=>{const h=hidO(o)||hidR(r);
-      return `<div class="nav repo ${cur==="r:"+r.full?"on":""} ${h?"dim":""}" data-go="r:${esc(r.full)}" role="link" tabindex="0" title="${esc(r.desc||r.full)}" aria-label="${esc(r.full)}${h?", hidden":""}${r.open?`, ${r.open} issue${r.open>1?"s":""}`:""}"><span>${ricN(r.full,"ri-sm")}${ldot(r)}${esc(r.name)} <small class="rt">${esc(o.login)}${h?", hidden":""}${r.archived?", archived":r.fork?", fork":""}</small>${tdot(repoState(r.full),repoWho(r.full))}</span>${r.open?`<small>${r.open}</small>`:""}<span class="rowact">${locBtns(r,true)}</span></div>`}).join(""):'<p class="hint" style="padding:10px">No repo matches.</p>';
+      return `<div class="nav repo ${cur==="r:"+r.full?"on":""} ${h?"dim":""}" data-go="r:${esc(r.full)}" role="link" tabindex="0" title="${esc(r.desc||r.full)}" aria-label="${esc(r.full)}${h?", hidden":""}"><span>${ricN(r.full,"ri-sm")}${ldot(r)}${esc(r.name)}${h||r.archived||r.fork?` <small class="rt">${[h&&"hidden",r.archived&&"archived",r.fork&&"fork"].filter(Boolean).join(", ")}</small>`:""}${tdot(repoState(r.full),repoWho(r.full))}</span><span class="rowact">${locBtns(r,true)}</span></div>`}).join(""):'<p class="hint" style="padding:10px">No repo matches.</p>';
     $("#editBtn").classList.toggle("on",editMode);$("#editBtn").innerHTML=editMode?si("check")+"Done":si("eye")+"Show / hide projects";
     return}
   $("#tree").innerHTML=owners().map(o=>{
