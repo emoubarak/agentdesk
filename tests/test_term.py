@@ -1566,6 +1566,25 @@ class Medias(unittest.TestCase):
         self.assertEqual(term.file_kind("page.html"), "text")
         self.assertEqual(term.file_kind("a.zip"), "archive")
 
+    def test_folder_listing(self):
+        """A folder cited in the answer lists its previewable files: sorted, direct children, hidden and junk skipped."""
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        for n, body in (("voix-B.mp3", b"bb"), ("voix-A.mp3", b"aa"), ("notes.md", b"# N"),
+                        ("config.toml", b"x"), ("logo.png", b"p"), (".hidden.mp3", b"x"), ("model.safetensors", b"x")):
+            open(os.path.join(d, n), "wb").write(body)
+        sub = os.path.join(d, "sub")
+        os.makedirs(sub)
+        open(os.path.join(sub, "clip.mp4"), "wb").write(b"v")
+        out = term.chat_dir("t1", d)
+        self.assertEqual([f["n"] for f in out["files"]], ["config.toml", "logo.png", "notes.md", "voix-A.mp3", "voix-B.mp3"])
+        self.assertEqual([f["k"] for f in out["files"]], ["text", "image", "markdown", "audio", "audio"])
+        self.assertEqual((out["files"][3]["s"], out["total"]), (2, 5))
+        self.assertIsNone(term.chat_dir("t1", os.path.join(d, "absent")))
+        self.assertIsNone(term.chat_dir("t1", "/tmp"), "broad folders are not listed")
+        with mock.patch.object(term, "tmux", return_value=subprocess.CompletedProcess([], 0, "/nulle\t/nulle\n", "")):
+            self.assertEqual([f["n"] for f in term.chat_dir("t1", "sub", [d])["files"]], ["clip.mp4"])
+
     def test_end_of_turn(self):
         self.assertEqual(term._items({"type": "system", "subtype": "stop_hook_summary", "uuid": "u1"}, 0), [{"id": "u1", "role": "turn"}])
         d = tempfile.mkdtemp()

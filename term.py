@@ -1596,6 +1596,70 @@ def doc_path(tid, p, dirs=()):
     return _chat_file(tid, p, dirs, DOCS)
 
 
+def chat_dir(tid, p, dirs=()):
+    """Files of a folder cited in this terminal's conversation, as the Chat view can preview them (media and
+    documents): {"path": cited, "files": [{name, kind, size}], "total": N} or None when the folder is missing, too
+    broad, or resolved nowhere. Direct children only, sorted, hidden and build folders skipped."""
+    host = host_of(tid)
+    raw = str(p or "").strip()
+    if host == REMOTE_ID and raw.startswith("~/"):
+        raw = LOCAL_HOME + raw[1:]
+    else:
+        raw = os.path.expanduser(raw)
+    if not raw or "\0" in raw or len(raw) > 1024:
+        return None
+    if os.path.isabs(raw):
+        mp = _remote_local(raw) if host == REMOTE_ID else raw
+        cands = [mp] if mp else []
+    else:
+        r = tmux("display-message", "-p", "-t", "=" + tid + ":", "#{pane_current_path}\t#{pane_start_path}").stdout.strip().split("\t")
+        extra = []
+        for x in dirs[:12]:
+            d = str(x or "").strip()
+            if host == REMOTE_ID:
+                if d.startswith("~/"):
+                    d = LOCAL_HOME + d[1:]
+                d = _remote_local(d) if d else ""
+            else:
+                d = os.path.expanduser(d)
+            if os.path.isabs(d) and "\0" not in d and len(d) <= 1024:
+                if os.path.isfile(d):
+                    d = os.path.dirname(d)
+                if d:
+                    extra.append(d)
+        bases = list(dict.fromkeys([*r, *extra]))
+        cands = [os.path.join(d, raw) for d in bases if d]
+    for c in cands:
+        if host == REMOTE_ID and c.startswith(REMOTE_MOUNT) and not remote_ok():
+            continue
+        c = os.path.realpath(c)
+        if not os.path.isdir(c) or _chat_broad(c):
+            continue
+        try:
+            ents = sorted(os.scandir(c), key=lambda e: e.name.casefold())
+        except OSError:
+            continue
+        out, total = [], 0
+        for ent in ents:
+            name = ent.name
+            if name.startswith(".") or name in _CHAT_SKIP:
+                continue
+            ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+            if ext not in MEDIA and ext not in DOCS:
+                continue
+            try:
+                if not ent.is_file():
+                    continue
+                size = ent.stat().st_size
+            except OSError:
+                continue
+            total += 1
+            if len(out) < 80:
+                out.append({"n": name, "k": file_kind(name), "s": size})
+        return {"path": str(p or ""), "files": out, "total": total}
+    return None
+
+
 def chat_read(tid, frm=None, before=None):
     """Conversation of this terminal from byte frm (None: end of file). Only complete lines are read; next is where to
     resume. before: what precedes that byte."""

@@ -741,6 +741,12 @@ class Handler(BaseHTTPRequestHandler):
             dl = q.get("dl", [""])[0] == "1" or ct in ("application/octet-stream", "application/zip", "application/gzip", "application/x-tar")
             disp = ("attachment" if dl else "inline") + "; filename*=UTF-8''" + urllib.parse.quote(os.path.basename(fp))
             return self._media(fp, ct, disp=disp, sandbox=False)
+        if path == "/api/term/list":
+            tid = q.get("id", [""])[0]
+            d = term.chat_dir(tid, q.get("p", [""])[0], q.get("d", [])) if term.TID.match(tid) and term.find(tid) else None
+            if d is None:
+                return self._send(404, b"{}")
+            return self._send(200, json.dumps(d, ensure_ascii=False).encode())
         if path == "/api/term/cmds":
             tid = q.get("id", [""])[0]
             c = term.commands(tid) if term.TID.match(tid) and term.find(tid) else None

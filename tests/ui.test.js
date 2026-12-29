@@ -84,6 +84,12 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
           if (fp.endsWith(".md")) return res(200, {}, "# Plan\n\nHello **world**");
           return res(200, {}, "print(1)\n");
         }
+        if (url.pathname === "/api/term/list") {
+          const dir = url.searchParams.get("p") || "";
+          const fs0 = w.__folders || {};
+          const f = fs0[dir] || fs0[dir.replace(/^~\//, "/home/dev/")];
+          return f ? res(200, { path: dir, files: f, total: f.length }) : res(404, {});
+        }
         if (url.pathname === "/api/term/seen") return res(200, {});
         if (url.pathname === "/api/term/rename") return res(200, { name: JSON.parse(o.body).name });
         if (url.pathname === "/api/term/order") return res(200, {});
@@ -1086,6 +1092,59 @@ test("Chat: bare file names under a folder cited apart are shown", async () => {
   assert.deepStrictEqual(u.map(q => q.get("p")), ["a-photo.png", "/tmp/b.png"]);
   assert.deepStrictEqual(u[0].getAll("d"), ["/home/x/repo/docs/linkedin/", "/mnt/pc/docs/linkedin/"]);
   assert.deepStrictEqual(u[1].getAll("d"), [], "absolute path: no folder");
+});
+
+test("Chat: a folder cited in the answer lists its media files and names them in place", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  const dir = "/home/dev/Partage/ecoute-locale";
+  const files = ["chanson-A.mp3", "foule-A.mp3", "souffle-A.mp3", "voix-A.mp3", "voix-B.mp3"].map(n => ({ n, k: "audio", s: 100 }));
+  files.push({ n: "notes.md", k: "markdown", s: 10 });
+  p.w.__folders = { [dir]: files };
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "assistant", text: "Tout est dans `" + dir + "` (5 mp3, `~/Partage/ecoute-locale`), clé dans `notes.md`. À toi : `voix-A` à `voix-B`, `foule-*`." }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a");
+  await until(() => msg.querySelector(".cfolder"));
+  assert.ok(!msg.textContent.includes(dir), "raw folder path is replaced inline");
+  const chips = [...msg.querySelectorAll(".cfile.k-folder")];
+  assert.deepStrictEqual(chips.map(c => c.textContent), ["ecoute-locale", "ecoute-locale"], "both spellings become folder chips");
+  const box = msg.querySelector(".cfolder");
+  assert.strictEqual(box.querySelector(".cfhead b").textContent, "ecoute-locale");
+  const audios = [...box.querySelectorAll("figure.mf.a audio")].map(a => new URL(a.getAttribute("src"), "http://x").searchParams.get("p"));
+  assert.deepStrictEqual(audios.map(x => x.split("/").pop()), ["chanson-A.mp3", "foule-A.mp3", "souffle-A.mp3", "voix-A.mp3", "voix-B.mp3"], "every media file in the folder is listed");
+  assert.strictEqual(box.querySelectorAll(".fcard.k-markdown").length, 0, "an explicitly cited file is not repeated in the folder panel");
+  const stems = [...msg.querySelectorAll(".cfile.k-audio")].map(x => [x.textContent, x.getAttribute("title")]);
+  assert.deepStrictEqual(stems.map(x => x[0]), ["voix-A.mp3", "voix-B.mp3"], "bare names become clickable audio chips");
+  assert.strictEqual(stems[0][1], dir + "/voix-A.mp3");
+  chips[0].click(); assert.strictEqual(box.hidden, true, "clicking the folder chip folds the panel");
+  chips[1].click(); assert.strictEqual(box.hidden, false, "either spelling reopens it");
+  msg.querySelector(".cfile.k-audio").click(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").open, "the audio chip opens the preview");
+  assert.match(p.d.querySelector("#fBody audio").getAttribute("src"), /voix-A\.mp3/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: a code folder with documents stays folded until its folder chip is clicked", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  p.w.__folders = { "/home/dev/repos/demo/out": [{ n: "plan.pdf", k: "pdf", s: 20 }, { n: "rapport.md", k: "markdown", s: 10 }] };
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "assistant", text: "Les livrables sont dans `~/repos/demo/out`." }] }; // public-ok: fictive test path
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a");
+  await until(() => msg.querySelector(".cfile.k-folder"));
+  await new Promise(r => setTimeout(r, 60));
+  assert.strictEqual(msg.querySelector(".cfolder"), null, "documents in a repo folder are not expanded on their own");
+  msg.querySelector(".cfile.k-folder").click(); await p.settle();
+  const box = msg.querySelector(".cfolder");
+  assert.ok(box && !box.hidden, "the click lists the folder");
+  assert.deepStrictEqual([...box.querySelectorAll(".fcard .fnm")].map(x => x.textContent), ["plan.pdf", "rapport.md"]);
+  assert.deepStrictEqual(p.errors, []);
 });
 
 test("Chat: linked images preview inline, plain paths are shown once (two spellings of one path)", async () => {
