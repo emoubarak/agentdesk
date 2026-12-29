@@ -458,5 +458,44 @@ class Claude(unittest.TestCase):
         self.assertNotIn("ptyxis", server.local_action.__code__.co_consts + server.local_action.__code__.co_names)
 
 
+class ClonePath(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory(prefix="agentdesk-clones-")
+        self.root = self.td.name
+        self.old_repos = server.REPOS
+        server.REPOS = self.root
+        server._CLONE_PATHS.clear()
+        server._CLONE_INDEX["t"] = 0
+
+    def tearDown(self):
+        server.REPOS = self.old_repos
+        server._CLONE_PATHS.clear()
+        server._CLONE_INDEX["t"] = 0
+        self.td.cleanup()
+
+    def _mkrepo(self, rel, url):
+        d = os.path.join(self.root, rel)
+        os.makedirs(os.path.join(d, ".git"), exist_ok=True)
+        with open(os.path.join(d, ".git", "config"), "w", encoding="utf-8") as f:
+            f.write(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = {url}\n')
+        return d
+
+    def test_finds_clone_under_previous_owner_and_renamed_folder(self):
+        same = self._mkrepo("old-owner/alpha", "https://github.com/new-owner/alpha.git")
+        renamed = self._mkrepo("old-owner/old-owner.github.io", "git@github.com:new-owner/new-owner.github.io.git")
+        dotgh = self._mkrepo("old-owner/.github", "https://github.com/new-owner/.github.git")
+        flat = self._mkrepo("flat-tool", "https://github.com/new-owner/flat-tool")
+        self.assertEqual(server.clone_path("new-owner/alpha"), same)
+        self.assertEqual(server.clone_path("new-owner/new-owner.github.io"), renamed)
+        self.assertEqual(server.clone_path("new-owner/.github"), dotgh)
+        self.assertEqual(server.clone_path("new-owner/flat-tool"), flat)
+        self.assertIsNone(server.clone_path("new-owner/not-cloned"))
+
+    def test_canonical_folder_wins_over_old_owner_folder(self):
+        self._mkrepo("old-owner/beta", "https://github.com/new-owner/beta.git")
+        canon = self._mkrepo("new-owner/beta", "https://github.com/new-owner/beta.git")
+        self.assertEqual(server.clone_path("new-owner/beta"), canon)
+
+
 if __name__ == "__main__":
     unittest.main()

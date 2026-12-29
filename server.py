@@ -200,11 +200,82 @@ def gh_poll():
 
 
 REPOS = os.path.expanduser(os.environ.get("DASH_REPOS_DIR") or "~/repos")
+_ORIGIN_SLUG = re.compile(r"[:/]([^/:]+/[^/:]+)$")
+_CLONE_INDEX_LOCK = threading.Lock()
+_CLONE_INDEX = {"t": 0, "root": "", "by_slug": {}}
 
 
 def clone_dirs(full):
     owner, name = full.split("/", 1)
     return os.path.join(REPOS, owner.lower(), name), os.path.join(REPOS, "other", name)
+
+
+def _origin_url(d):
+    cfg = os.path.join(d, ".git", "config")
+    try:
+        with open(cfg, encoding="utf-8", errors="replace") as f:
+            in_origin = False
+            for line in f:
+                s = line.strip()
+                if s.startswith("["):
+                    in_origin = s.lower() == '[remote "origin"]'
+                elif in_origin and s.lower().startswith("url"):
+                    k, sep, v = s.partition("=")
+                    if sep and k.strip().lower() == "url":
+                        return v.strip()
+    except OSError:
+        pass
+    return ""
+
+
+def _origin_slug(url):
+    u = url.strip().rstrip("/")
+    if u.lower().endswith(".git"):
+        u = u[:-4]
+    m = _ORIGIN_SLUG.search(u)
+    return m.group(1).lower() if m else ""
+
+
+def _clone_index():
+    """Map origin slug (owner/name, lowercased) to its local clone under REPOS (1 or 2 levels deep)."""
+    now = time.time()
+    if _CLONE_INDEX["root"] == REPOS and now - _CLONE_INDEX["t"] < 30:
+        return _CLONE_INDEX["by_slug"]
+    with _CLONE_INDEX_LOCK:
+        now = time.time()
+        if _CLONE_INDEX["root"] == REPOS and now - _CLONE_INDEX["t"] < 30:
+            return _CLONE_INDEX["by_slug"]
+        idx = {}
+        try:
+            entries = sorted(os.listdir(REPOS))
+        except OSError:
+            entries = []
+        for e in entries:
+            if e.startswith(".") or e in ("node_modules", "__pycache__"):
+                continue
+            p1 = os.path.join(REPOS, e)
+            if not os.path.isdir(p1):
+                continue
+            if os.path.isdir(os.path.join(p1, ".git")):
+                s = _origin_slug(_origin_url(p1))
+                if s and s not in idx:
+                    idx[s] = p1
+            try:
+                subs = sorted(os.listdir(p1))
+            except OSError:
+                continue
+            for sub in subs:
+                if sub in (".git", "node_modules", "__pycache__"):
+                    continue
+                p2 = os.path.join(p1, sub)
+                if os.path.isdir(os.path.join(p2, ".git")):
+                    s = _origin_slug(_origin_url(p2))
+                    if s and s not in idx:
+                        idx[s] = p2
+        _CLONE_INDEX["t"] = time.time()
+        _CLONE_INDEX["root"] = REPOS
+        _CLONE_INDEX["by_slug"] = idx
+        return idx
 
 
 _CLONE_PATHS = {}
@@ -215,15 +286,14 @@ def clone_path(full):
     hit = _CLONE_PATHS.get(full)
     if hit and time.time() - hit[0] < 30:
         return hit[1]
+    want = full.lower()
     found = None
     for d in clone_dirs(full):
-        if not os.path.isdir(os.path.join(d, ".git")):
-            continue
-        r = subprocess.run(["git", "-C", d, "remote", "get-url", "origin"], capture_output=True, text=True, timeout=10)
-        url = r.stdout.strip().lower().removesuffix(".git")
-        if url.endswith(full.lower()):
+        if os.path.isdir(os.path.join(d, ".git")) and _origin_slug(_origin_url(d)) == want:
             found = d
             break
+    if not found:
+        found = _clone_index().get(want)
     _CLONE_PATHS[full] = (time.time(), found)
     return found
 
@@ -349,6 +419,7 @@ def local_action(a, full, ip="127.0.0.1"):
             return 502, "clone failed: " + (r.stderr.strip()[-200:] or "error")
         CLONES.clear()
         _CLONE_PATHS.clear()
+        _CLONE_INDEX["t"] = 0
         return 200, d
     if not d:
         return 409, "repo not cloned on this PC: clone it first"
