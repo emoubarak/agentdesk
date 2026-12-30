@@ -675,18 +675,20 @@ body.side-off main.tmall{padding:0}
 
 /* chat view — Grok Bot style: floating glass chips + top/bottom canvas fade, soft agent bubble, pill composer */
 .termhost.chatmode .tkeys,.termhost.chatmode .tband{display:none}
-.termhost.chatmode .tbar{position:absolute;top:0;left:0;right:0;z-index:6;background:linear-gradient(to bottom,var(--th-bg) 0%,color-mix(in srgb,var(--th-bg) 82%,transparent) 58%,transparent 100%);/* slop-ok: soft canvas fade behind floating glass header */border-bottom:0;padding:12px 16px 26px;pointer-events:none;align-items:center}
-.termhost.chatmode .tbar .ttabs,.termhost.chatmode .tbar .tctl,.termhost.chatmode .tbar .tctlr{pointer-events:none}
-.termhost.chatmode .tbar .tab,.termhost.chatmode .tbar button,.termhost.chatmode .tbar a,.termhost.chatmode .tbar .tview{pointer-events:auto}
-.termhost.chatmode .tbar .tab{border-radius:999px;padding:5px 7px 5px 12px;background:var(--th-glass);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid var(--th-line);box-shadow:var(--th-glass-sh)}
-.termhost.chatmode .tbar .tab.on{background:var(--th-surf2);color:var(--th-fg);border-color:var(--th-line2)}
-.termhost.chatmode .tbar .tctl button,.termhost.chatmode .tbar .tctl a,.termhost.chatmode .tbar .tview{border-radius:999px;background:var(--th-glass);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid var(--th-line);box-shadow:var(--th-glass-sh)}
-.termhost.chatmode .tbar .tview{padding:2px}
-.termhost.chatmode .tbar .tview button{border:0;box-shadow:none;background:transparent;backdrop-filter:none;border-radius:999px}
-.termhost.chatmode .tbar .tview button[aria-pressed=true]{background:var(--th-surf2);color:var(--th-fg)}
+.termhost.chatmode .tbar{position:absolute;top:0;left:0;right:0;z-index:6;background:linear-gradient(to bottom,var(--th-bg) 0%,color-mix(in srgb,var(--th-bg) 82%,transparent) 58%,transparent 100%);/* slop-ok: soft canvas fade behind floating header */border-bottom:0;padding:10px 16px 24px;pointer-events:none;align-items:center;flex-wrap:nowrap;gap:8px;min-width:0}
+.termhost.chatmode .tbar .ttabs{display:none}
+.termhost.chatmode .tbar .tcur{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex:1 1 auto;min-width:0;min-height:32px;padding:4px 8px 4px 6px;background:transparent;border:0;box-shadow:none;border-radius:var(--r-s);color:var(--th-fg);font-size:13px;font-weight:500;text-align:left;pointer-events:auto}
+.termhost.chatmode .tbar .tcur b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.termhost.chatmode .tbar .tcur svg.i{width:14px;height:14px;color:var(--th-mut);flex:none}
+.termhost.chatmode .tbar .tctl,.termhost.chatmode .tbar .tctlr{pointer-events:none;margin-left:auto;flex:none}
+.termhost.chatmode .tbar button,.termhost.chatmode .tbar a,.termhost.chatmode .tbar .tview{pointer-events:auto}
+.termhost.chatmode .tbar .tctl button,.termhost.chatmode .tbar .tctl a,.termhost.chatmode .tbar .tview{border-radius:var(--r-s);background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--th-mut);min-height:30px;padding:4px 8px}
+.termhost.chatmode .tbar .tview{padding:0;gap:2px}
+.termhost.chatmode .tbar .tview button{color:var(--th-mut)}
+.termhost.chatmode .tbar .tview button[aria-pressed=true]{background:var(--th-surf);color:var(--th-fg)}
 .tchat{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;--cw:720px}
 .tchat[hidden]{display:none}
-.tchat .cl{flex:1;display:flex;flex-direction:column;overflow-y:auto;padding:68px 20px 16px;scrollbar-width:thin;scrollbar-color:var(--th-scroll) transparent;overscroll-behavior:contain;overflow-anchor:none}
+.tchat .cl{flex:1;display:flex;flex-direction:column;overflow-y:auto;padding:68px 20px calc(var(--cinh,112px) + 28px);scrollbar-width:thin;scrollbar-color:var(--th-scroll) transparent;overscroll-behavior:contain;overflow-anchor:none}
 .tchat .msgs{display:flex;flex-direction:column;gap:16px;margin-top:auto}
 .tchat .msgs:has(.cempty){margin-bottom:auto}
 .tchat .cwrap{flex:1;min-height:0;min-width:0;display:flex;position:relative}
@@ -849,17 +851,21 @@ body.side-off main.tmall{padding:0}
 .ctodos i{flex:none;font-style:normal;font-weight:600;width:14px;text-align:center;color:var(--th-faint)}
 .ctodos li.done{color:var(--th-mut)}.ctodos li.done i{color:var(--th-ok)}.ctodos li.run i{color:var(--th-link)}.ctodos li.ko i{color:var(--th-bad)}
 @media(hover:hover) and (pointer:fine){.acts>summary:hover,.act>summary:hover{background:var(--th-tint)}}
-.typing{display:flex;align-items:center;gap:10px;color:var(--th-mut);font-size:12.5px;padding:14px 0 2px}
+.typing{display:flex;align-items:center;gap:8px;color:var(--th-mut);font-size:12.5px;padding:14px 0 2px;background:none;border:0}
 .typing[hidden]{display:none}
+.typing .orb{width:8px;height:8px;border-radius:50%;background:var(--th-link);flex:none;opacity:.85;animation:cpulse 1.5s ease-in-out infinite}
+@keyframes cpulse{50%{transform:scale(.65);opacity:.45}}
 .typing i{display:inline-flex;gap:4px}
 .typing i b{width:5px;height:5px;border-radius:50%;background:var(--th-faint);animation:cdot 1.2s ease-in-out infinite}
 .typing i b:nth-child(2){animation-delay:.15s}.typing i b:nth-child(3){animation-delay:.3s}
 .typing .tcost{color:var(--th-faint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 @keyframes cdot{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-2px)}}
-.tchat .cst{display:flex;align-items:center;gap:10px;margin:0 auto 8px;padding:8px 11px;border-radius:var(--r-m);background:color-mix(in srgb,var(--th-warn) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--th-warn) 40%,transparent);color:var(--th-warn);font-size:12.5px;max-width:var(--cw);width:calc(100% - 40px)}
+.tchat .cbot{position:absolute;left:0;right:0;bottom:0;z-index:4;pointer-events:none;padding:24px 0 0;border-top:0;background:linear-gradient(to bottom,transparent 0%,color-mix(in srgb,var(--th-bg) 78%,transparent) 38%,var(--th-bg) 72%,var(--th-bg) 100%)}
+.tchat .cbot>*{pointer-events:auto}
+.tchat .cst{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 auto 4px;padding:2px 6px;border-radius:0;background:none;box-shadow:none;color:var(--th-mut);font-size:12.5px;max-width:var(--cw);width:auto}
 .tchat .cst:empty{display:none}
-.tchat .cst span{flex:1;min-width:0;color:var(--th-fg)}
-.tchat .cst button{background:var(--th-warn);color:var(--th-bg);font-size:12px;padding:4px 10px;min-height:28px;border-radius:7px;font-weight:600;flex:none}
+.tchat .cst span{flex:0 1 auto;min-width:0;color:var(--th-mut)}
+.tchat .cst button{background:transparent;color:var(--th-fg2);font-size:12.5px;padding:2px 4px;min-height:28px;border-radius:6px;font-weight:500;flex:none;text-decoration:underline;text-decoration-color:var(--th-line2);text-underline-offset:3px}
 .tchat .cold{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--th-mut);font-size:12.5px;padding:6px 0 14px}
 .tchat .cqu{display:flex;align-items:center;gap:10px;margin:0 auto 8px;padding:6px 8px 6px 13px;border-radius:var(--r-m);background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);max-width:var(--cw);width:calc(100% - 40px)}
 .tchat .cqu:empty{display:none}
@@ -876,9 +882,9 @@ button.snow:disabled{opacity:.5}
 .tchat .cst,.tchat .cqu,.tchat .claunch{position:relative;z-index:4}
 .tchat .cin{position:relative;z-index:4;display:flex;align-items:flex-end;gap:8px;margin:0 auto 16px;padding:7px 8px;background:var(--th-in);border-radius:28px;max-width:var(--cw);width:calc(100% - 40px);box-shadow:var(--th-in-sh);transition:box-shadow .2s var(--ease);flex-wrap:wrap}
 .tchat .cin:focus-within{box-shadow:0 0 0 1px var(--th-line2),var(--th-in-sh)}
-.tchat .cin .cadd{width:34px;height:34px;min-height:34px;border-radius:50%;background:var(--th-surf);color:var(--th-fg2);padding:0;display:grid;place-items:center;border:0;flex:none}
-.tchat .cin .cadd:hover{background:var(--th-surf2);color:var(--th-fg)}
-.tchat .cin .tmic{width:34px;height:34px;min-height:34px;border-radius:50%;padding:0;justify-content:center;background:var(--th-surf);color:var(--th-fg2)}
+.tchat .cin .cadd{width:34px;height:34px;min-height:34px;border-radius:50%;background:transparent;color:var(--th-mut);padding:0;display:grid;place-items:center;border:0;flex:none}
+.tchat .cin .cadd:hover,.tchat .cin .tmic:hover{background:var(--th-tint);color:var(--th-fg)}
+.tchat .cin .tmic{width:34px;height:34px;min-height:34px;border-radius:50%;padding:0;justify-content:center;background:transparent;color:var(--th-mut);border:0}
 .tchat .cin .tmic .lb{display:none}
 .tchat .cin .tmic.rec{width:auto;padding:0 11px;border-radius:999px;background:var(--th-bad);color:var(--th-bg)}
 .tchat .cin textarea{flex:1;min-width:0;background:none;border:0;box-shadow:none;color:var(--th-fg);font:14.5px/1.45 var(--font);padding:6px 2px;resize:none;max-height:40vh;min-height:0;outline:none;scrollbar-width:none}
@@ -914,8 +920,8 @@ button.snow:disabled{opacity:.5}
 .cskel i:nth-child(odd){justify-self:end;width:46%;height:34px}
 @keyframes ckin{to{opacity:1}}
 .tchat .cempty{margin:0 auto;color:var(--th-faint);text-align:center;font-size:13.5px;max-width:420px}
-@media(max-width:700px){.tchat .cl{padding:16px 12px 12px}.tchat .cin,.tchat .cst,.tchat .cqu,.tchat .cpop,.tchat .claunch{width:calc(100% - 20px)}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14px}}
-@media(prefers-reduced-motion:reduce){.spin,.typing i b{animation:none}}
+@media(max-width:700px){.tchat .cl{padding:16px 12px calc(var(--cinh,112px) + 18px)}.tchat .cin,.tchat .cqu,.tchat .cpop,.tchat .claunch{width:calc(100% - 20px)}.tchat .cst{width:auto;max-width:calc(100% - 20px)}.termhost.chatmode .tbar{padding:8px 12px 22px;gap:4px}.termhost.chatmode .tbar .tadd[data-tnotif],.termhost.chatmode .tbar a.tadd{display:none}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.spin,.typing i b,.typing .orb{animation:none}}
 .tscreens{flex:1;position:relative;min-height:0}
 .tscr{position:absolute;inset:8px 4px 4px 10px}.tscr[hidden]{display:none}
 .tscr,.tscr .xterm,.tscr .xterm-viewport,.tscr .xterm-screen{background-color:var(--xterm-bg)!important}
@@ -930,7 +936,7 @@ html:has(.termhost .tscreens),html:has(.termhost .tscreens) body{overscroll-beha
 .tkeys button{background:var(--th-surf);color:var(--th-fg);touch-action:manipulation;border:0}
 @media(pointer:coarse){.tkeys{display:flex}}
 @media(max-width:800px),(max-device-height:500px) and (pointer:coarse){.termhost{flex:none;height:calc(100dvh - 210px);min-height:240px;border-radius:var(--r-m)}.tscr{inset:6px 2px 2px 6px}}
-.tchat .cin .tmic{display:flex;margin:0;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;justify-content:center;background:var(--th-surf);color:var(--th-fg);flex:none}
+.tchat .cin .tmic{display:flex;margin:0;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;justify-content:center;background:transparent;color:var(--th-mut);border:0;flex:none}
 .tchat .cin .tmic .lb,.tchat .cin .tmic .tm{display:none}
 .tchat .cin .tmic svg.i{width:16px;height:16px}
 .tchat .cin .tmic.rec{width:auto;padding:0 10px;border-radius:17px;background:var(--th-bad);color:var(--th-bg)}
@@ -953,6 +959,7 @@ html:has(.termhost .tscreens),html:has(.termhost .tscreens) body{overscroll-beha
 .bimgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.bimgs img{max-width:160px;max-height:120px;border-radius:var(--r-m);display:block}
 .tchat:focus{outline:none}
 @media(max-width:800px) and (pointer:coarse),(max-device-height:500px) and (pointer:coarse){.tchat .cin .cadd{width:44px;height:44px;min-height:44px}.tchat .cin .tmic{display:flex;width:44px;height:44px;min-height:44px}}
+@media(pointer:coarse){.tchat .cin .cadd,.tchat .cin .tmic,.tchat .csend,.tchat .cdown{width:44px;height:44px;min-height:44px}.tchat .cin .tmic.rec{width:auto;min-width:44px}.tchat .cin textarea{font-size:16px}.tchat .cst button{min-height:44px}.termhost.chatmode .tbar .tcur,.termhost.chatmode .tbar .tctl button,.termhost.chatmode .tbar .tctl a,.termhost.chatmode .tbar .tview button{min-height:44px}}
 .tchat .cin textarea::-webkit-scrollbar{display:none}
 
 /* terminal list sheet (mobile), follows page theme */
@@ -1131,7 +1138,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .tchat .cadd{width:44px;height:44px;min-height:44px}
   .tchat .cdown{width:42px;height:42px;min-height:42px}
   .tchat .cst button,button.snow{min-height:40px}
-  .tchat .cl{padding-bottom:10px}
+  .tchat .cl{padding-bottom:calc(var(--cinh,112px) + 12px)}
   .tadapt{background:var(--th-surf2);min-height:38px}
   #tree .nav>small{margin-left:auto}
   #tree .nav>span:first-child{flex:0 1 auto}
@@ -3128,12 +3135,12 @@ function chatSidePaint(c){if(!c||!c.el)return;chatSideApply(c);
   if(c.sideInfo){const h=chatSideInfoHtml(c,items.length);if(c.sideInfoH!==h){c.sideInfoH=h;c.sideInfo.innerHTML=h}}}
 function chatOf(id){let c=CM.get(id);if(c)return c;
   const el=document.createElement("div");el.className="tchat";el.dataset.cid=id;el.hidden=true;
-  el.innerHTML=`<div class="cwrap"><div class="csideback" data-cside-back aria-hidden="true"></div><div class="cside" id="cside-${id}" role="complementary" aria-label="Chat info and shared media"><div class="csideh"><b>Chat info</b><button type="button" class="csidex" data-cside-close aria-label="Hide chat details" title="Hide chat details">${si("x")}</button></div><div class="csideb"><section class="csinfo" aria-label="Current chat"></section><section class="csmed" aria-label="Shared media"><h3>Shared media<span class="csmcount"></span></h3><div class="csm"></div></section></div></div><div class="cmain"><div class="cl" role="log" aria-label="Conversation with the agent"><div class="cskel" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="msgs"></div><div class="typing" hidden><i><b></b><b></b><b></b></i><span class="wt"></span><span class="tcost" title="Spent on OpenRouter in this conversation" hidden></span></div></div>
+  el.innerHTML=`<div class="cwrap"><div class="csideback" data-cside-back aria-hidden="true"></div><div class="cside" id="cside-${id}" role="complementary" aria-label="Chat info and shared media"><div class="csideh"><b>Chat info</b><button type="button" class="csidex" data-cside-close aria-label="Hide chat details" title="Hide chat details">${si("x")}</button></div><div class="csideb"><section class="csinfo" aria-label="Current chat"></section><section class="csmed" aria-label="Shared media"><h3>Shared media<span class="csmcount"></span></h3><div class="csm"></div></section></div></div><div class="cmain"><div class="cl" role="log" aria-label="Conversation with the agent"><div class="cskel" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="msgs"></div><div class="typing" hidden><span class="orb" aria-hidden="true"></span><i><b></b><b></b><b></b></i><span class="wt"></span><span class="tcost" title="Spent on OpenRouter in this conversation" hidden></span></div></div>
     <button type="button" class="cdown" hidden aria-label="Go to the latest message" title="Go to the latest message">${si("send")}</button>
-    <div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
     <div class="cpop" id="cpop-${id}" role="listbox" aria-label="Commands" hidden></div>
+    <div class="cbot"><div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
     <div class="claunch">${launchHtml(TS.find(s=>s.id===id))}</div>
-    <form class="cin"><div class="cimgs" hidden></div><input type="file" multiple hidden><button type="button" class="cadd" aria-label="Add files" title="Add files (or paste, or drop them here)">${si("clip")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form></div></div>`;
+    <form class="cin"><div class="cimgs" hidden></div><input type="file" multiple hidden><button type="button" class="cadd" aria-label="Add files" title="Add files (or paste, or drop them here)">${si("clip")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form></div></div></div>`;
   tScreens.append(el);
   c={id,el,list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
     side:el.querySelector(".cside"),sideInfo:el.querySelector(".csinfo"),sideMedia:el.querySelector(".csm"),sideCount:el.querySelector(".csmcount"),
@@ -3145,8 +3152,9 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     if(c.list.scrollTop<800&&!c.el.hidden)chatOlder(c);
     if(bottom)c.stick=true;else if(Date.now()-user<1500)c.stick=false;down.hidden=c.stick||bottom});
   down.addEventListener("click",()=>{c.stick=true;down.hidden=true;c.list.scrollTo({top:c.list.scrollHeight,behavior:"smooth"})});
-  const ro=new ResizeObserver(()=>{if(c.stick)c.list.scrollTop=c.list.scrollHeight;syncDown();el.style.setProperty("--cinh",el.querySelector(".cin").offsetHeight+"px")});
-  ro.observe(c.list);ro.observe(c.msgs);ro.observe(el.querySelector(".cin"));
+  const cbot=el.querySelector(".cbot");
+  const ro=new ResizeObserver(()=>{if(c.stick)c.list.scrollTop=c.list.scrollHeight;syncDown();el.style.setProperty("--cinh",((cbot||el.querySelector(".cin")).offsetHeight)+"px")});
+  ro.observe(c.list);ro.observe(c.msgs);ro.observe(el.querySelector(".cin"));if(cbot)ro.observe(cbot);
   const fit=()=>{const l=c.list,st=l.scrollTop;c.ta.style.height="auto";c.ta.style.height=Math.min(c.ta.scrollHeight,innerHeight*.4)+"px";l.scrollTop=c.stick?l.scrollHeight:st;chatBtn(c)};
   c.ta.addEventListener("input",()=>{tDraft["c:"+id]=c.ta.value;saveDraft();fit();cpopUpdate(c)});
   if(tDraft["c:"+id]){c.ta.value=tDraft["c:"+id];requestAnimationFrame(fit)}
@@ -3722,8 +3730,8 @@ function chatTyping(c){const s=TS.find(x=>x.id===c.id),ty=c.el.querySelector(".t
   const tc=ty.querySelector(".tcost"),cost=+c.cost||0,show=s?.chat==="opencode"&&cost>0;
   tc.hidden=!show;tc.textContent=show?fmtUSD(cost):""}
 function chatState(c){const s=TS.find(x=>x.id===c.id),st=c.el.querySelector(".cst");
-  const who=s?cWho(s):"Claude",ask=!!s?.ask;
-  st.innerHTML=ask?`${tdot("wait",tWho(s))}<span title="${esc(s.msg)}">${esc(s.msg||tWho(s)+" is waiting for your answer")}</span><button type="button" data-cgo>Answer in the terminal</button>`:"";
+  const who=s?cWho(s):"Claude",ask=!!s?.ask,done=!ask&&s?.state==="done",when=s?.t?ago(new Date(s.t*1000)):"";
+  st.innerHTML=ask?`${tdot("wait",tWho(s))}<span title="${esc(s.msg)}">${esc(s.msg||"Waiting for your answer")}</span><button type="button" data-cgo>Answer in the terminal</button>`:done?`${tdot("done",tWho(s))}<span>${when?"Done "+esc(when):"Done"}</span>`:"";
   {const q=c.el.querySelector(".cqu"),l=ask?[]:s?.queue||[],h=l.length?`<span title="${esc(l.join("\n"))}"><b>${l.length>1?l.length+" messages":"1 message"} queued</b>, ${esc(l[l.length-1]||"message")}</span>${snowBtn(s)}`:"";if(q._h!==h)q.innerHTML=q._h=h}
   chatTyping(c);
   
