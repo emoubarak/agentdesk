@@ -3114,7 +3114,7 @@ const FKIND={png:"image",jpg:"image",jpeg:"image",webp:"image",gif:"image",avif:
   pptx:"slides",ppt:"slides",odp:"slides",zip:"archive",gz:"archive",tar:"archive",tgz:"archive",tbz2:"archive",txz:"archive",rar:"archive","7z":"archive"};
 const fExt=p=>{const s=String(p||"").split(/[?#]/)[0],i=s.lastIndexOf(".");return i<0?"":s.slice(i+1).toLowerCase()};
 const fKind=p=>{const s=String(p||"").split(/[?#]/)[0].toLowerCase();if(/\.(?:tar\.(?:gz|bz2|xz)|tgz|tbz2|txz)$/.test(s))return "archive";return FKIND[fExt(p)]||"file"};
-const fBase=p=>{const n=String(p||"").split(/[\\/]/).pop()||String(p||"");return n.replace(/^\d{8}-\d{6}-[0-9a-f]{4}-/,"")};
+const fBase=p=>{const n=String(p||"").split(/[\\/]/).pop()||String(p||"");return n.replace(/^\d{8}-\d{6}-[0-9a-f]{4,}-/,"")};
 const fIcon=k=>({image:"image",video:"play",audio:"music",pdf:"file",markdown:"book",text:"code",sheet:"table",slides:"slides",archive:"box",word:"doc",folder:"folder"})[k]||"file";
 const fLabel=p=>{const e=fExt(p);return (e||"file").toUpperCase().slice(0,5)};
 const isMedia=p=>["image","video","audio"].includes(fKind(p));

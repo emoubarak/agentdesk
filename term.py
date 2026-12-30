@@ -1,7 +1,7 @@
 """Terminals in the page: tmux sessions on their own server, outside the dashboard's systemd unit so they survive page
 reloads and restarts, relayed over a minimal WebSocket (RFC 6455, no dependency). Each agent's state (busy, waiting,
 done) is written to STATE/<id>.json by its hook or extension, which finds the terminal through DASH_TERM."""
-import base64, datetime, hashlib, itertools, json, os, queue, re, secrets, shlex, shutil, socket, sqlite3, struct, subprocess, threading, time, urllib.parse
+import base64, binascii, datetime, hashlib, itertools, json, os, queue, re, secrets, shlex, shutil, socket, sqlite3, struct, subprocess, threading, time, urllib.parse
 import fcntl, sys, termios
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import agy_usage
@@ -11,6 +11,7 @@ SOCK = os.environ.get("DASH_TMUX") or "agentdesk"
 CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tmux.conf")
 TERMBIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "termbin")
 STATE = config.path("DASH_TERM_STATE", "term")
+TERM_IMG = config.path("DASH_TERM_IMG", "term-images")
 TID = re.compile(r"^t[0-9a-f]{8}$")
 LOCAL_HOME = os.path.realpath(os.path.expanduser("~"))
 # optional second machine, off unless DASH_REMOTE_HOST is set
@@ -785,6 +786,101 @@ def _out_fr(t):
     return t
 
 
+def _image_ext(raw):
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if raw.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if raw.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "webp"
+    if len(raw) >= 12 and raw[4:8] == b"ftyp" and raw[8:12] in (b"avif", b"avis"):
+        return "avif"
+    if raw.startswith(b"BM"):
+        return "bmp"
+    return ""
+
+
+def _att_name(name, ext, fallback):
+    base = os.path.basename(str(name or "").replace("\\", "/")).strip()
+    base = re.sub(r"[^\w.-]+", "-", base, flags=re.UNICODE).strip(".-")[:80]
+    if not base:
+        base = fallback
+    if "." not in base and ext:
+        base += "." + ext
+    return base
+
+
+def _attach_inline(data, name="", fallback="attachment"):
+    """Save an inline image from a Claude transcript under TERM_IMG, content-addressed, and return its path so the
+    Chat view can show it like any other file. Empty string when the data is missing or unreadable."""
+    if not isinstance(data, str) or not data:
+        return ""
+    s = data.split(",", 1)[1] if data.startswith("data:") and "," in data else data
+    try:
+        raw = base64.b64decode(s)
+    except (ValueError, binascii.Error):
+        return ""
+    if not raw or len(raw) > 50 * 1024 * 1024:
+        return ""
+    base = _att_name(name, _image_ext(raw), fallback)
+    p = os.path.join(TERM_IMG, f"00010101-000000-{hashlib.sha1(raw).hexdigest()[:12]}-{base}")
+    if os.path.isfile(p):
+        return p
+    tmp = f"{p}.{os.getpid()}.{threading.get_ident()}.tmp"
+    try:
+        os.makedirs(TERM_IMG, exist_ok=True)
+        with open(tmp, "wb") as f:
+            f.write(raw)
+        os.replace(tmp, p)
+        return p
+    except OSError:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        return ""
+
+
+def _attachment_path(obj, name="", fallback="attachment"):
+    """Local path of a Claude image block carrying inline base64 data (the source.{type,data} shape), or empty string
+    for any other block."""
+    if not isinstance(obj, dict) or obj.get("type") != "image":
+        return ""
+    src = obj.get("source")
+    if not isinstance(src, dict) or src.get("type") != "base64" or not isinstance(src.get("data"), str):
+        return ""
+    return _attach_inline(src["data"], name, fallback)
+
+
+def _block_attachments(blocks):
+    """Paths of the inline image blocks of a user message, numbered in order."""
+    out, k = [], 0
+    for b in blocks:
+        if not isinstance(b, dict) or b.get("type") != "image":
+            continue
+        k += 1
+        p = _attachment_path(b, f"Image-{k}", fallback=f"Image-{k}")
+        if p:
+            out.append(p)
+    return out
+
+
+def _attach_to(out, imgs, uid):
+    """Attach the message's images to its text bubble, or give them their own bubble when it has no text."""
+    if not imgs:
+        return
+    target = next((x for x in reversed(out) if x.get("role") == "user" and x.get("text")), None)
+    if target is None:
+        target = next((x for x in reversed(out) if x.get("role") == "user"), None)
+    if target is not None:
+        target["images"] = [*target.get("images", []), *imgs]
+    else:
+        out.append({"id": f"{uid}.img", "role": "user", "text": "", "images": imgs})
+
+
 def _items(o, n):
     """Displayable items of one transcript line."""
     if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
@@ -793,10 +889,17 @@ def _items(o, n):
     a = o.get("attachment") if typ == "attachment" else None
     if isinstance(a, dict) and a.get("type") == "queued_command" and a.get("prompt"):
         p = a["prompt"]
+        imgs = []
         if isinstance(p, list):
+            imgs = _block_attachments(p)
             p = "\n".join(str(x.get("text", "")) for x in p if isinstance(x, dict) and x.get("type") == "text")
         role, t = _user_text(str(p))
-        return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t else []
+        if not t and not imgs:
+            return []
+        item = {"id": uid, "role": role, "text": _cut(t, 60000)}
+        if imgs:
+            item["images"] = imgs
+        return [item]
     if typ == "system" and o.get("subtype") == "local_command" and isinstance(o.get("content"), str):
         role, t = _user_text(o["content"])
         return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t and role != "user" else []
@@ -809,6 +912,7 @@ def _items(o, n):
     c = (o.get("message") or {}).get("content")
     blocks = [{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []
     out = []
+    imgs, img_k = [], 0
     for j, b in enumerate(blocks):
         if not isinstance(b, dict):
             continue
@@ -820,7 +924,15 @@ def _items(o, n):
         elif bt == "thinking" and typ == "assistant" and str(b.get("thinking", "")).strip():
             out.append({"id": bid, "role": "thinking", "text": _cut(str(b["thinking"]).strip(), 20000)})
         elif bt == "image":
-            out.append({"id": bid, "role": "user", "text": "[image]"})
+            if typ == "user":
+                img_k += 1
+                p = _attachment_path(b, f"Image-{img_k}", fallback=f"Image-{img_k}")
+                if p:
+                    imgs.append(p)
+                else:
+                    out.append({"id": bid, "role": "user", "text": "[image]"})
+            else:
+                out.append({"id": bid, "role": "user", "text": "[image]"})
         elif bt == "tool_use":
             i = b.get("input") if isinstance(b.get("input"), dict) else {}
             out.append({"id": bid, "role": "tool", "tool": str(b.get("id", "")), "name": str(b.get("name", "")),
@@ -841,6 +953,8 @@ def _items(o, n):
                 r = "\n".join(x.get("text", "") if x.get("type") == "text" else "[image]" for x in r if isinstance(x, dict))
             out.append({"id": bid, "role": "result", "tool": str(b.get("tool_use_id", "")), "text": _cut(_ANSI.sub("", str(r or "")), 6000),
                         "error": bool(b.get("is_error"))})
+    if imgs:
+        _attach_to(out, imgs, uid)
     return out
 
 
