@@ -61,7 +61,7 @@ DASH_LOCAL_TERMINALS=1 python3 server.py    # http://127.0.0.1:8420
 | **Chat View & Hooks** | Live conversation view with file attachments (images, video, audio, PDF, Markdown, code) and an in-page preview: cited files become clickable chips in the message, and clicking a cited folder lists its previewable files on demand. Status dots (`working`, `waiting`, `done`) work for any CLI agent via simple hook scripts ([docs/instance.md](docs/instance.md#agent-status-hooks)). |
 | **Agent Loop (`#loop`)** | Dedicated tab for [issue-triage](https://github.com/mahdidaemon/issue-triage): active PRs with cloud review verdicts, blocked-ticket retry, per-repo `auto-merge` / `pr-only` / `off` modes, model fallback chains, and headless repair logs. |
 | **CalDAV Calendar** | Day, week, month, and 6-month views synced with any CalDAV server (tested with Radicale), showing issue due dates alongside events. |
-| **Mobile-First Controls** | Responsive layout with a virtual key bar, image paste, and optional speech-to-text dictation (`DASH_STT`). |
+| **Mobile-First Controls** | Responsive layout with a virtual key bar, image paste, and optional speech-to-text dictation (`DASH_STT`) that ends an utterance automatically after a short silence (manual stop still works). |
 | **Voice Control (optional)** | Talk button: hands-free voice over a realtime model (Qwen Omni Realtime) to list, read, read the chat, answer, interrupt, rename, move or close terminals, send instructions, open a terminal locally or on the remote machine (opencode, claude, agy or shell) with a chosen harness and model, get spoken announcements when an agent finishes or waits, navigate issues and calendar, and remember durable rules by voice (`DASH_TALK_*`). |
 
 ## Agent Loop
