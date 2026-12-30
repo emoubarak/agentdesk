@@ -63,8 +63,9 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 ## Project icons
 
 Every repository has an icon: the best app icon or favicon found in its local clone (`public/favicon.svg`,
-`icons/icon-192.png`, `apple-touch-icon.png`, ...; horizontal wordmarks and white/dark variants rank lower), else a
-drawn icon matching its name or description (folder by default) with a stable tint. They are shown in terminal tabs,
+`icons/icon-192.png`, `apple-touch-icon.png`, `browsie-192.png`, ...; horizontal wordmarks and white/dark variants
+rank lower; logos of nested client sites in a multi-site repository are ignored), else a drawn icon matching its name or
+description (folder by default) with a stable tint. They are shown in terminal tabs,
 terminal pickers and the project list. Per project and on/off choices live in `data.json` under `ui`:
 
 - `ui.repoIcons`: `{"owner/repo": "auto" | "asset:<path in the clone>" | "lucide:<name>" | "none"}` (absent = `auto`).
