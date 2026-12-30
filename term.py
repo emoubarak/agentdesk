@@ -11,6 +11,7 @@ SOCK = os.environ.get("DASH_TMUX") or "agentdesk"
 CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tmux.conf")
 TERMBIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "termbin")
 STATE = config.path("DASH_TERM_STATE", "term")
+TERM_IMG = config.path("DASH_TERM_IMG", "term-images")
 TID = re.compile(r"^t[0-9a-f]{8}$")
 LOCAL_HOME = os.path.realpath(os.path.expanduser("~"))
 # optional second machine, off unless DASH_REMOTE_HOST is set
@@ -785,18 +786,35 @@ def _out_fr(t):
     return t
 
 
-def _items(o, n):
+def _items(o, n, host=""):
     """Displayable items of one transcript line."""
     if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
         return []
     uid, typ = str(o.get("uuid") or n), o.get("type")
     a = o.get("attachment") if typ == "attachment" else None
     if isinstance(a, dict) and a.get("type") == "queued_command" and a.get("prompt"):
-        p = a["prompt"]
+        p, imgs = a["prompt"], []
         if isinstance(p, list):
-            p = "\n".join(str(x.get("text", "")) for x in p if isinstance(x, dict) and x.get("type") == "text")
+            parts = []
+            for x in p:
+                if not isinstance(x, dict):
+                    continue
+                if x.get("type") == "text":
+                    parts.append(str(x.get("text", "")))
+                elif x.get("type") == "image":
+                    ip = _image_block_path(x, host)
+                    if ip:
+                        imgs.append(ip)
+                    else:
+                        parts.append("[image]")
+            p = "\n".join(parts)
         role, t = _user_text(str(p))
-        return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t else []
+        it = {"id": uid, "role": role, "text": _cut(t, 60000)}
+        if imgs:
+            it["images"] = imgs
+            if not t:
+                it["text"] = "\n".join(["[image]"] * len(imgs))
+        return [it] if it["text"] else []
     if typ == "system" and o.get("subtype") == "local_command" and isinstance(o.get("content"), str):
         role, t = _user_text(o["content"])
         return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t and role != "user" else []
@@ -808,39 +826,65 @@ def _items(o, n):
         return []
     c = (o.get("message") or {}).get("content")
     blocks = [{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []
-    out = []
+    out, cur_user = [], None
     for j, b in enumerate(blocks):
         if not isinstance(b, dict):
             continue
         bid, bt = f"{uid}.{j}", b.get("type")
         if bt == "text" and str(b.get("text", "")).strip():
             role, t = _user_text(str(b["text"])) if typ == "user" else ("assistant", str(b["text"]).strip())
-            if t:
+            if t and typ == "user" and role == "user":
+                if cur_user is not None:
+                    cur_user["text"] = _cut((cur_user["text"] + "\n" + t).strip("\n") if cur_user["text"] else t, 60000)
+                else:
+                    cur_user = {"id": bid, "role": "user", "text": _cut(t, 60000)}
+                    out.append(cur_user)
+            elif t:
+                cur_user = None
                 out.append({"id": bid, "role": role, "text": _cut(t, 60000)})
         elif bt == "thinking" and typ == "assistant" and str(b.get("thinking", "")).strip():
+            cur_user = None
             out.append({"id": bid, "role": "thinking", "text": _cut(str(b["thinking"]).strip(), 20000)})
         elif bt == "image":
-            out.append({"id": bid, "role": "user", "text": "[image]"})
+            if typ == "user":
+                if cur_user is None:
+                    cur_user = {"id": bid, "role": "user", "text": ""}
+                    out.append(cur_user)
+                ip = _image_block_path(b, host)
+                if ip:
+                    cur_user.setdefault("images", []).append(ip)
+                else:
+                    cur_user["text"] = (cur_user["text"] + "\n[image]").strip("\n")
+            else:
+                cur_user = None
+                out.append({"id": bid, "role": "user", "text": "[image]"})
         elif bt == "tool_use":
+            cur_user = None
             i = b.get("input") if isinstance(b.get("input"), dict) else {}
             out.append({"id": bid, "role": "tool", "tool": str(b.get("id", "")), "name": str(b.get("name", "")),
                         "summary": _summary(b.get("name"), i), "input": {k: _cut(v, 4000) if isinstance(v, str) else v if len(json.dumps(v)) < 4000
                                                                      else _cut(json.dumps(v, ensure_ascii=False, indent=1), 4000) for k, v in i.items()}})
         elif bt == "server_tool_use":
+            cur_user = None
             i = b.get("input") if isinstance(b.get("input"), dict) else {}
             out.append({"id": bid, "role": "tool", "tool": str(b.get("id", "")), "name": str(b.get("name", "")),
                         "summary": _summary(b.get("name"), i), "input": {k: _cut(v, 4000) for k, v in i.items() if isinstance(v, str)}})
         elif bt.endswith("_tool_result") and bt != "tool_result":
+            cur_user = None
             r = b.get("content")
             t = r.get("text", "") if isinstance(r, dict) and r.get("type") == "text" else ""
             out.append({"id": bid, "role": "result", "tool": str(b.get("tool_use_id", "")), "text": _cut(t, 6000),
                         "error": isinstance(r, dict) and str(r.get("type", "")).endswith("error")})
         elif bt == "tool_result":
+            cur_user = None
             r = b.get("content")
             if isinstance(r, list):
                 r = "\n".join(x.get("text", "") if x.get("type") == "text" else "[image]" for x in r if isinstance(x, dict))
             out.append({"id": bid, "role": "result", "tool": str(b.get("tool_use_id", "")), "text": _cut(_ANSI.sub("", str(r or "")), 6000),
                         "error": bool(b.get("is_error"))})
+    for it in out:
+        if it.get("role") == "user" and it.get("images") and not str(it.get("text") or "").strip():
+            it["text"] = "\n".join(["[image]"] * len(it["images"]))
     return out
 
 
@@ -878,7 +922,7 @@ def _blocks_text(c):
     return "\n".join(str(x.get("text", "")) if x.get("type") == "text" else "[image]" for x in c or [] if isinstance(x, dict))
 
 
-def _pi_items(o, n):
+def _pi_items(o, n, host=""):
     if not isinstance(o, dict):
         return []
     uid = str(o.get("id") or n)
@@ -896,17 +940,42 @@ def _pi_items(o, n):
                 {"id": uid + ".r", "role": "result", "tool": uid, "text": _cut(_ANSI.sub("", str(m.get("output", ""))), 6000), "error": bool(m.get("exitCode"))}]
     if role not in ("user", "assistant"):
         return []
-    out = []
+    out, cur_user = [], None
     for j, b in enumerate([{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []):
         bt, bid = b.get("type") if isinstance(b, dict) else "", f"{uid}.{j}"
         if bt == "text" and str(b.get("text", "")).strip():
-            out.append({"id": bid, "role": role, "text": _cut(str(b["text"]).strip(), 60000)})
+            if role == "user":
+                t = str(b["text"]).strip()
+                if cur_user is not None:
+                    cur_user["text"] = _cut((cur_user["text"] + "\n" + t).strip("\n") if cur_user["text"] else t, 60000)
+                else:
+                    cur_user = {"id": bid, "role": role, "text": _cut(t, 60000)}
+                    out.append(cur_user)
+            else:
+                cur_user = None
+                out.append({"id": bid, "role": role, "text": _cut(str(b["text"]).strip(), 60000)})
         elif bt == "thinking" and str(b.get("thinking", "")).strip():
+            cur_user = None
             out.append({"id": bid, "role": "thinking", "text": _cut(str(b["thinking"]).strip(), 20000), "fold": True})
         elif bt == "image":
-            out.append({"id": bid, "role": role, "text": "[image]"})
+            if role == "user":
+                if cur_user is None:
+                    cur_user = {"id": bid, "role": role, "text": ""}
+                    out.append(cur_user)
+                ip = _image_block_path(b, host)
+                if ip:
+                    cur_user.setdefault("images", []).append(ip)
+                else:
+                    cur_user["text"] = (cur_user["text"] + "\n[image]").strip("\n")
+            else:
+                cur_user = None
+                out.append({"id": bid, "role": role, "text": "[image]"})
         elif bt == "toolCall":
+            cur_user = None
             out.append(_tool_item(bid, b.get("id"), b.get("name"), b.get("arguments")))
+    for it in out:
+        if it.get("role") == "user" and it.get("images") and not str(it.get("text") or "").strip():
+            it["text"] = "\n".join(["[image]"] * len(it["images"]))
     if role == "assistant" and m.get("stopReason") == "aborted":
         out.append({"id": uid + ".x", "role": "system", "text": "Interrupted"})
     elif role == "assistant" and m.get("stopReason") == "error":
@@ -984,7 +1053,7 @@ def _agy_tool(name, a):
     return str(name), {**({"description": about} if about else {}), **a}
 
 
-def _agy_items(o, n):
+def _agy_items(o, n, host=""):
     """Items of one agy step. The result of the i-th call of an answer (step p) is step p+1+i."""
     if not isinstance(o, dict) or not isinstance(o.get("step_index"), int):
         return []
@@ -995,6 +1064,8 @@ def _agy_items(o, n):
         media = [x for x in o.get("media") or [] if isinstance(x, dict)]
         imgs = [str(x["uri"]) for x in media if str(x.get("uri") or "").startswith("/")]
         text = ((m.group(1) if m else text).strip() + "\n[image]" * (len(media) - len(imgs))).strip()
+        if not text and imgs:
+            text = "\n".join(["[image]"] * len(imgs))
         if not text and not imgs:
             return []
         return [{"id": uid, "role": "user", "text": _cut(text, 60000), **({"images": imgs} if imgs else {})}]
@@ -1243,13 +1314,25 @@ def _agy_draft(screen, asked=""):
 OC_DB = os.environ.get("DASH_OPENCODE_DB") or os.path.expanduser("~/.local/share/opencode/opencode.db")
 
 
-def _oc_items(mid, typ, d, parts, closed):
+def _oc_items(mid, typ, d, parts, closed, host=""):
     """Items of an opencode message. closed: nothing will be added; otherwise only its finished parts."""
     t = d.get("text")
     if typ == "user":
-        n = sum(1 for f in d.get("files") or [] if isinstance(f, dict))
-        tx = (str(t or "").strip() + ("\n[image]" * n if n else "")).strip()
-        return [{"id": mid, "role": "user", "text": _cut(tx, 60000)}] if tx else []
+        files = [f for f in d.get("files") or [] if isinstance(f, dict)]
+        imgs, missing = [], 0
+        for f in files:
+            p = _oc_file_path(f, host)
+            if p:
+                imgs.append(p)
+            else:
+                missing += 1
+        tx = (str(t or "").strip() + ("\n[image]" * missing if missing else "")).strip()
+        it = {"id": mid, "role": "user", "text": _cut(tx, 60000)}
+        if imgs:
+            it["images"] = imgs
+            if not it["text"]:
+                it["text"] = "\n".join(["[image]"] * len(imgs))
+        return [it] if it["text"] else []
     if typ == "idle":
         return [{"id": mid, "role": "system", "text": "Interrupted"}] if d.get("outcome") == "interrupted" else []
     if typ == "compaction":
@@ -1296,7 +1379,7 @@ def _oc_db(host=""):
     return REMOTE_MOUNT + "/.local/share/opencode/opencode.db" if host == REMOTE_ID else OC_DB
 
 
-def _oc_read(sid, frm, before=None, db_path=None):
+def _oc_read(sid, frm, before=None, db_path=None, host=""):
     """opencode conversation: its database, read only. The cursor is the seq of the first unfinished message.
     cost: dollars spent on OpenRouter messages of this conversation (other providers are subscription or free)."""
     none = {"session": "", "items": [], "next": None, "cost": 0.0}
@@ -1336,7 +1419,7 @@ def _oc_read(sid, frm, before=None, db_path=None):
             closed = typ not in ("assistant", "shell", "compaction") or bool(tm.get("completed")) or d.get("status") == "completed" or seq < stop or before is not None
             if not closed and nxt is None:
                 nxt = seq
-            items += [{**x, "p": seq} for x in _oc_items(mid, typ, d, parts.get(mid) or [b for b in d.get("content") or [] if isinstance(b, dict)], closed)]
+            items += [{**x, "p": seq} for x in _oc_items(mid, typ, d, parts.get(mid) or [b for b in d.get("content") or [] if isinstance(b, dict)], closed, host)]
         prev = rows[0][2] if rows and len(rows) >= (CHAT_OLD if before is not None else CHAT_MAX) else None
         if first and len(items) > CHAT_MAX:
             prev = items[-CHAT_MAX]["p"]
@@ -1422,20 +1505,251 @@ MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": 
          "flac": "audio/flac", "aac": "audio/aac"}
 
 
-TEXT = ("txt log csv tsv json jsonc json5 ndjson ipynb yaml yml toml ini cfg conf properties env xml xsl plist html htm xhtml svg "
+TEXT = ("txt log csv tsv json jsonl jsonc json5 ndjson ipynb yaml yml toml ini cfg conf properties env xml xsl plist html htm xhtml svg "
         "md markdown mdx mdown mkd py pyi js mjs cjs jsx ts tsx rs go java kt kts c h cc cpp cxx hpp cs rb php swift lua pl r dart "
         "ex exs scala clj hs ml vue svelte sh bash zsh fish ps1 bat cmd sql css scss sass less graphql gql proto tf hcl tex rst adoc "
         "diff patch").split()
 DOCS = {"pdf": "application/pdf", **{e: "text/plain" for e in TEXT}, "csv": "text/csv", "tsv": "text/tab-separated-values",
         "json": "application/json",
-        "docx": "application/octet-stream", "xlsx": "application/octet-stream", "pptx": "application/octet-stream",
+        "doc": "application/octet-stream", "docx": "application/octet-stream", "rtf": "application/octet-stream",
+        "xls": "application/octet-stream", "xlsx": "application/octet-stream", "ppt": "application/octet-stream", "pptx": "application/octet-stream",
         "odt": "application/octet-stream", "ods": "application/octet-stream", "odp": "application/octet-stream",
         "zip": "application/zip", "gz": "application/gzip", "tar": "application/x-tar"}
+
+_ATT_CACHE = {}
+_ATT_MIME = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/avif": "avif",
+             "image/bmp": "bmp", "application/pdf": "pdf", "text/plain": "txt", "text/markdown": "md",
+             "text/csv": "csv", "application/json": "json"}
+_ATT_MAX_AGE = 7 * 86400
+_ATT_MAX_FILES = 500
+_ATT_MAX_BYTES = 512 * 1024 * 1024
+
+
+def _sniff_image_ext(b):
+    if b.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if b.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if b.startswith(b"GIF8"):
+        return "gif"
+    if len(b) >= 12 and b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        return "webp"
+    if b.startswith(b"BM"):
+        return "bmp"
+    if len(b) >= 12 and b[4:8] == b"ftyp" and b[8:12] in (b"avif", b"avis"):
+        return "avif"
+    return ""
+
+
+def _is_term_img(path):
+    """Is this local path one of the attachments saved under TERM_IMG?"""
+    try:
+        root = os.path.realpath(TERM_IMG)
+        rp = os.path.realpath(path)
+    except (OSError, ValueError):
+        return False
+    return rp == root or rp.startswith(root + os.sep)
+
+
+def _prune_attachments(keep=""):
+    """Drop old or surplus files saved in TERM_IMG: same 7 day expiry as pasted uploads, plus a count/size cap."""
+    now = time.time()
+    keep_rp = os.path.realpath(keep) if keep else ""
+    try:
+        names = os.listdir(TERM_IMG)
+    except OSError:
+        return
+    entries = []
+    for name in names:
+        p = os.path.join(TERM_IMG, name)
+        try:
+            if not os.path.isfile(p):
+                continue
+            st = os.stat(p)
+        except OSError:
+            continue
+        rp = os.path.realpath(p)
+        if rp != keep_rp and now - st.st_mtime > _ATT_MAX_AGE:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+            continue
+        entries.append((st.st_mtime, st.st_size, p, rp))
+    entries.sort(key=lambda x: (x[0], x[2]))
+    total = sum(x[1] for x in entries)
+    i = 0
+    while i < len(entries) and (len(entries) > _ATT_MAX_FILES or total > _ATT_MAX_BYTES):
+        _mtime, size, p, rp = entries[i]
+        if keep_rp and rp == keep_rp:
+            i += 1
+            continue
+        try:
+            os.remove(p)
+        except OSError:
+            i += 1
+            continue
+        total -= size
+        entries.pop(i)
+
+
+def _save_attachment(data, mime="", name=""):
+    """Save one base64 attachment cited by a conversation into TERM_IMG and return its path, or "" if it is not a
+    supported media/document file. The name is kept when safe; identical content reuses the same file."""
+    if not isinstance(data, str) or not data:
+        return ""
+    raw = data.strip()
+    mime = str(mime or "").strip()
+    if raw.startswith("data:") and "," in raw:
+        head, raw = raw.split(",", 1)
+        raw = raw.strip()
+        dm = head[5:].split(";", 1)[0].strip()
+        if dm and not mime:
+            mime = dm
+    key = hashlib.sha1(raw.encode("utf-8", "ignore")).hexdigest()
+    ck = (TERM_IMG, key)
+    cached = _ATT_CACHE.get(ck)
+    if cached and os.path.isfile(cached):
+        return cached
+    if len(raw) > 72 * 1024 * 1024:
+        return ""
+    try:
+        blob = base64.b64decode(raw, validate=False)
+    except Exception:
+        return ""
+    if not blob or len(blob) > 50 * 1024 * 1024:
+        return ""
+    ext = _sniff_image_ext(blob)
+    base = os.path.basename(str(name or "").replace("\\", "/")).strip()
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip(".-")[:90]
+    if not ext and safe and "." in safe:
+        cand = safe.rsplit(".", 1)[-1].lower()
+        if cand in MEDIA or cand in DOCS:
+            ext = cand
+    if not ext:
+        m = mime.split(";", 1)[0].strip().lower()
+        ext = _ATT_MIME.get(m, "")
+        if not ext and m.startswith("image/"):
+            ext = m.split("/", 1)[1]
+    if not ext or (ext not in MEDIA and ext not in DOCS):
+        return ""
+    root = safe.rsplit(".", 1)[0].strip(".-")[:60] if safe and "." in safe else safe.strip(".-")[:60]
+    fn = (root or ("image-" + key[:12])) + "." + ext
+    os.makedirs(TERM_IMG, exist_ok=True)
+    path = os.path.join(TERM_IMG, fn)
+    try:
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                if f.read() == blob:
+                    _ATT_CACHE[ck] = path
+                    _prune_attachments(path)
+                    return path
+        if os.path.exists(path):
+            fn = (root or "file") + "-" + key[:8] + "." + ext
+            path = os.path.join(TERM_IMG, fn)
+            if os.path.isfile(path):
+                with open(path, "rb") as f:
+                    if f.read() == blob:
+                        _ATT_CACHE[ck] = path
+                        _prune_attachments(path)
+                        return path
+        tmp = path + ".%d.%d.tmp" % (os.getpid(), threading.get_ident())
+        with open(tmp, "wb") as f:
+            f.write(blob)
+        os.replace(tmp, path)
+    except OSError:
+        return ""
+    if len(_ATT_CACHE) > 512:
+        _ATT_CACHE.clear()
+    _ATT_CACHE[ck] = path
+    _prune_attachments(path)
+    return path
+
+
+def _existing_attachment(uri, host=""):
+    """A file:// URI or path already on disk, if it is a supported media/document file. Paths written on the remote
+    machine are mapped through _remote_local first; attachments in TERM_IMG are local and read directly."""
+    raw = str(uri or "").strip()
+    if raw.startswith("file://"):
+        raw = urllib.parse.unquote(urllib.parse.urlparse(raw).path)
+    if not raw or "\0" in raw or len(raw) > 1024:
+        return ""
+    if raw.startswith("~/"):
+        raw = (LOCAL_HOME + raw[1:]) if host == REMOTE_ID else os.path.expanduser(raw)
+    if host == REMOTE_ID and not _is_term_img(raw):
+        mapped = _remote_local(raw)
+        if not mapped:
+            return ""
+        raw = mapped
+    ext = raw.rsplit(".", 1)[-1].lower() if "." in raw.rsplit("/", 1)[-1] else ""
+    if (ext not in MEDIA and ext not in DOCS) or not os.path.isfile(raw):
+        return ""
+    return os.path.realpath(raw)
+
+
+def _image_block_path(b, host=""):
+    """Local file path for an image block of a conversation, saving its base64/data-URI payload under TERM_IMG."""
+    if not isinstance(b, dict):
+        return ""
+    src = b.get("source") if isinstance(b.get("source"), dict) else {}
+    name = str(b.get("name") or src.get("name") or "")
+    mime = str(src.get("media_type") or src.get("mimeType") or src.get("mime")
+               or b.get("mimeType") or b.get("mime") or "")
+    data = next((x for x in (src.get("data"), b.get("data")) if isinstance(x, str) and x.strip()), "")
+    urls = [src.get("uri"), src.get("url"), src.get("path"), b.get("uri"), b.get("url")]
+    iu = b.get("image_url")
+    if isinstance(iu, dict):
+        urls.append(iu.get("url"))
+    elif isinstance(iu, str):
+        urls.append(iu)
+    if data:
+        ds = data.strip()
+        if ds.startswith(("file://", "http://", "https://")):
+            urls.insert(0, ds)
+        else:
+            p = _save_attachment(data, mime, name)
+            if p:
+                return p
+    for u in urls:
+        if not isinstance(u, str) or not u.strip():
+            continue
+        u = u.strip()
+        if u.startswith("data:"):
+            p = _save_attachment(u, mime, name)
+        else:
+            p = _existing_attachment(u, host)
+        if p:
+            return p
+    return ""
+
+
+def _oc_file_path(f, host=""):
+    """Local file path for one attachment of an opencode user message (inline base64/data URI or URI/file URL)."""
+    if not isinstance(f, dict):
+        return ""
+    name = str(f.get("name") or f.get("filename") or "")
+    mime = str(f.get("mime") or f.get("mimeType") or "")
+    data = f.get("data")
+    p = _save_attachment(data, mime, name) if isinstance(data, str) and data.strip() else ""
+    if p:
+        return p
+    src = f.get("source") if isinstance(f.get("source"), dict) else {}
+    for u in (f.get("url"), f.get("uri"), src.get("uri"), src.get("url"), src.get("path")):
+        if not isinstance(u, str) or not u.strip():
+            continue
+        u = u.strip()
+        if u.startswith("data:"):
+            p = _save_attachment(u, mime, name)
+        else:
+            p = _existing_attachment(u, host)
+        if p:
+            return p
+    return ""
 
 _FKINDS = (("image", ("png", "jpg", "jpeg", "webp", "gif", "avif", "bmp")), ("video", ("mp4", "m4v", "webm", "mov")),
            ("audio", ("mp3", "wav", "ogg", "oga", "opus", "m4a", "flac", "aac")), ("pdf", ("pdf",)),
            ("markdown", ("md", "markdown", "mdx", "mdown", "mkd")),
-           ("word", ("docx", "odt")), ("sheet", ("xlsx", "ods")), ("slides", ("pptx", "odp")),
+           ("word", ("docx", "doc", "odt", "rtf")), ("sheet", ("xlsx", "xls", "ods")), ("slides", ("pptx", "ppt", "odp")),
            ("archive", ("zip", "tar", "tgz", "tbz2", "txz")))
 
 
@@ -1476,8 +1790,11 @@ def _chat_file(tid, p, dirs, table):
     bases = []
     if os.path.isabs(raw):
         if host == REMOTE_ID:
-            mp = _remote_local(raw)
-            cands = [mp] if mp else []
+            if _is_term_img(raw):
+                cands = [raw]
+            else:
+                mp = _remote_local(raw)
+                cands = [mp] if mp else []
         else:
             cands = [raw]
     else:
@@ -1672,7 +1989,7 @@ def chat_read(tid, frm=None, before=None):
         opencode_home(tid)
         if host == REMOTE_ID and not remote_ok():
             return {"session": "", "items": [], "next": None, "agent": who}
-        return {**_oc_read(opencode_session(tid), frm, before, _oc_db(host)), "agent": who}
+        return {**_oc_read(opencode_session(tid), frm, before, _oc_db(host), host), "agent": who}
     out = _chat_file_read(tid, who, frm, before, host)
     if before is None and out.get("session"):
         out["draft"] = draft_read(tid, who, out["session"])
@@ -1695,9 +2012,10 @@ def _chat_file_read(tid, who, frm, before, host=""):
         p, sid = chat_file(tid, host)
     if not p:
         return {"session": "", "items": [], "next": None}
+    read = lambda o, n: conv(o, n, host)
     size = os.path.getsize(p)
     if before is not None:
-        items, prev = _back(p, min(before, size), conv, CHAT_OLD)
+        items, prev = _back(p, min(before, size), read, CHAT_OLD)
         return {"session": sid, "items": items, "prev": prev}
     first = frm is None or frm > size or frm < 0 or size - frm > CHAT_TAIL
     start = max(0, size - CHAT_TAIL) if first else frm
@@ -1707,9 +2025,9 @@ def _chat_file_read(tid, who, frm, before, host=""):
     end = start + data.rfind(b"\n") + 1
     res = {"session": sid, "next": end, "reset": first and frm is not None, "agent": who}
     if first:
-        items, prev = _back(p, end, conv, CHAT_MAX)
+        items, prev = _back(p, end, read, CHAT_MAX)
         return {**res, "items": items, "prev": prev}
-    return {**res, "items": _lines(data[:end - start], start, conv)}
+    return {**res, "items": _lines(data[:end - start], start, read)}
 
 
 def _tail_items(p, conv, span=256 << 10):
