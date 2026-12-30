@@ -16,13 +16,21 @@ MAX_DEPTH = 4
 MAX_ENTRIES = 4000
 NOISE_DIRS = {".git", "node_modules", "vendor", "dist", "build", ".output", ".next", ".nuxt", "coverage", "out",
               "target", ".venv", "venv", "env", "__pycache__", ".pytest_cache", ".cache", "tmp", "temp", "tests",
-              "test", "site-packages", "bower_components", ".mypy_cache", ".ruff_cache", ".turbo"}
+              "test", "site-packages", "bower_components", ".mypy_cache", ".ruff_cache", ".turbo", "data", "profiles",
+              "graphify-out"}
 CANDIDATE = re.compile(r"^(?:favicon|apple-touch-icon|icon|icone|app-icon|maskable|logo|brandmark|symbol)"
                        r"(?:[-_.][\w.\- ]+)?\.(?:svg|png|ico|webp|jpe?g)$", re.I)
+SIZED = re.compile(r"^([\w.\- ]+?)[-_](?:maskable[-_])?(?:16|24|32|48|64|128|180|192|256|512|1024)"
+                   r"\.(?:svg|png|ico|webp|jpe?g)$", re.I)
 BAD_TOKENS = ("white", "blanc", "black", "noir", "dark", "sombre", "light", "mono", "outline", "line",
               "horizontal", "wordmark", "lockup", "entete", "entête", "header", "footer", "pied", "maskable")
 GOOD_DIRS = {"public", "static", "assets", "icons", "img", "images", "web", "app", "brand", "branding",
-             "marque", "board", "dashboard", "frontend", "src"}
+             "marque", "board", "dashboard", "frontend", "src", "instance", "page", "obs", "client", "ui",
+             "website", "store", "site", "sites", "resources", "res", "src-tauri", "tauri", "packages",
+             "mobile", "server", "backend", "config", "configs", "conf", "settings", "html", "wwwroot",
+             "webapp", "pwa", "manifest", "meta", "favicon", "favicons", "logo", "logos", "media", "lib",
+             "core", "base", "theme", "themes", "templates", "template", "views", "view", "components",
+             "component", "android", "ios", "desktop", "extension", "plugin", "plugins", "admin"}
 LOW_DIRS = {"docs", "doc", "examples", "example", "sample", "samples", "fixtures", "backup", "backups",
             "old", "archive", "archives", "legacy", "scripts", "migrations"}
 
@@ -71,7 +79,88 @@ _CACHE = {}
 _TTL = 120.0
 
 
-def _walk(root):
+def _norm(s):
+    return re.sub(r"[^a-z0-9]+", "", s.lower())
+
+
+def _repo_name(full, folder=""):
+    if full:
+        return full.rsplit("/", 1)[-1].lower()
+    return os.path.basename(os.path.normpath(folder or "")).lower()
+
+
+def _brand_keys(full, folder=""):
+    raw = _repo_name(full, folder)
+    base = re.sub(r"[-_.](?:client|site|demo|app)$", "", raw)
+    keys = set()
+    for name in (raw, base):
+        k = _norm(name)
+        if len(k) >= 3:
+            keys.add(k)
+    return keys
+
+
+def _is_collection(full, folder=""):
+    raw = _repo_name(full, folder)
+    return bool(re.search(r"(?:^|[-_.])(?:clients?|sites?|demos?)$", raw))
+
+
+def _matches_brand(text, keys):
+    n = _norm(text)
+    return bool(n) and any(k in n for k in keys)
+
+
+def _candidate(name, dirs, keys):
+    if CANDIDATE.match(name):
+        return True
+    stem, ext = os.path.splitext(name)
+    if ext.lower() not in IMAGE_TYPES:
+        return False
+    if _matches_brand(stem, keys) and re.search(r"(?:^|[-_.])(?:icon|icone|logo|mark|brandmark|symbol|favicon)(?:$|[-_.])",
+                                                 stem, re.I):
+        return True
+    m = SIZED.match(name)
+    if not m:
+        return False
+    pre = _norm(m.group(1))
+    if not pre:
+        return False
+    if _matches_brand(pre, keys):
+        return True
+    if not dirs or dirs[0] in GOOD_DIRS:
+        return True
+    return any(len(_norm(d)) >= 3 and (_norm(d) in pre or pre in _norm(d)) for d in dirs)
+
+
+def _path_status(rel, keys, collection=False):
+    """own: generic repo folders or brand path; nested: foreign client site; fallback: unknown root folder."""
+    parts = rel.lower().split("/")
+    dirs = parts[:-1]
+    if not dirs:
+        return "own"
+    if any(_matches_brand(p, keys) for p in parts):
+        return "own"
+    foreign = [(i, d) for i, d in enumerate(dirs) if d not in GOOD_DIRS and d not in LOW_DIRS]
+    good = [i for i, d in enumerate(dirs) if d in GOOD_DIRS]
+    first = dirs[0]
+    if first in LOW_DIRS:
+        if not foreign and (len(dirs) == 1 or dirs[1] in GOOD_DIRS):
+            return "own"
+        return "nested"
+    if not foreign:
+        return "own"
+    if collection:
+        return "nested"
+    if any(i > 0 for i, _ in foreign) and good:
+        return "nested"
+    return "fallback"
+
+
+def _own_path(rel, keys):
+    return _path_status(rel, keys) != "nested"
+
+
+def _walk(root, keys=()):
     out, seen = [], 0
     queue = [("", 0)]
     while queue:
@@ -91,13 +180,16 @@ def _walk(root):
             relp = f"{rel}/{name}" if rel else name
             try:
                 if e.is_dir(follow_symlinks=False):
-                    if name.lower() in NOISE_DIRS or depth >= MAX_DEPTH:
+                    low = name.lower()
+                    if low in NOISE_DIRS or low.endswith("-secrets") or low == "secrets" or depth >= MAX_DEPTH:
                         continue
                     queue.append((relp, depth + 1))
-                elif e.is_file(follow_symlinks=False) and CANDIDATE.match(name):
-                    st = e.stat()
-                    if 0 < st.st_size <= MAX_BYTES:
-                        out.append(relp)
+                elif e.is_file(follow_symlinks=False):
+                    dirs = relp.split("/")[:-1]
+                    if _candidate(name, dirs, keys):
+                        st = e.stat()
+                        if 0 < st.st_size <= MAX_BYTES:
+                            out.append(relp)
             except OSError:
                 pass
     return out
@@ -129,7 +221,7 @@ def _dims(path, ext):
     return None
 
 
-def _score(rel, root):
+def _score(rel, root, keys=()):
     low = rel.lower()
     name = os.path.basename(low)
     stem, ext = os.path.splitext(name)
@@ -171,6 +263,8 @@ def _score(rel, root):
         s += 6
     if any(p in LOW_DIRS for p in parts[:-1]):
         s -= 14
+    if keys and any(_matches_brand(p, keys) for p in parts):
+        s += 24
     d = _dims(os.path.join(root, rel), ext)
     if d:
         w, h = d
@@ -187,15 +281,24 @@ def _score(rel, root):
     return s
 
 
-def assets(folder):
+def assets(folder, name=""):
     """Icon-like files of a clone folder, best first, as relative paths."""
     if not folder or not os.path.isdir(folder):
         return []
-    found = _walk(folder)
+    keys = _brand_keys(name, folder)
+    collection = _is_collection(name, folder)
+    own, fallback = [], []
+    for rel in _walk(folder, keys):
+        status = _path_status(rel, keys, collection)
+        if status == "own":
+            own.append(rel)
+        elif status == "fallback":
+            fallback.append(rel)
+    found = own if own else fallback
     scored = []
     for rel in found:
         try:
-            scored.append((-_score(rel, folder), rel.lower().count("/"), rel))
+            scored.append((-_score(rel, folder, keys), rel.lower().count("/"), rel))
         except Exception:
             continue
     scored.sort()
@@ -240,7 +343,7 @@ def meta(full, desc="", folder=None):
     if hit and now - hit[0] < _TTL:
         assets_list = hit[1]
     else:
-        assets_list = assets(folder)
+        assets_list = assets(folder, full)
         _CACHE[key] = (now, assets_list)
     return {"assets": assets_list, "asset": assets_list[0] if assets_list else None,
             "suggest": suggest(full, desc), "color": color(full)}
