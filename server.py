@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Small server: serves index.html, relays GitHub issues (github.py), keeps settings and notes in data.json, reads the
 calendar (caldav.py). Settings: see docs/instance.md."""
-import copy, gzip, hashlib, json, mimetypes, os, queue, re, shlex, shutil, subprocess, sys, tarfile, threading, time, urllib.parse
+import base64, copy, gzip, hashlib, json, mimetypes, os, queue, re, shlex, shutil, subprocess, sys, tarfile, threading, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
@@ -634,7 +634,7 @@ class Handler(BaseHTTPRequestHandler):
             if disp:
                 self.send_header("Content-Disposition", disp)
             if sandbox:
-                self.send_header("Content-Security-Policy", "sandbox")
+                self.send_header("Content-Security-Policy", sandbox if isinstance(sandbox, str) else "sandbox")
             self.end_headers()
             if not self.head:
                 with open(p, "rb") as f:
@@ -699,6 +699,46 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return False
 
+    def _term_page(self, tok, asset):
+        """HTML page cited in a Chat conversation, served sandboxed with its sibling assets under one token path so
+        relative styles, scripts and images load. Scripts run without access to the dashboard origin."""
+        try:
+            pad = "=" * ((4 - len(tok) % 4) % 4)
+            d = json.loads(base64.urlsafe_b64decode(tok + pad).decode("utf-8"))
+            tid, p, dirs = str(d.get("i") or ""), str(d.get("p") or ""), d.get("d") or []
+            if not isinstance(d, dict) or not term.TID.match(tid) or not isinstance(dirs, list):
+                raise ValueError
+        except Exception:
+            return self._send(404, b"{}")
+        m = term.doc_path(tid, p, [str(x) for x in dirs[:12]]) if term.find(tid) else None
+        if not m or term.file_kind(m[0]) != "html":
+            return self._send(404, b"{}")
+        fp, ct = m
+        if not asset:
+            if not ct.startswith(("text/html", "application/xhtml+xml")):
+                return self._send(404, b"{}")
+            ctype = ct + "; charset=utf-8"
+            extra = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox allow-scripts",
+                     "Referrer-Policy": "no-referrer", "Access-Control-Allow-Origin": "*"}
+            if os.path.getsize(fp) > 2 * 1024 * 1024:
+                return self._stream(fp, ctype, extra)
+            return self._send(200, readf(fp), ctype, extra=extra)
+        rel = urllib.parse.unquote(asset)
+        parts = [x for x in rel.split("/") if x not in ("", ".")]
+        if "\0" in rel or "\\" in rel or not parts or ".." in parts:
+            return self._send(404, b"{}")
+        root = os.path.dirname(os.path.realpath(fp))
+        cand = os.path.realpath(os.path.join(root, *parts))
+        if not cand.startswith(root + os.sep) or not os.path.isfile(cand):
+            return self._send(404, b"{}")
+        ctype = mimetypes.guess_type(cand)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype in ("application/json", "application/javascript", "application/xml", "image/svg+xml"):
+            ctype += "; charset=utf-8"
+        extra = {"X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*"}
+        if os.path.getsize(cand) > 2 * 1024 * 1024:
+            return self._stream(cand, ctype, extra)
+        return self._send(200, readf(cand), ctype, extra=extra)
+
     def _term_get(self, path, q):
         if self.head:
             return self._send(405, b"{}")
@@ -732,6 +772,9 @@ class Handler(BaseHTTPRequestHandler):
                     sha, size = "", 0
                 return self._send(200, json.dumps({"sha": sha, "kind": kind, "size": size}).encode())
             return self._media(*m)
+        m = re.match(r"^/api/term/page/([A-Za-z0-9_-]{1,8192})(?:/(.*))?$", path)
+        if m:
+            return self._term_page(m.group(1), m.group(2) or "")
         if path == "/api/term/file":
             tid = q.get("id", [""])[0]
             m = term.doc_path(tid, q.get("p", [""])[0], q.get("d", [])) if term.TID.match(tid) and term.find(tid) else None
@@ -740,7 +783,8 @@ class Handler(BaseHTTPRequestHandler):
             fp, ct = m
             dl = q.get("dl", [""])[0] == "1" or ct in ("application/octet-stream", "application/zip", "application/gzip", "application/x-tar")
             disp = ("attachment" if dl else "inline") + "; filename*=UTF-8''" + urllib.parse.quote(os.path.basename(fp))
-            return self._media(fp, ct, disp=disp, sandbox=False)
+            sandbox = "sandbox allow-scripts" if ct in term.HTML.values() else False
+            return self._media(fp, ct, disp=disp, sandbox=sandbox)
         if path == "/api/term/list":
             tid = q.get("id", [""])[0]
             d = term.chat_dir(tid, q.get("p", [""])[0], q.get("d", [])) if term.TID.match(tid) and term.find(tid) else None
@@ -1155,10 +1199,12 @@ class Handler(BaseHTTPRequestHandler):
             if ctype.startswith("text/") or ctype in ("application/json", "application/xml"):
                 ctype += "; charset=utf-8"
             extra = {"X-Content-Type-Options": "nosniff"}
-            if q.get("dl", [""])[0] == "1" or ctype.split(";")[0] in INLINE:
+            base_ct = ctype.split(";")[0]
+            preview_html = base_ct in ("text/html", "application/xhtml+xml") and q.get("preview", [""])[0] == "1"
+            if not preview_html and (q.get("dl", [""])[0] == "1" or base_ct in INLINE):
                 extra["Content-Disposition"] = "attachment; filename*=UTF-8''" + urllib.parse.quote(os.path.basename(p))
-            if ctype.split(";")[0] in INLINE:
-                extra["Content-Security-Policy"] = "sandbox"
+            if base_ct in INLINE:
+                extra["Content-Security-Policy"] = "sandbox allow-scripts" if preview_html else "sandbox"
             if os.path.getsize(p) > 2 * 1024 * 1024:
                 return self._stream(p, ctype, extra)
             return self._send(200, readf(p), ctype, extra=extra)

@@ -800,7 +800,7 @@ body.side-off main.tmall{padding:0}
 .fmd .cfile{background:var(--bg2);color:var(--text)}
 .cfile svg.i{width:13px;height:13px;flex:none}.cfile .cfn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cfile.k-image svg.i{color:var(--accent)}.cfile.k-video svg.i{color:var(--violet)}.cfile.k-audio svg.i{color:var(--ok)}
-.cfile.k-pdf svg.i{color:var(--danger)}.cfile.k-markdown svg.i{color:var(--accent)}.cfile.k-sheet svg.i{color:var(--ok)}.cfile.k-slides svg.i{color:var(--warn)}.cfile.k-archive svg.i{color:var(--violet)}.cfile.k-folder svg.i{color:var(--warn)}
+.cfile.k-pdf svg.i{color:var(--danger)}.cfile.k-markdown svg.i{color:var(--accent)}.cfile.k-html svg.i{color:var(--accent)}.cfile.k-sheet svg.i{color:var(--ok)}.cfile.k-slides svg.i{color:var(--warn)}.cfile.k-archive svg.i{color:var(--violet)}.cfile.k-folder svg.i{color:var(--warn)}
 .cfolder{margin:10px 0 0;max-width:560px;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--th-tint);padding:8px 10px;box-sizing:border-box}
 .cfolder[hidden]{display:none}
 .cfhead{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--th-mut);min-width:0}
@@ -1318,7 +1318,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 .fcard .fnm{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .fcard .fmeta{font-size:12px;font-weight:500;color:var(--muted);line-height:1.3}
 .fcard.k-pdf .fic,.fdialog .fic.k-pdf{color:var(--danger)}
-.fcard.k-markdown .fic,.fdialog .fic.k-markdown,.fcard.k-word .fic,.fdialog .fic.k-word{color:var(--accent)}
+.fcard.k-markdown .fic,.fdialog .fic.k-markdown,.fcard.k-html .fic,.fdialog .fic.k-html,.fcard.k-word .fic,.fdialog .fic.k-word{color:var(--accent)}
 .fcard.k-sheet .fic,.fdialog .fic.k-sheet{color:var(--ok)}
 .fcard.k-slides .fic,.fdialog .fic.k-slides{color:var(--warn)}
 .fcard.k-archive .fic,.fdialog .fic.k-archive{color:var(--violet)}
@@ -3192,17 +3192,18 @@ const FKIND={png:"image",jpg:"image",jpeg:"image",webp:"image",gif:"image",avif:
   mp4:"video",m4v:"video",webm:"video",mov:"video",
   mp3:"audio",wav:"audio",ogg:"audio",oga:"audio",opus:"audio",m4a:"audio",flac:"audio",aac:"audio",
   pdf:"pdf",md:"markdown",markdown:"markdown",mdx:"markdown",mdown:"markdown",mkd:"markdown",
-  txt:"text",log:"text",csv:"text",tsv:"text",json:"text",jsonc:"text",json5:"text",ndjson:"text",ipynb:"text",yaml:"text",yml:"text",toml:"text",ini:"text",cfg:"text",conf:"text",properties:"text",env:"text",xml:"text",xsl:"text",plist:"text",html:"text",htm:"text",xhtml:"text",svg:"text",
+  txt:"text",log:"text",csv:"text",tsv:"text",json:"text",jsonc:"text",json5:"text",ndjson:"text",ipynb:"text",yaml:"text",yml:"text",toml:"text",ini:"text",cfg:"text",conf:"text",properties:"text",env:"text",xml:"text",xsl:"text",plist:"text",html:"html",htm:"html",xhtml:"html",svg:"text",
   py:"text",pyi:"text",js:"text",mjs:"text",cjs:"text",ts:"text",tsx:"text",jsx:"text",rs:"text",go:"text",java:"text",kt:"text",kts:"text",c:"text",h:"text",cc:"text",cpp:"text",cxx:"text",hpp:"text",cs:"text",rb:"text",php:"text",swift:"text",lua:"text",pl:"text",r:"text",dart:"text",ex:"text",exs:"text",scala:"text",clj:"text",hs:"text",ml:"text",vue:"text",svelte:"text",sh:"text",bash:"text",zsh:"text",fish:"text",ps1:"text",bat:"text",cmd:"text",sql:"text",css:"text",scss:"text",sass:"text",less:"text",graphql:"text",gql:"text",proto:"text",tf:"text",hcl:"text",tex:"text",rst:"text",adoc:"text",diff:"text",patch:"text",
   docx:"word",doc:"word",odt:"word",rtf:"word",xlsx:"sheet",xls:"sheet",ods:"sheet",
   pptx:"slides",ppt:"slides",odp:"slides",zip:"archive",gz:"archive",tar:"archive",tgz:"archive",tbz2:"archive",txz:"archive",rar:"archive","7z":"archive"};
 const fExt=p=>{const s=String(p||"").split(/[?#]/)[0],i=s.lastIndexOf(".");return i<0?"":s.slice(i+1).toLowerCase()};
 const fKind=p=>{const s=String(p||"").split(/[?#]/)[0].toLowerCase();if(/\.(?:tar\.(?:gz|bz2|xz)|tgz|tbz2|txz)$/.test(s))return "archive";return FKIND[fExt(p)]||"file"};
 const fBase=p=>{const n=String(p||"").split(/[\\/]/).pop()||String(p||"");return n.replace(/^\d{8}-\d{6}-[0-9a-f]{4}-/,"")};
-const fIcon=k=>({image:"image",video:"play",audio:"music",pdf:"file",markdown:"book",text:"code",sheet:"table",slides:"slides",archive:"box",word:"doc",folder:"folder"})[k]||"file";
+const fIcon=k=>({image:"image",video:"play",audio:"music",pdf:"file",markdown:"book",html:"globe",text:"code",sheet:"table",slides:"slides",archive:"box",word:"doc",folder:"folder"})[k]||"file";
 const fLabel=p=>{const e=fExt(p);return (e||"file").toUpperCase().slice(0,5)};
 const isMedia=p=>["image","video","audio"].includes(fKind(p));
 const fURL=(id,p,dirs=[])=>{const dd=!/^[~\/]/.test(String(p||""))?dirs||[]:[],dq=dd.map(d=>"&d="+encodeURIComponent(d)).join("");return (isMedia(p)?"/api/term/media":"/api/term/file")+`?id=${encodeURIComponent(id)}&p=${encodeURIComponent(p)}${dq}`};
+const fPageURL=(id,p,dirs=[])=>{const dd=!/^[~\/]/.test(String(p||""))?dirs||[]:[],s=JSON.stringify({i:id,p:String(p||""),d:dd}),b=new TextEncoder().encode(s);let x="";b.forEach(c=>x+=String.fromCharCode(c));return "/api/term/page/"+btoa(x).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")+"/"};
 const fDlURL=(id,p,dirs=[])=>fURL(id,p,dirs)+(isMedia(p)?"":"&dl=1");
 const fItemURL=it=>it.url||fURL(it.id,it.p,it.dirs);
 const fItemDl=it=>it.dl||fDlURL(it.id,it.p,it.dirs);
@@ -3601,6 +3602,10 @@ async function openFilePreview(o){
   if(!dlg.open){dlg.showModal();try{dlg.focus({preventScroll:true})}catch{}}
   if(kind==="audio"){body.innerHTML=`<div class="faudio"><div class="fic">${si("music")}</div><audio src="${esc(u)}" controls preload="metadata"></audio></div>`;return}
   if(kind==="pdf"){body.innerHTML=`<iframe class="fpdf" src="${esc(u)}#view=FitH" title="${esc(name)}"></iframe>`;return}
+  if(kind==="html"){
+    const pu=isProj?u+"?preview=1":fPageURL(id,p,dirs);
+    $("#fOpen").href=pu;
+    body.innerHTML=`<iframe class="fpdf fhtml" src="${esc(pu)}" title="${esc(name)}" sandbox="allow-scripts"></iframe>`;return}
   if(kind==="markdown"||kind==="text"){
     body.innerHTML=`<div class="fhint">Loading…</div>`;
     try{

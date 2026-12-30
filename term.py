@@ -1426,7 +1426,8 @@ TEXT = ("txt log csv tsv json jsonc json5 ndjson ipynb yaml yml toml ini cfg con
         "md markdown mdx mdown mkd py pyi js mjs cjs jsx ts tsx rs go java kt kts c h cc cpp cxx hpp cs rb php swift lua pl r dart "
         "ex exs scala clj hs ml vue svelte sh bash zsh fish ps1 bat cmd sql css scss sass less graphql gql proto tf hcl tex rst adoc "
         "diff patch").split()
-DOCS = {"pdf": "application/pdf", **{e: "text/plain" for e in TEXT}, "csv": "text/csv", "tsv": "text/tab-separated-values",
+HTML = {"html": "text/html", "htm": "text/html", "xhtml": "application/xhtml+xml"}
+DOCS = {"pdf": "application/pdf", **{e: "text/plain" for e in TEXT}, **HTML, "csv": "text/csv", "tsv": "text/tab-separated-values",
         "json": "application/json",
         "docx": "application/octet-stream", "xlsx": "application/octet-stream", "pptx": "application/octet-stream",
         "odt": "application/octet-stream", "ods": "application/octet-stream", "odp": "application/octet-stream",
@@ -1434,6 +1435,7 @@ DOCS = {"pdf": "application/pdf", **{e: "text/plain" for e in TEXT}, "csv": "tex
 
 _FKINDS = (("image", ("png", "jpg", "jpeg", "webp", "gif", "avif", "bmp")), ("video", ("mp4", "m4v", "webm", "mov")),
            ("audio", ("mp3", "wav", "ogg", "oga", "opus", "m4a", "flac", "aac")), ("pdf", ("pdf",)),
+           ("html", ("html", "htm", "xhtml")),
            ("markdown", ("md", "markdown", "mdx", "mdown", "mkd")),
            ("word", ("docx", "odt")), ("sheet", ("xlsx", "ods")), ("slides", ("pptx", "odp")),
            ("archive", ("zip", "tar", "tgz", "tbz2", "txz")))
@@ -1595,8 +1597,8 @@ def media_sha(path):
 
 
 def doc_path(tid, p, dirs=()):
-    """Document (PDF, Markdown, text, code, office file) cited in this terminal's conversation: (real path, type) or
-    None, resolved like media_path. HTML and code are served as plain text, never as a page."""
+    """Document (PDF, Markdown, text, code, office file, HTML page) cited in this terminal's conversation:
+    (real path, type) or None, resolved like media_path. HTML keeps its page type and is sandboxed by the server."""
     return _chat_file(tid, p, dirs, DOCS)
 
 

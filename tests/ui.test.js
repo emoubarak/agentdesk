@@ -125,6 +125,7 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
           const nm = decodeURIComponent(rest.slice(1).join("/"));
           if (nm.endsWith(".md")) return res(200, {}, "# Hello\n\n**world**");
           if (nm.endsWith(".pdf")) return res(200, {}, "%PDF-1.4");
+          if (nm.endsWith(".html")) return res(200, {}, "<!doctype html><h1>Hello page</h1>");
           return res(200, {}, "col1,col2\n1,2\n");
         }
         if (url.pathname === "/api/agents") return res(200, agents || { instances: [], links: {} });
@@ -1649,13 +1650,40 @@ test("Chat files: attachments in a message, document cards, preview dialog, send
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Chat: a cited HTML page previews as the rendered page, not its source", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  p.w.__chat = { session: "s1", next: 120, items: [
+    { id: "1", role: "assistant", text: "Le prototype marche : `index.html`." }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const chip = p.d.querySelector(".tchat .cm.a .cfile");
+  assert.ok(chip, "the HTML file is a clickable chip");
+  assert.ok(chip.classList.contains("k-html"), "HTML has its own preview kind");
+  chip.click(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").open, "the preview dialog opens");
+  const frame = p.d.querySelector("#fBody iframe.fhtml");
+  assert.ok(frame, "the preview is an iframe, not a source code block");
+  const src = frame.getAttribute("src");
+  assert.match(src, /^\/api\/term\/page\/[A-Za-z0-9_-]+\/$/, "the iframe loads the sandboxed page route");
+  const tok = src.split("/")[4];
+  const info = JSON.parse(Buffer.from(tok.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
+  assert.deepStrictEqual(info, { i: "t00000001", p: "index.html", d: [] }, "the token points to the cited page");
+  assert.strictEqual(frame.getAttribute("sandbox"), "allow-scripts", "page scripts run without dashboard access");
+  assert.strictEqual(p.d.querySelector("#fBody pre"), null, "no source code block");
+  assert.ok(!p.calls.some(c => c.path.startsWith("/api/term/file")), "no fetch of the page source");
+  assert.match(p.d.querySelector("#fOpen").getAttribute("href"), /^\/api\/term\/page\//, "Open in a new tab loads the page too");
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Project files: preview dialog for Markdown, PDF, images, office documents and archives", async () => {
   const p = page({ hash: "#demo-user/tool" });
   await p.settle(); await p.settle();
   p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
   p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
   p.w.__files = [{ name: "plan.md", size: 123, mtime: 1 }, { name: "rapport.pdf", size: 2048, mtime: 1 },
-    { name: "shot.png", size: 100, mtime: 1 }, { name: "notes.docx", size: 300, mtime: 1 },
+    { name: "shot.png", size: 100, mtime: 1 }, { name: "index.html", size: 900, mtime: 1 }, { name: "notes.docx", size: 300, mtime: 1 },
     { name: "budget.xlsx", size: 400, mtime: 1 }, { name: "bundle.zip", size: 500, mtime: 1 },
     { name: "bin.dat", size: 10, mtime: 1 }];
   p.w.eval("files.key=null;render()");
@@ -1678,6 +1706,14 @@ test("Project files: preview dialog for Markdown, PDF, images, office documents 
   // Image: viewer dialog
   link("shot.png").click(); await p.settle(); await p.settle();
   assert.match(dlg.querySelector("#fBody img").getAttribute("src"), /\/api\/files\/demo-user__tool\/shot\.png$/);
+  dlg.close();
+  // HTML page: sandboxed iframe of the page, not the source
+  link("index.html").click(); await p.settle();
+  const hframe = dlg.querySelector("#fBody iframe.fhtml");
+  assert.ok(hframe, "project HTML previews as a page");
+  assert.strictEqual(hframe.getAttribute("src"), "/api/files/demo-user__tool/index.html?preview=1");
+  assert.strictEqual(hframe.getAttribute("sandbox"), "allow-scripts");
+  assert.strictEqual(dlg.querySelector("#fBody pre"), null, "no source code block");
   dlg.close();
   // Word document converted server-side to Markdown
   link("notes.docx").click(); await p.settle(); await p.settle();

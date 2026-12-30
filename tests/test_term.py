@@ -147,7 +147,7 @@ class Sessions(unittest.TestCase):
             code, pdf = up(b"%PDF-1.4\n", "rapport.pdf")
             self.assertEqual((code, pdf["kind"]), (200, "pdf"))
             code, html = up(b"<script>x</script>", "page.html")
-            self.assertEqual((code, html["kind"]), (200, "text"))
+            self.assertEqual((code, html["kind"]), (200, "html"))
             self.assertEqual(up(b"", "empty.txt")[0], 400)
             tid = term.create("a/b", self.dir, "shell", dict(os.environ))
             try:
@@ -156,8 +156,26 @@ class Sessions(unittest.TestCase):
                     self.assertTrue(x.headers["Content-Disposition"].startswith("inline;"))
                     self.assertEqual(x.read(), b"# Plan\n")
                 with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/file?id={tid}&p={urllib.parse.quote(html['path'])}") as x:
-                    self.assertEqual(x.headers["Content-Type"], "text/plain")
-                    self.assertIsNone(x.headers["Content-Security-Policy"])
+                    self.assertEqual(x.headers["Content-Type"], "text/html")
+                    self.assertEqual(x.headers["Content-Security-Policy"], "sandbox allow-scripts")
+                # HTML preview route: the page, its relative assets, and a sandboxed document
+                os.makedirs(os.path.join(server.TERM_IMG, "assets"), exist_ok=True)
+                open(os.path.join(server.TERM_IMG, "assets", "app.js"), "w").write("window.ok=1")
+                open(html["path"], "w").write("<!doctype html><script src='assets/app.js'></script><h1>Prototype</h1>")
+                tok = base64.urlsafe_b64encode(json.dumps({"i": tid, "p": html["path"], "d": []}).encode()).decode().rstrip("=")
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/page/{tok}/") as x:
+                    self.assertEqual(x.headers["Content-Type"], "text/html; charset=utf-8")
+                    self.assertEqual(x.headers["Content-Security-Policy"], "sandbox allow-scripts")
+                    self.assertIn(b"Prototype", x.read())
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/page/{tok}/assets/app.js") as x:
+                    self.assertEqual(x.headers["Content-Type"], "text/javascript; charset=utf-8")
+                    self.assertEqual(x.headers["Access-Control-Allow-Origin"], "*")
+                    self.assertEqual(x.read(), b"window.ok=1")
+                for bad in (f"http://127.0.0.1:{self.port}/api/term/page/{tok}/../rapport.pdf",
+                            f"http://127.0.0.1:{self.port}/api/term/page/{tok}/%2e%2e/rapport.pdf"):
+                    with self.assertRaises(urllib.error.HTTPError) as cm:
+                        urllib.request.urlopen(bad)
+                    self.assertEqual(cm.exception.code, 404)
                 with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/file?id={tid}&p={urllib.parse.quote(pdf['path'])}") as x:
                     self.assertEqual(x.headers["Content-Type"], "application/pdf")
                 with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/file?id={tid}&p={urllib.parse.quote(pdf['path'])}&dl=1") as x:
@@ -1555,7 +1573,7 @@ class Medias(unittest.TestCase):
             open(os.path.join(d, n), "wb").write(b"x" * 10)
         self.assertEqual(term.doc_path("t1", os.path.join(d, "plan.md"))[1], "text/plain")
         self.assertEqual(term.doc_path("t1", os.path.join(d, "invoice.pdf"))[1], "application/pdf")
-        self.assertEqual(term.doc_path("t1", os.path.join(d, "page.html"))[1], "text/plain")
+        self.assertEqual(term.doc_path("t1", os.path.join(d, "page.html"))[1], "text/html")
         self.assertEqual(term.doc_path("t1", os.path.join(d, "a.zip"))[1], "application/zip")
         self.assertIsNone(term.doc_path("t1", os.path.join(d, "absent.md")))
         self.assertIsNone(term.media_path("t1", os.path.join(d, "plan.md")), "documents are not media")
@@ -1565,7 +1583,7 @@ class Medias(unittest.TestCase):
             self.assertEqual(term.doc_path("t1", "plan.md", [sub])[1], "text/plain", "a cited folder's parent resolves sibling relative paths")
         self.assertEqual(term.file_kind("plan.md"), "markdown")
         self.assertEqual(term.file_kind("photo.png"), "image")
-        self.assertEqual(term.file_kind("page.html"), "text")
+        self.assertEqual(term.file_kind("page.html"), "html")
         self.assertEqual(term.file_kind("a.zip"), "archive")
 
     def test_relative_search_not_starved_by_large_folder(self):
