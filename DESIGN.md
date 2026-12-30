@@ -52,6 +52,7 @@ A calm workbench: neutral chrome, dense but scannable rows, one place where colo
 - Buttons: 32 px (40–44 touch), radius 8, weight 500. Pickers: one theme-matched popover (`.pick`) replacing every native select; date/time keep native inputs.
 - Rows: flat list items inside one surface panel separated by hairlines (no nested cards, no colored left stripes). Status and owner are quiet text pickers with a state dot.
 - Chips: radius 6, neutral; filters toggle with text contrast + accent border, not colored backgrounds.
+- Terminal chat view follows the open-canvas rule: no divider bars; the header and composer float over soft canvas fades (pointer-events none wrapper, auto on controls), header actions are ghost, ended/quiet states use an inline dot with short text, and the working indicator is inline and stops under `prefers-reduced-motion`. On narrow touch screens the chat header shows a single truncating terminal selector beside the view toggle and icon actions (before/after captures in `docs/chat-open-canvas/`).
 
 ## References Measured (2026-12-28)
 - `openbot-hub/openbot` `packages/brand/src/tokens.css`: canvas `#141414` / `#1a1a1a`, surface `#212121`, raised `#242424`, borders `rgba(255,255,255,.035)`/`.045`, action `#f0f0f0` ink `#141414`, text `#ffffff`/`#dcdcdc`/`#979797`.

@@ -673,20 +673,26 @@ body.side-off main.tmall{padding:0}
 .ph,.tcur,#tSheet{display:none}
 #tSheet[open]{display:flex}
 
-/* chat view — Grok Bot style: floating glass chips + top/bottom canvas fade, soft agent bubble, pill composer */
+/* chat view — open canvas: floating glass header + bottom canvas fade, ghost actions, compact pill composer */
 .termhost.chatmode .tkeys,.termhost.chatmode .tband{display:none}
-.termhost.chatmode .tbar{position:absolute;top:0;left:0;right:0;z-index:6;background:linear-gradient(to bottom,var(--th-bg) 0%,color-mix(in srgb,var(--th-bg) 82%,transparent) 58%,transparent 100%);/* slop-ok: soft canvas fade behind floating glass header */border-bottom:0;padding:12px 16px 26px;pointer-events:none;align-items:center}
+.termhost.chatmode .tbar{position:absolute;top:0;left:0;right:0;z-index:6;background:linear-gradient(to bottom,var(--th-bg) 0%,color-mix(in srgb,var(--th-bg) 82%,transparent) 58%,transparent 100%);/* slop-ok: soft canvas fade behind floating glass header */border-bottom:0;padding:12px 16px 26px;pointer-events:none;align-items:center;flex-wrap:nowrap;gap:8px}
 .termhost.chatmode .tbar .ttabs,.termhost.chatmode .tbar .tctl,.termhost.chatmode .tbar .tctlr{pointer-events:none}
+.termhost.chatmode .tbar .tctl{flex:none}
+.termhost.chatmode .tbar .ttabs{flex-wrap:nowrap;max-height:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.termhost.chatmode .tbar .ttabs::-webkit-scrollbar{display:none}
 .termhost.chatmode .tbar .tab,.termhost.chatmode .tbar button,.termhost.chatmode .tbar a,.termhost.chatmode .tbar .tview{pointer-events:auto}
 .termhost.chatmode .tbar .tab{border-radius:999px;padding:5px 7px 5px 12px;background:var(--th-glass);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid var(--th-line);box-shadow:var(--th-glass-sh)}
 .termhost.chatmode .tbar .tab.on{background:var(--th-surf2);color:var(--th-fg);border-color:var(--th-line2)}
 .termhost.chatmode .tbar .tctl button,.termhost.chatmode .tbar .tctl a,.termhost.chatmode .tbar .tview{border-radius:999px;background:var(--th-glass);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid var(--th-line);box-shadow:var(--th-glass-sh)}
+.termhost.chatmode .tbar .tctl .ghost,.termhost.chatmode .tbar .tctl .tnew{border:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--th-mut)}
+.termhost.chatmode .tbar .tctl .talkbar.on{background:var(--th-bad)!important;color:var(--th-bg)!important;font-weight:600}
+@media(hover:hover) and (pointer:fine){.termhost.chatmode .tbar .tctl .ghost:not(.on):hover,.termhost.chatmode .tbar .tctl .tnew:hover{background:var(--th-tint)!important;color:var(--th-fg)!important}}
 .termhost.chatmode .tbar .tview{padding:2px}
 .termhost.chatmode .tbar .tview button{border:0;box-shadow:none;background:transparent;backdrop-filter:none;border-radius:999px}
 .termhost.chatmode .tbar .tview button[aria-pressed=true]{background:var(--th-surf2);color:var(--th-fg)}
 .tchat{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;--cw:720px}
 .tchat[hidden]{display:none}
-.tchat .cl{flex:1;display:flex;flex-direction:column;overflow-y:auto;padding:68px 20px 16px;scrollbar-width:thin;scrollbar-color:var(--th-scroll) transparent;overscroll-behavior:contain;overflow-anchor:none}
+.tchat .cl{flex:1;display:flex;flex-direction:column;overflow-y:auto;padding:68px 20px calc(var(--cinh,96px) + 12px);scrollbar-width:thin;scrollbar-color:var(--th-scroll) transparent;overscroll-behavior:contain;overflow-anchor:none}
 .tchat .msgs{display:flex;flex-direction:column;gap:16px;margin-top:auto}
 .tchat .msgs:has(.cempty){margin-bottom:auto}
 .tchat .cwrap{flex:1;min-height:0;min-width:0;display:flex;position:relative}
@@ -857,14 +863,16 @@ body.side-off main.tmall{padding:0}
 .typing{display:flex;align-items:center;gap:10px;color:var(--th-mut);font-size:12.5px;padding:14px 0 2px}
 .typing[hidden]{display:none}
 .typing i{display:inline-flex;gap:4px}
-.typing i b{width:5px;height:5px;border-radius:50%;background:var(--th-faint);animation:cdot 1.2s ease-in-out infinite}
+.typing i b{width:5px;height:5px;border-radius:50%;background:var(--th-link);animation:cdot 1.2s ease-in-out infinite}
 .typing i b:nth-child(2){animation-delay:.15s}.typing i b:nth-child(3){animation-delay:.3s}
 .typing .tcost{color:var(--th-faint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.typing .wt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes cdot{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-2px)}}
-.tchat .cst{display:flex;align-items:center;gap:10px;margin:0 auto 8px;padding:8px 11px;border-radius:var(--r-m);background:color-mix(in srgb,var(--th-warn) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--th-warn) 40%,transparent);color:var(--th-warn);font-size:12.5px;max-width:var(--cw);width:calc(100% - 40px)}
+.tchat .cst{display:flex;align-items:center;gap:7px;margin:0 auto 6px;padding:2px 4px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--th-mut);font-size:12.5px;max-width:var(--cw);width:calc(100% - 40px);min-width:0}
 .tchat .cst:empty{display:none}
-.tchat .cst span{flex:1;min-width:0;color:var(--th-fg)}
-.tchat .cst button{background:var(--th-warn);color:var(--th-bg);font-size:12px;padding:4px 10px;min-height:28px;border-radius:7px;font-weight:600;flex:none}
+.tchat .cst span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--th-fg2)}
+.tchat .cst button{background:none;color:var(--th-warn);font-size:12px;padding:2px 6px;min-height:28px;border-radius:6px;font-weight:500;flex:none}
+@media(hover:hover) and (pointer:fine){.tchat .cst button:hover{background:var(--th-tint);color:var(--th-fg)}}
 .tchat .cold{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--th-mut);font-size:12.5px;padding:6px 0 14px}
 .tchat .cqu{display:flex;align-items:center;gap:10px;margin:0 auto 8px;padding:6px 8px 6px 13px;border-radius:var(--r-m);background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);max-width:var(--cw);width:calc(100% - 40px)}
 .tchat .cqu:empty{display:none}
@@ -878,10 +886,14 @@ button.snow:disabled{opacity:.5}
 .tlaunchslot{display:none;flex:1 1 100%}
 @media(pointer:coarse){.tlaunch{display:flex}.tchat .claunch{display:block}.tlaunchslot{display:block}}
 .termhost.chatmode .tband .snow{display:none}
+.tchat .cbot{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:column;align-items:center;padding:28px 0 0;pointer-events:none;border-top:0;background:linear-gradient(to top,var(--th-bg) 0%,var(--th-bg) 55%,color-mix(in srgb,var(--th-bg) 78%,transparent) 82%,transparent 100%)}
+.tchat .cbot>*{pointer-events:auto}
 .tchat .cst,.tchat .cqu,.tchat .claunch{position:relative;z-index:4}
-.tchat .cin{position:relative;z-index:4;display:flex;align-items:flex-end;gap:8px;margin:0 auto 16px;padding:7px 8px;background:var(--th-in);border-radius:28px;max-width:var(--cw);width:calc(100% - 40px);box-shadow:var(--th-in-sh);transition:box-shadow .2s var(--ease);flex-wrap:wrap}
+.tchat .cin{position:relative;z-index:4;display:flex;align-items:flex-end;gap:8px;margin:0 auto 16px;padding:7px 8px;background:var(--th-in);border:0;border-top:0;border-radius:28px;max-width:var(--cw);width:calc(100% - 40px);box-shadow:var(--th-in-sh);transition:box-shadow .2s var(--ease);flex-wrap:nowrap;pointer-events:auto}
+.tchat .cin:has(.cimgs:not([hidden])){flex-wrap:wrap}
+.tchat .cin .ghost{border:0;background:transparent;box-shadow:none;color:var(--th-mut)}
 .tchat .cin:focus-within{box-shadow:0 0 0 1px var(--th-line2),var(--th-in-sh)}
-.tchat .cin .cadd{width:34px;height:34px;min-height:34px;border-radius:50%;background:var(--th-surf);color:var(--th-fg2);padding:0;display:grid;place-items:center;border:0;flex:none}
+.tchat .cin .cadd{width:34px;height:34px;min-height:34px;border-radius:50%;background:transparent;color:var(--th-mut);padding:0;display:grid;place-items:center;border:0;box-shadow:none;flex:none}
 .tchat .cin .cadd:hover{background:var(--th-surf2);color:var(--th-fg)}
 .tchat .cin .tmic{width:34px;height:34px;min-height:34px;border-radius:50%;padding:0;justify-content:center;background:var(--th-surf);color:var(--th-fg2)}
 .tchat .cin .tmic .lb{display:none}
@@ -894,7 +906,7 @@ button.snow:disabled{opacity:.5}
 .tchat .csend:disabled{opacity:.3}
 .tchat .csend.stop{background:var(--th-stop-bg);color:var(--th-stop-fg)}
 .tchat .csend .sq{width:11px;height:11px;border-radius:2px;background:currentColor}
-.tchat .cdown{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(var(--cinh,70px) + 18px);width:34px;height:34px;min-height:34px;border-radius:50%;background:var(--th-down-bg);color:var(--th-fg);display:grid;place-items:center;padding:0;box-shadow:var(--th-down-sh);border:0}
+.tchat .cdown{position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(var(--cinh,96px) + 18px);width:34px;height:34px;min-height:34px;border-radius:50%;background:var(--th-down-bg);color:var(--th-fg);display:grid;place-items:center;padding:0;box-shadow:var(--th-down-sh);border:0}
 .tchat .cmc{display:flex;align-items:center;gap:6px;margin-top:-8px;padding:4px 9px 4px 7px;border-radius:7px;font-size:12px;font-weight:500;color:var(--th-mut);background:none;border:0;min-height:28px;transition:color .15s,background .15s}
 .tchat .msgs>.cmc{width:auto;align-self:flex-start;margin-left:max(0px,calc((100% - var(--cw))/2));margin-right:auto}
 .tchat .cmc svg.i{width:13px;height:13px}.tchat .cmc.ok{color:var(--th-ok)}
@@ -902,7 +914,7 @@ button.snow:disabled{opacity:.5}
 .tchat .cdown[hidden]{display:none}
 .tchat .cdown svg.i{transform:rotate(180deg)}
 .cm.o pre{margin:0;background:var(--th-code-bg);border-radius:var(--r-m);padding:10px 13px;font:12.5px/1.5 var(--mono);color:var(--th-code-fg);white-space:pre-wrap;max-height:50vh;overflow:auto;box-shadow:0 0 0 1px var(--th-line)}
-.tchat .cpop{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--cinh,70px) + 18px);max-width:var(--cw);width:calc(100% - 40px);max-height:min(46vh,420px);overflow-y:auto;background:var(--th-menu);border-radius:var(--r);padding:5px;box-shadow:var(--th-menu-sh);color:var(--th-fg)}
+.tchat .cpop{position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(var(--cinh,96px) + 18px);max-width:var(--cw);width:calc(100% - 40px);max-height:min(46vh,420px);overflow-y:auto;background:var(--th-menu);border-radius:var(--r);padding:5px;box-shadow:var(--th-menu-sh);color:var(--th-fg)}
 .tchat .cpop[hidden]{display:none}
 .cpop .cph{font-size:12px;color:var(--th-faint);padding:6px 9px 4px;font-weight:500}
 .cpop .cpi{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;color:var(--th-fg);padding:6px 9px;border-radius:7px;font-size:13px;touch-action:manipulation;min-height:32px;justify-content:flex-start}
@@ -919,7 +931,9 @@ button.snow:disabled{opacity:.5}
 .cskel i:nth-child(odd){justify-self:end;width:46%;height:34px}
 @keyframes ckin{to{opacity:1}}
 .tchat .cempty{margin:0 auto;color:var(--th-faint);text-align:center;font-size:13.5px;max-width:420px}
-@media(max-width:700px){.tchat .cl{padding:16px 12px 12px}.tchat .cin,.tchat .cst,.tchat .cqu,.tchat .cpop,.tchat .claunch{width:calc(100% - 20px)}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14px}}
+@media(max-width:700px){.tchat .cl{padding:16px 12px calc(var(--cinh,96px) + 10px)}.tchat .cin,.tchat .cst,.tchat .cqu,.tchat .cpop,.tchat .claunch{width:calc(100% - 20px)}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14px}}
+@media(max-width:520px){.tchat .cin{flex-wrap:wrap}}
+@media(max-width:800px){.termhost.chatmode .tbar .tctl [data-tnotif],.termhost.chatmode .tbar .tctl a.tadd{display:none}}
 @media(prefers-reduced-motion:reduce){.spin,.typing i b{animation:none}}
 .tscreens{flex:1;position:relative;min-height:0}
 .tscr{position:absolute;inset:8px 4px 4px 10px}.tscr[hidden]{display:none}
@@ -1136,7 +1150,11 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .tchat .cadd{width:44px;height:44px;min-height:44px}
   .tchat .cdown{width:42px;height:42px;min-height:42px}
   .tchat .cst button,button.snow{min-height:40px}
-  .tchat .cl{padding-bottom:10px}
+  .tchat .cl{padding-bottom:calc(var(--cinh,96px) + 8px)}
+  .termhost.chatmode .tbar{gap:6px;padding:8px 8px 20px}
+  .termhost.chatmode .tbar .tcur{gap:6px;padding:0 6px;overflow:hidden;font-size:14px}
+  .termhost.chatmode .tbar .tcur b{flex:1 1 auto}
+  .termhost.chatmode .tbar .tcur small{display:none}
   .tadapt{background:var(--th-surf2);min-height:38px}
   #tree .nav>small{margin-left:auto}
   #tree .nav>span:first-child{flex:0 1 auto}
@@ -1250,6 +1268,10 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .tkeys button{min-width:44px}
   .tlaunch button{min-height:44px}
   .tcomp textarea{font-size:16px}
+  .tchat .cin .cadd,.tchat .cin .tmic,.tchat .csend,.tchat .cdown{width:44px;height:44px;min-height:44px}
+  .tchat .cin .tmic.rec{width:auto}
+  .tchat .cin textarea{font-size:16px}
+  .tchat .cst button{min-height:44px}
 }
 @media(pointer:coarse){
   .tbar .tview button{width:46px;height:44px;min-height:44px}
@@ -3137,10 +3159,10 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
   const el=document.createElement("div");el.className="tchat";el.dataset.cid=id;el.hidden=true;
   el.innerHTML=`<div class="cwrap"><div class="csideback" data-cside-back aria-hidden="true"></div><div class="cside" id="cside-${id}" role="complementary" aria-label="Chat info and shared media"><div class="csideh"><b>Chat info</b><button type="button" class="csidex" data-cside-close aria-label="Hide chat details" title="Hide chat details">${si("x")}</button></div><div class="csideb"><section class="csinfo" aria-label="Current chat"></section><section class="csmed" aria-label="Shared media"><h3>Shared media<span class="csmcount"></span></h3><div class="csm"></div></section></div></div><div class="cmain"><div class="cl" role="log" aria-label="Conversation with the agent"><div class="cskel" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="msgs"></div><div class="typing" hidden><i><b></b><b></b><b></b></i><span class="wt"></span><span class="tcost" title="Spent on OpenRouter in this conversation" hidden></span></div></div>
     <button type="button" class="cdown" hidden aria-label="Go to the latest message" title="Go to the latest message">${si("send")}</button>
-    <div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
     <div class="cpop" id="cpop-${id}" role="listbox" aria-label="Commands" hidden></div>
+    <div class="cbot"><div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
     <div class="claunch">${launchHtml(TS.find(s=>s.id===id))}</div>
-    <form class="cin"><div class="cimgs" hidden></div><input type="file" multiple hidden><button type="button" class="cadd" aria-label="Add files" title="Add files (or paste, or drop them here)">${si("clip")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form></div></div>`;
+    <form class="cin"><div class="cimgs" hidden></div><input type="file" multiple hidden><button type="button" class="cadd ghost" aria-label="Add files" title="Add files (or paste, or drop them here)">${si("clip")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form></div></div></div>`;
   tScreens.append(el);
   c={id,el,list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
     side:el.querySelector(".cside"),sideInfo:el.querySelector(".csinfo"),sideMedia:el.querySelector(".csm"),sideCount:el.querySelector(".csmcount"),
@@ -3152,8 +3174,8 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     if(c.list.scrollTop<800&&!c.el.hidden)chatOlder(c);
     if(bottom)c.stick=true;else if(Date.now()-user<1500)c.stick=false;down.hidden=c.stick||bottom});
   down.addEventListener("click",()=>{c.stick=true;down.hidden=true;c.list.scrollTo({top:c.list.scrollHeight,behavior:"smooth"})});
-  const ro=new ResizeObserver(()=>{if(c.stick)c.list.scrollTop=c.list.scrollHeight;syncDown();el.style.setProperty("--cinh",el.querySelector(".cin").offsetHeight+"px")});
-  ro.observe(c.list);ro.observe(c.msgs);ro.observe(el.querySelector(".cin"));
+  const ro=new ResizeObserver(()=>{if(c.stick)c.list.scrollTop=c.list.scrollHeight;syncDown();el.style.setProperty("--cinh",el.querySelector(".cbot").offsetHeight+"px")});
+  ro.observe(c.list);ro.observe(c.msgs);ro.observe(el.querySelector(".cbot"));
   const fit=()=>{const l=c.list,st=l.scrollTop;c.ta.style.height="auto";c.ta.style.height=Math.min(c.ta.scrollHeight,innerHeight*.4)+"px";l.scrollTop=c.stick?l.scrollHeight:st;chatBtn(c)};
   c.ta.addEventListener("input",()=>{tDraft["c:"+id]=c.ta.value;saveDraft();fit();cpopUpdate(c)});
   if(tDraft["c:"+id]){c.ta.value=tDraft["c:"+id];requestAnimationFrame(fit)}
@@ -3771,7 +3793,11 @@ function chatTyping(c){const s=TS.find(x=>x.id===c.id),ty=c.el.querySelector(".t
   tc.hidden=!show;tc.textContent=show?fmtUSD(cost):""}
 function chatState(c){const s=TS.find(x=>x.id===c.id),st=c.el.querySelector(".cst");
   const who=s?cWho(s):"Claude",ask=!!s?.ask;
-  st.innerHTML=ask?`${tdot("wait",tWho(s))}<span title="${esc(s.msg)}">${esc(s.msg||tWho(s)+" is waiting for your answer")}</span><button type="button" data-cgo>Answer in the terminal</button>`:"";
+  let status="";
+  if(ask)status=`${tdot("wait",tWho(s))}<span title="${esc(s.msg)}">${esc(s.msg||tWho(s)+" is waiting for your answer")}</span><button type="button" data-cgo>Answer in the terminal</button>`;
+  else if(s?.state==="done")status=`<i class="ts done" aria-hidden="true"></i><span>Done${s.t?" "+esc(ago(new Date(s.t*1000))):""}</span>`;
+  else if(s?.state==="wait")status=`<i class="ts wait" aria-hidden="true"></i><span>Waiting for you</span>`;
+  if(st._h!==status){st.innerHTML=status;st._h=status}
   {const q=c.el.querySelector(".cqu"),l=ask?[]:s?.queue||[],h=l.length?`<span title="${esc(l.join("\n"))}"><b>${l.length>1?l.length+" messages":"1 message"} queued</b>, ${esc(l[l.length-1]||"message")}</span>${snowBtn(s)}`:"";if(q._h!==h)q.innerHTML=q._h=h}
   chatTyping(c);
   
@@ -4171,14 +4197,14 @@ function cpopKey(c,e){const n=c.popL?.length||0;
 function tseen(id){const s=TS.find(x=>x.id===id);if(!s?.unseen||document.hidden||!document.hasFocus())return;s.unseen=false;tpost("seen",{id}).catch(()=>{});paintTerm()}
 const TKEYS=[["Esc","\x1b"],["Tab","\t"],["Shift Tab","\x1b[Z"],["↑","\x1b[A"],["↓","\x1b[B"],["←","\x1b[D"],["→","\x1b[C"],["Ctrl+C","\x03"],["Enter","\r"]];
 function notifBtn(){
-  if(!window.isSecureContext)return termHttps?`<a class="tadd" href="${esc(termHttps)}/${esc(location.hash)}" title="Browser notifications need an https address">Notifications: open over https</a>`:"";
-  return "Notification" in window&&Notification.permission==="default"?`<button type="button" class="tadd" data-tnotif title="Notify me when an agent has finished or is waiting for an answer">Turn on notifications</button>`:""}
+  if(!window.isSecureContext)return termHttps?`<a class="tadd ghost" href="${esc(termHttps)}/${esc(location.hash)}" title="Browser notifications need an https address">Notifications: open over https</a>`:"";
+  return "Notification" in window&&Notification.permission==="default"?`<button type="button" class="tadd ghost" data-tnotif title="Notify me when an agent has finished or is waiting for an answer">Turn on notifications</button>`:""}
 const selOf=full=>{const l=repoTerms(full);if(!l.some(s=>s.id===termSel[full]))termSel[full]=l[l.length-1]?.id;return termSel[full]};
 function termBar(full){const l=repoTerms(full),sel=selOf(full),where=full?"in the project folder":"in ~/repos";
   const c=l.find(s=>s.id===sel),w=l.filter(s=>s.id!==sel&&s.state==="wait").length;
   return `<button type="button" class="tcur" data-tlist aria-haspopup="dialog" aria-label="${c?esc(termName(c,repoTerms(c.repo)))+", ":""}${l.length} terminals open: show the list">${c?ricT(c.repo,"ri-t")+tdot(tstate(c),tWho(c))+`<b>${esc(termName(c,repoTerms(c.repo)))}</b>`+hostTag(c):"<b>Terminals</b>"}${si("chev")}${l.length>1?`<small class="${w?"wait":""}" title="${w?w+" waiting for you":l.length+" open"}">${w?w+" waiting":l.length}</small>`:""}</button><div class="ttabs">`+l.map(s=>{const n=esc(termName(s,repoTerms(s.repo)));return `<div class="tab ${s.id===sel?"on":""}" role="tab" tabindex="0" draggable="true" aria-selected="${s.id===sel}" data-tsel="${s.id}" title="${esc(tProj(s)+termText(s))}${s.host===RID?`. Runs on ${RL}`:""}. Drag to move it, double-click (or F2) to rename it. On the PC: tmux -L dashboard attach -t ${s.id}">${ricT(s.repo,"ri-t")}${tdot(tstate(s),tWho(s))}<span>${n}</span>${hostTag(s)}<button type="button" class="tx ${armKill===s.id?"sure":""}" data-tkill="${s.id}" aria-label="Close ${n}" title="Close this terminal: whatever runs in it will stop">${armKill===s.id?"Close?":si("x")}</button></div>`}).join("")+`</div>`
     +`<div class="tctl"><div class="tctlr"><span class="ph">${tviewSeg(sel)}</span><button type="button" class="tadd tnew" data-tmenu aria-haspopup="menu" aria-expanded="${!!$("#tmenu")}" aria-label="Open a new terminal ${where}" title="Open a new terminal ${where}">${si("plus")}${si("term")}</button>`
-    +`${c&&chatOn(c.id)?`<button type="button" class="tadd tcside" data-cside="${c.id}" aria-controls="cside-${c.id}" aria-expanded="${chatSideOpen()}" aria-label="Chat info and shared media" title="Chat info and shared media">${si("cols")}</button>`:""}${notifBtn()}${talkBarBtn()}</div></div>`}
+    +`${c&&chatOn(c.id)?`<button type="button" class="tadd tcside ghost" data-cside="${c.id}" aria-controls="cside-${c.id}" aria-expanded="${chatSideOpen()}" aria-label="Chat info and shared media" title="Chat info and shared media">${si("cols")}</button>`:""}${notifBtn()}${talkBarBtn()}</div></div>`}
 function termView(r){
   if(termOK===null)return '<p class="hint">Connecting to the terminals…</p>';
   if(!r)return `<div class="termhost"><div class="tbar" id="tbar" role="tablist" aria-label="Terminals of all projects">${termBar("")}</div>
@@ -4894,7 +4920,7 @@ let talkOK=true;
 const TALK={st:"",ws:null,ctx:null,out:null,stream:null,node:null,q:[],ready:false,muted:false,next:0,sources:new Set(),user:"",bot:"",tool:"",notice:"",busy:false};
 function talkBarBtn(){if(!termOK||!talkOK)return "";const on=!!TALK.st;
   const tip=talkTip(on);
-  return `<button type="button" class="tadd talkbar${on?" on":""}" data-talk aria-pressed="${on}" title="${tip}" aria-label="${tip}">${si("phone")}</button>`}
+  return `<button type="button" class="tadd talkbar ghost${on?" on":""}" data-talk aria-pressed="${on}" title="${tip}" aria-label="${tip}">${si("phone")}</button>`}
 const talkTip=on=>on?"Voice control is on: click to hang up":"Voice control: talk to your terminals, switch tabs, delegate to a new terminal";
 function talkBarge(){for(const s of TALK.sources){try{s.stop()}catch{}}TALK.sources.clear();TALK.next=0}
 function talkPlay(ab){const ctx=TALK.out;if(!ctx)return;const i16=new Int16Array(ab),n=i16.length;if(!n)return;
