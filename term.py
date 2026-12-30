@@ -11,6 +11,7 @@ SOCK = os.environ.get("DASH_TMUX") or "agentdesk"
 CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tmux.conf")
 TERMBIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "termbin")
 STATE = config.path("DASH_TERM_STATE", "term")
+TERM_IMG = config.path("DASH_TERM_IMG", "term-images")
 TID = re.compile(r"^t[0-9a-f]{8}$")
 LOCAL_HOME = os.path.realpath(os.path.expanduser("~"))
 # optional second machine, off unless DASH_REMOTE_HOST is set
@@ -785,6 +786,215 @@ def _out_fr(t):
     return t
 
 
+_ASSET_EXT = {
+    "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/gif": "gif", "image/webp": "webp",
+    "image/avif": "avif", "image/bmp": "bmp",
+    "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "video/x-m4v": "m4v",
+    "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/wav": "wav", "audio/x-wav": "wav", "audio/ogg": "ogg",
+    "audio/oga": "oga", "audio/opus": "opus", "audio/mp4": "m4a", "audio/flac": "flac", "audio/aac": "aac",
+    "application/pdf": "pdf", "text/plain": "txt", "text/markdown": "md", "text/x-markdown": "md",
+    "text/csv": "csv", "text/tab-separated-values": "tsv", "application/json": "json",
+    "application/x-ndjson": "jsonl", "text/html": "html", "text/xml": "xml", "application/xml": "xml",
+    "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.oasis.opendocument.text": "odt", "application/vnd.ms-excel": "xls",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "application/vnd.oasis.opendocument.spreadsheet": "ods", "application/vnd.ms-powerpoint": "ppt",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+    "application/vnd.oasis.opendocument.presentation": "odp", "application/zip": "zip",
+    "application/gzip": "gz", "application/x-tar": "tar",
+}
+_IMAGE_EXT = {"png", "jpg", "jpeg", "gif", "webp", "avif", "bmp"}
+_VIDEO_EXT = {"mp4", "m4v", "webm", "mov"}
+_AUDIO_EXT = {"mp3", "wav", "ogg", "oga", "opus", "m4a", "flac", "aac"}
+_ASSET_ALIAS = {"tgz": "gz", "tbz2": "gz", "txz": "gz", "rar": "zip", "7z": "zip"}
+
+
+def _asset_ok_ext(ext):
+    """An attachment extension is kept only when the chat view can serve/preview it (MEDIA or DOCS)."""
+    e = str(ext or "").lower()
+    return bool(e) and (e in MEDIA or e in DOCS)
+
+
+def _asset_ext(mime="", name=""):
+    """Previewable extension of an input attachment: its filename extension, else its MIME type, else a known alias."""
+    base = os.path.basename(str(name or "").replace("\\", "/"))
+    m = re.search(r"\.([A-Za-z0-9]{1,8})$", base)
+    if m and _asset_ok_ext(m.group(1)):
+        return m.group(1).lower()
+    mt = str(mime or "").split(";", 1)[0].strip().lower()
+    e = _ASSET_EXT.get(mt, "")
+    if _asset_ok_ext(e):
+        return e
+    if m:
+        e = _ASSET_ALIAS.get(m.group(1).lower(), "")
+        if _asset_ok_ext(e):
+            return e
+    return ""
+
+
+def _asset_display(name, mime="", ext=None):
+    base = os.path.basename(str(name or "").replace("\\", "/")).strip()
+    base = re.sub(r"[\x00-\x1f\x7f]", "", base)[:120]
+    e = str(ext if ext is not None else _asset_ext(mime, base)).lower()
+    if not base:
+        mt = str(mime or "").split(";", 1)[0].strip().lower()
+        if mt.startswith("image/") or e in _IMAGE_EXT:
+            base = "image"
+        elif mt.startswith("video/") or e in _VIDEO_EXT:
+            base = "video"
+        elif mt.startswith("audio/") or e in _AUDIO_EXT:
+            base = "audio"
+        elif e:
+            base = "document"
+        else:
+            base = "file"
+    if e:
+        m = re.search(r"\.([A-Za-z0-9]{1,8})$", base)
+        if m and m.group(1).lower() != e:
+            base = base[:m.start()] + "." + e
+        elif not m:
+            base += "." + e
+    return base or "file"
+
+
+def _asset_decode(data, mime="", raw=False):
+    if isinstance(data, (bytes, bytearray)):
+        return bytes(data), str(mime or "")
+    if not isinstance(data, str) or not data.strip():
+        return b"", str(mime or "")
+    if raw:
+        return data.encode("utf-8"), str(mime or "")
+    s = data.strip()
+    if s.startswith("data:"):
+        head, sep, body = s.partition(",")
+        if not sep:
+            return b"", str(mime or "")
+        meta = head[5:].split(";")
+        if meta and meta[0] and not mime:
+            mime = meta[0]
+        try:
+            if any(x.lower() == "base64" for x in meta[1:]):
+                return base64.b64decode(re.sub(r"\s+", "", body), validate=False), str(mime or "")
+            return urllib.parse.unquote_to_bytes(body), str(mime or "")
+        except Exception:
+            return b"", str(mime or "")
+    try:
+        return base64.b64decode(re.sub(r"\s+", "", s), validate=True), str(mime or "")
+    except Exception:
+        mt = str(mime or "").split(";", 1)[0].strip().lower()
+        if mt.startswith("text/") or mt in ("application/json", "application/xml"):
+            return data.encode("utf-8"), str(mime or "")
+        return b"", str(mime or "")
+
+
+def _asset_path(data, mime="", name="", raw=False):
+    """Store an inline conversation attachment under its name and previewable extension; return its path."""
+    b, mime = _asset_decode(data, mime, raw=raw)
+    if not b:
+        return ""
+    ext = _asset_ext(mime, name)
+    if not ext:
+        if b.startswith(b"\x89PNG\r\n\x1a\n"):
+            ext = "png"
+        elif b.startswith(b"\xff\xd8\xff"):
+            ext = "jpg"
+        elif b.startswith((b"GIF87a", b"GIF89a")):
+            ext = "gif"
+        elif b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+            ext = "webp"
+        elif b.startswith(b"%PDF"):
+            ext = "pdf"
+        elif b[:4] == b"PK\x03\x04":
+            ext = "zip"
+        elif b.startswith(b"\x1f\x8b"):
+            ext = "gz"
+    if not _asset_ok_ext(ext):
+        return ""
+    disp = _asset_display(name, mime, ext)
+    safe = re.sub(r'[\x00-\x1f\x7f/\\:*?"<>|]+', "-", disp).strip(" .-") or "file"
+    tail = "." + ext
+    if not safe.lower().endswith(tail):
+        safe = re.sub(r"\.[A-Za-z0-9]{1,8}$", "", safe).strip(" .-") or "file"
+        safe += tail
+    safe = (safe[:-len(tail)][:max(1, 120 - len(tail))].rstrip(" .-") or "file") + tail
+    h = hashlib.sha1(b).hexdigest()
+    try:
+        os.makedirs(TERM_IMG, exist_ok=True)
+        for i in range(0, max(0, len(h) - 3), 4):
+            p = os.path.join(TERM_IMG, f"20000101-000000-{h[i:i+4]}-{safe}")
+            if os.path.isfile(p):
+                try:
+                    with open(p, "rb") as f:
+                        if f.read() == b:
+                            return p
+                except OSError:
+                    pass
+                continue
+            tmp = p + f".{threading.get_ident()}.tmp"
+            with open(tmp, "wb") as f:
+                f.write(b)
+            os.replace(tmp, p)
+            return p
+    except OSError:
+        pass
+    return ""
+
+
+def _asset_ref(value, mime="", name=""):
+    if not isinstance(value, str):
+        return ""
+    v = value.strip()
+    if not v:
+        return ""
+    if v.startswith("data:"):
+        return _asset_path(v, mime, name)
+    p = ""
+    if v.startswith("file://"):
+        p = urllib.parse.unquote(urllib.parse.urlparse(v).path)
+    elif v.startswith(("~/", "/")) and "\n" not in v and len(v) <= 1024:
+        p = os.path.expanduser(v)
+    if not p:
+        return ""
+    base = os.path.basename(p)
+    if "." not in base or not _asset_ok_ext(base.rsplit(".", 1)[-1]):
+        return ""
+    return p
+
+
+def _asset_block(b):
+    """Path of an input image/document/file block from a conversation, or ''.
+    Fields confirmed against local data and the installed tools:
+    - Claude (~/.claude/projects/*.jsonl): image/document source {type: base64|text, media_type, data};
+      document title is DocumentBlockParam.title in @anthropic-ai/sdk.
+    - Pi (~/.pi/agent/sessions/*.jsonl + @earendil-works/pi-agent-core README): image {data, mimeType}.
+    - opencode (opencode.db session_message user files): {name, mime, data, source: {type: inline|uri, uri}};
+      filename and url are FilePartInput fields in @opencode-ai/sdk."""
+    if not isinstance(b, dict):
+        return ""
+    src = b.get("source") if isinstance(b.get("source"), dict) else {}
+    mime = next((str(x) for x in (src.get("media_type"), b.get("mimeType"), b.get("mime"))
+                 if isinstance(x, str) and x.strip()), "")
+    name = next((str(x) for x in (b.get("name"), b.get("filename"), b.get("title"))
+                 if isinstance(x, str) and x.strip()), "")
+    data = None
+    raw = False
+    for obj in (src, b):
+        v = obj.get("data") if isinstance(obj, dict) else None
+        if isinstance(v, str) and v.strip():
+            data = v
+            raw = str(obj.get("type") or b.get("type") or "").lower() == "text"
+            break
+    if data is not None:
+        p = _asset_path(data, mime, name, raw=raw)
+        if p:
+            return p
+    for r in (b.get("url"), src.get("uri")):
+        p = _asset_ref(r, mime, name)
+        if p:
+            return p
+    return ""
+
+
 def _items(o, n):
     """Displayable items of one transcript line."""
     if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
@@ -793,10 +1003,18 @@ def _items(o, n):
     a = o.get("attachment") if typ == "attachment" else None
     if isinstance(a, dict) and a.get("type") == "queued_command" and a.get("prompt"):
         p = a["prompt"]
+        imgs = []
         if isinstance(p, list):
+            imgs = [x for b in p if isinstance(b, dict) and b.get("type") in ("image", "document", "file")
+                    for x in [_asset_block(b)] if x]
             p = "\n".join(str(x.get("text", "")) for x in p if isinstance(x, dict) and x.get("type") == "text")
         role, t = _user_text(str(p))
-        return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t else []
+        if not t and not (role == "user" and imgs):
+            return []
+        item = {"id": uid, "role": role, "text": _cut(t, 60000)}
+        if role == "user" and imgs:
+            item["images"] = imgs
+        return [item]
     if typ == "system" and o.get("subtype") == "local_command" and isinstance(o.get("content"), str):
         role, t = _user_text(o["content"])
         return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t and role != "user" else []
@@ -808,7 +1026,7 @@ def _items(o, n):
         return []
     c = (o.get("message") or {}).get("content")
     blocks = [{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []
-    out = []
+    out, imgs = [], []
     for j, b in enumerate(blocks):
         if not isinstance(b, dict):
             continue
@@ -819,6 +1037,12 @@ def _items(o, n):
                 out.append({"id": bid, "role": role, "text": _cut(t, 60000)})
         elif bt == "thinking" and typ == "assistant" and str(b.get("thinking", "")).strip():
             out.append({"id": bid, "role": "thinking", "text": _cut(str(b["thinking"]).strip(), 20000)})
+        elif bt in ("image", "document", "file") and typ == "user":
+            p = _asset_block(b)
+            if p:
+                imgs.append(p)
+            elif bt == "image":
+                out.append({"id": bid, "role": "user", "text": "[image]"})
         elif bt == "image":
             out.append({"id": bid, "role": "user", "text": "[image]"})
         elif bt == "tool_use":
@@ -841,6 +1065,12 @@ def _items(o, n):
                 r = "\n".join(x.get("text", "") if x.get("type") == "text" else "[image]" for x in r if isinstance(x, dict))
             out.append({"id": bid, "role": "result", "tool": str(b.get("tool_use_id", "")), "text": _cut(_ANSI.sub("", str(r or "")), 6000),
                         "error": bool(b.get("is_error"))})
+    if imgs:
+        tgt = next((x for x in out if x.get("role") == "user"), None)
+        if tgt:
+            tgt["images"] = imgs
+        else:
+            out.append({"id": uid + ".a", "role": "user", "text": "", "images": imgs})
     return out
 
 
@@ -896,17 +1126,29 @@ def _pi_items(o, n):
                 {"id": uid + ".r", "role": "result", "tool": uid, "text": _cut(_ANSI.sub("", str(m.get("output", ""))), 6000), "error": bool(m.get("exitCode"))}]
     if role not in ("user", "assistant"):
         return []
-    out = []
+    out, imgs = [], []
     for j, b in enumerate([{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []):
         bt, bid = b.get("type") if isinstance(b, dict) else "", f"{uid}.{j}"
         if bt == "text" and str(b.get("text", "")).strip():
             out.append({"id": bid, "role": role, "text": _cut(str(b["text"]).strip(), 60000)})
         elif bt == "thinking" and str(b.get("thinking", "")).strip():
             out.append({"id": bid, "role": "thinking", "text": _cut(str(b["thinking"]).strip(), 20000), "fold": True})
+        elif bt in ("image", "document", "file") and role == "user":
+            p = _asset_block(b)
+            if p:
+                imgs.append(p)
+            elif bt == "image":
+                out.append({"id": bid, "role": role, "text": "[image]"})
         elif bt == "image":
             out.append({"id": bid, "role": role, "text": "[image]"})
         elif bt == "toolCall":
             out.append(_tool_item(bid, b.get("id"), b.get("name"), b.get("arguments")))
+    if imgs:
+        tgt = next((x for x in out if x.get("role") == "user"), None)
+        if tgt:
+            tgt["images"] = imgs
+        else:
+            out.append({"id": uid + ".a", "role": "user", "text": "", "images": imgs})
     if role == "assistant" and m.get("stopReason") == "aborted":
         out.append({"id": uid + ".x", "role": "system", "text": "Interrupted"})
     elif role == "assistant" and m.get("stopReason") == "error":
@@ -1247,9 +1489,21 @@ def _oc_items(mid, typ, d, parts, closed):
     """Items of an opencode message. closed: nothing will be added; otherwise only its finished parts."""
     t = d.get("text")
     if typ == "user":
-        n = sum(1 for f in d.get("files") or [] if isinstance(f, dict))
-        tx = (str(t or "").strip() + ("\n[image]" * n if n else "")).strip()
-        return [{"id": mid, "role": "user", "text": _cut(tx, 60000)}] if tx else []
+        files = [f for f in d.get("files") or [] if isinstance(f, dict)]
+        imgs, missing = [], 0
+        for f in files:
+            p = _asset_block(f)
+            if p:
+                imgs.append(p)
+            else:
+                missing += 1
+        tx = (str(t or "").strip() + ("\n[image]" * missing if missing else "")).strip()
+        if not tx and not imgs:
+            return []
+        item = {"id": mid, "role": "user", "text": _cut(tx, 60000)}
+        if imgs:
+            item["images"] = imgs
+        return [item]
     if typ == "idle":
         return [{"id": mid, "role": "system", "text": "Interrupted"}] if d.get("outcome") == "interrupted" else []
     if typ == "compaction":
@@ -1422,21 +1676,22 @@ MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": 
          "flac": "audio/flac", "aac": "audio/aac"}
 
 
-TEXT = ("txt log csv tsv json jsonc json5 ndjson ipynb yaml yml toml ini cfg conf properties env xml xsl plist html htm xhtml svg "
+TEXT = ("txt log csv tsv json jsonl jsonc json5 ndjson ipynb yaml yml toml ini cfg conf properties env xml xsl plist html htm xhtml svg "
         "md markdown mdx mdown mkd py pyi js mjs cjs jsx ts tsx rs go java kt kts c h cc cpp cxx hpp cs rb php swift lua pl r dart "
         "ex exs scala clj hs ml vue svelte sh bash zsh fish ps1 bat cmd sql css scss sass less graphql gql proto tf hcl tex rst adoc "
         "diff patch").split()
 DOCS = {"pdf": "application/pdf", **{e: "text/plain" for e in TEXT}, "csv": "text/csv", "tsv": "text/tab-separated-values",
         "json": "application/json",
         "docx": "application/octet-stream", "xlsx": "application/octet-stream", "pptx": "application/octet-stream",
+        "doc": "application/octet-stream", "xls": "application/octet-stream", "ppt": "application/octet-stream",
         "odt": "application/octet-stream", "ods": "application/octet-stream", "odp": "application/octet-stream",
         "zip": "application/zip", "gz": "application/gzip", "tar": "application/x-tar"}
 
 _FKINDS = (("image", ("png", "jpg", "jpeg", "webp", "gif", "avif", "bmp")), ("video", ("mp4", "m4v", "webm", "mov")),
            ("audio", ("mp3", "wav", "ogg", "oga", "opus", "m4a", "flac", "aac")), ("pdf", ("pdf",)),
            ("markdown", ("md", "markdown", "mdx", "mdown", "mkd")),
-           ("word", ("docx", "odt")), ("sheet", ("xlsx", "ods")), ("slides", ("pptx", "odp")),
-           ("archive", ("zip", "tar", "tgz", "tbz2", "txz")))
+           ("word", ("docx", "doc", "odt")), ("sheet", ("xlsx", "xls", "ods")), ("slides", ("pptx", "ppt", "odp")),
+           ("archive", ("zip", "gz", "tar", "tgz", "tbz2", "txz")))
 
 
 def file_kind(path):
@@ -1478,6 +1733,9 @@ def _chat_file(tid, p, dirs, table):
         if host == REMOTE_ID:
             mp = _remote_local(raw)
             cands = [mp] if mp else []
+            ar, rr = os.path.realpath(TERM_IMG), os.path.realpath(raw)
+            if rr == ar or rr.startswith(ar + os.sep):
+                cands.append(raw)
         else:
             cands = [raw]
     else:
