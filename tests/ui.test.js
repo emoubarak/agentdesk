@@ -129,9 +129,22 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
         }
         if (url.pathname === "/api/agents") return res(200, agents || { instances: [], links: {} });
         if (url.pathname === "/api/claude-usage") return res(200, w.__usage || {
-          plan: "Antigravity",
-          limits: [{ kind: "weekly_all", group: "weekly", percent: 49, resets_at: "2026-10-24T10:00:00", active: true }],
-          five_hour: { percent: 100, resets_at: "2026-10-17T11:17:00" },
+          antigravity: {
+            plan: "Antigravity",
+            limits: [{ kind: "weekly_all", group: "weekly", percent: 49, resets_at: "2026-10-24T10:00:00", active: true }],
+            five_hour: { percent: 100, resets_at: "2026-10-17T11:17:00" },
+          },
+          claude: {
+            plan: "Claude",
+            limits: [{ kind: "weekly_all", group: "weekly", percent: 31, resets_at: "2026-10-21T10:00:00", active: true }],
+            five_hour: { percent: 12, resets_at: "2026-10-17T13:30:00" },
+          },
+          opencode: {
+            plan: "OpenCode",
+            limits: [{ kind: "weekly_all", group: "weekly", percent: 66, resets_at: "2026-10-19T10:00:00", active: true }],
+            five_hour: { percent: 0, resets_at: "2026-10-17T15:00:00" },
+            monthly: { percent: 42, resets_at: "2026-11-16T10:00:00" },
+          },
         });
         if (url.pathname === "/api/agents/send") { const b = JSON.parse(o.body); return res(200, { inst: b.inst, profile: b.profile, kind: "task", id: 300, when: "now", next: null, ended: false, status: "en_attente", word: "waiting", question: "", takeover: "", url: "http://pc:8090/#taches/300" }) }
         return res(404, {});
@@ -1685,18 +1698,65 @@ test("Project files: preview dialog for Markdown, PDF, images, office documents 
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("Sidebar usage: 5-hour Antigravity curve and reset countdown sit under the week curve", async () => {
+test("Sidebar usage: Antigravity, Claude and OpenCode curves with reset countdowns under each week curve", async () => {
   const p = page({});
   await p.settle();
   const cu = p.d.querySelector("#cu");
-  const h5 = cu.querySelector(".cu-h5");
+  const prov = k => cu.querySelector(`.cu[data-prov="${k}"]`);
+  assert.equal(cu.querySelectorAll(".cu").length, 3, "three provider blocks");
+  // Antigravity: week bar with daily cap marker and reset time, then 5h bar
+  const agy = prov("antigravity");
+  const h5 = agy.querySelector(".cu-h5");
   assert.ok(h5, "5h row is rendered");
   assert.match(h5.textContent, /5h/);
   assert.match(h5.textContent, /100%/);
-  assert.match(h5.textContent, /reset in 1 h 17 min/);
-  const bars = cu.querySelectorAll(".cu-bar");
+  assert.match(h5.textContent, /1h 17m/);
+  const bars = agy.querySelectorAll(".cu-bar");
   assert.equal(bars.length, 2, "week bar then 5h bar");
   assert.ok(bars[1].classList.contains("b5") && bars[1].classList.contains("crit"), "5h bar is red at 100%");
-  assert.ok(cu.querySelector(".cu-h") && !cu.querySelector(".cu-h").classList.contains("cu-h5"));
-  assert.ok(cu.title.includes("5h: 100% used"), "tooltip keeps the 5h reading");
+  const agyH = agy.querySelector(".cu-h");
+  assert.ok(agyH && !agyH.classList.contains("cu-h5"));
+  assert.match(agyH.textContent, /49%/, "weekly percent");
+  assert.match(agyH.textContent, /14%/, "today's cap");
+  assert.match(agy.querySelector(".cu-rst").textContent, /Sat 10:00/, "weekly reset time");
+  assert.ok(agy.title.includes("5h: 100% used"), "tooltip keeps the 5h reading");
+  // Claude: week bar with reset time, then 5h bar
+  const cl = prov("claude");
+  assert.match(cl.querySelector(".cu-h").textContent, /31%/);
+  assert.match(cl.querySelector(".cu-rst").textContent, /Wed 10:00/);
+  assert.equal(cl.querySelectorAll(".cu-bar").length, 2);
+  assert.match(cl.querySelector(".cu-h5").textContent, /12%/);
+  assert.match(cl.querySelector(".cu-h5").textContent, /3h 30m/);
+  // OpenCode: week bar with reset time, then 5h bar (monthly stays in the tooltip)
+  const oc = prov("opencode");
+  assert.match(oc.querySelector(".cu-h").textContent, /66%/);
+  assert.match(oc.querySelector(".cu-rst").textContent, /Mon 10:00/);
+  assert.equal(oc.querySelectorAll(".cu-bar").length, 2, "week bar then 5h bar");
+  assert.equal(oc.querySelectorAll(".cu-h5").length, 1);
+  assert.match(oc.querySelector(".cu-h5").textContent, /5h/);
+  assert.ok(oc.title.includes("Month: 42% used"), "tooltip keeps the monthly reading");
+});
+
+test("Sidebar usage: hidden from Settings, shown again when checked", async () => {
+  const p = page({});
+  await p.settle();
+  const cu = () => p.d.querySelector("#cu");
+  assert.strictEqual(cu().hidden, false);
+  p.d.querySelector("#setBtn").click(); await p.settle();
+  const cb = p.d.querySelector("#sDlg #setUsage");
+  assert.ok(cb, "Plan usage checkbox in Display settings");
+  assert.strictEqual(cb.checked, true);
+  cb.checked = false; cb.dispatchEvent(new p.w.Event("change", { bubbles: true }));
+  await p.settle();
+  await until(() => p.server().ui.usage === false);
+  assert.strictEqual(cu().hidden, true, "usage block hidden right away");
+  p.d.querySelector("#sDlg [data-close]").click(); await p.settle();
+  p.d.querySelector("#setBtn").click(); await p.settle();
+  const cb2 = p.d.querySelector("#sDlg #setUsage");
+  assert.strictEqual(cb2.checked, false, "choice kept");
+  cb2.checked = true; cb2.dispatchEvent(new p.w.Event("change", { bubbles: true }));
+  await p.settle();
+  await until(() => p.server().ui.usage === true);
+  assert.strictEqual(cu().hidden, false, "usage block shown again");
+  assert.equal(cu().querySelectorAll(".cu").length, 3);
 });

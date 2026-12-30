@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import config  # first: loads the settings file
-import api_budget, caldav, agy_usage, github, agents, routines_cal, repo_icons, term, preview
+import api_budget, caldav, agy_usage, claude_usage, opencode_usage, github, agents, routines_cal, repo_icons, term, preview
 try:
     import stt
 except ImportError:
@@ -1076,7 +1076,19 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/api-budget":
             return self._send(200, json.dumps(api_budget.usage(q.get("fresh") == ["1"]), ensure_ascii=False).encode())
         if path == "/api/claude-usage":
-            return self._send(200, json.dumps(agy_usage.usage(q.get("fresh") == ["1"]) if config.flag("DASH_USAGE") else {"off": True}, ensure_ascii=False).encode())
+            if not config.flag("DASH_USAGE"):
+                return self._send(200, json.dumps({"off": True}, ensure_ascii=False).encode())
+            fresh = q.get("fresh") == ["1"]
+            provs = {"antigravity": agy_usage.usage, "claude": claude_usage.usage, "opencode": opencode_usage.usage}
+            with ThreadPoolExecutor(max_workers=len(provs)) as ex:
+                futs = {k: ex.submit(fn, fresh) for k, fn in provs.items()}
+                out = {}
+                for k, f in futs.items():
+                    try:
+                        out[k] = f.result()
+                    except Exception as e:
+                        out[k] = {"error": str(e) or "Could not read usage."}
+            return self._send(200, json.dumps(out, ensure_ascii=False).encode())
         if path == "/api/agent-chain":
             target, value = agent_chain_file()
             agy_models, oc_models = agent_chain_models()
