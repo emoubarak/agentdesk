@@ -36,6 +36,9 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | `DASH_SCRUB_PREFIXES`, `DASH_SCRUB_DIR` | | variables and PATH entries that must not reach a terminal |
 | `DASH_OPENER` | | command that opens links printed in a terminal |
 | `DASH_STT` | `ws://127.0.0.1:8093/...` | streaming transcription server for dictation |
+| `DASH_STT_SILENCE_MS` | `1000` | silence after speech that ends a dictation and triggers transcription (endpointing) |
+| `DASH_STT_VAD_RMS` | `400` | PCM16 RMS level above which audio counts as speech (16 kHz mono) |
+| `DASH_STT_MIN_SPEECH_MS` | `160` | minimum speech before silence can end the utterance |
 | `DASH_TALK_URL` | off | realtime voice model WebSocket for the Talk button (OpenAI-compatible, e.g. Qwen Omni Realtime `wss://<workspace>…/api-ws/v1/realtime?model=qwen3.8-omni-flash-realtime`); empty hides the button |
 | `DASH_TALK_VOICE` | `Tina` | voice of the spoken replies |
 | `DASH_TALK_KEY_FILE` | `$DASH_SECRETS/qwen-api-key` | API key file for the voice model (else `DASHSCOPE_API_KEY`) |

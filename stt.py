@@ -1,13 +1,20 @@
 """Terminal dictation: WebSocket relay between the page (microphone of the viewing device) and a local streaming
 transcription server (DASH_STT). The page sends 16 kHz mono PCM16 and {"type":"stop"}; it receives ready, delta and
 done (or error). The transcription server has no TLS, hence the relay on the same origin with the same access check as
-terminals."""
-import base64, json, os, re, secrets, socket, struct, threading, time, urllib.parse
+terminals. Energy VAD endpointing (like WebRTC/Silero VAD driven voice modes) commits the utterance automatically after
+a silence hangover; a manual stop still commits immediately."""
+import array, base64, json, math, os, re, secrets, socket, struct, sys, threading, time, urllib.parse
 
 import term
 
 URL = os.environ.get("DASH_STT") or "ws://127.0.0.1:8093/v1/audio/transcriptions/realtime"
 MAX_S = 600
+SAMPLE_RATE = 16000
+# End-of-speech detection (endpointing). Web voice modes (Pipecat, LiveKit, WebRTC/Silero VAD) wait for speech,
+# then commit the utterance after a short continuous silence with a hangover so a pause mid-sentence does not cut it.
+VAD_RMS = int(os.environ.get("DASH_STT_VAD_RMS") or "400")
+SILENCE_MS = int(os.environ.get("DASH_STT_SILENCE_MS") or "1000")
+MIN_SPEECH_MS = int(os.environ.get("DASH_STT_MIN_SPEECH_MS") or "160")
 SLOTS = threading.BoundedSemaphore(2)
 NON_LATIN = re.compile(r"[Ͱ-ϿЀ-ԯ֐-ۿऀ-෿฀-࿿぀-ヿ㐀-鿿가-힯]")
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
@@ -50,6 +57,40 @@ def connect(url=None, timeout=3):
 def clean(txt):
     txt = CONTROL.sub(" ", txt or "")
     return "" if NON_LATIN.search(txt) else txt
+
+
+def rms(data):
+    """Root-mean-square level of a PCM16 mono frame."""
+    n = len(data) // 2
+    if n <= 0:
+        return 0.0
+    samples = array.array("h")
+    samples.frombytes(data[:n * 2])
+    if sys.byteorder != "little":
+        samples.byteswap()
+    return math.sqrt(sum(x * x for x in samples) / n)
+
+
+class Endpoint:
+    """End-of-speech detector: speech above VAD_RMS followed by SILENCE_MS of calm ends the utterance."""
+
+    def __init__(self, threshold=None, silence_ms=None, min_speech_ms=None):
+        self.threshold = VAD_RMS if threshold is None else threshold
+        self.silence_ms = SILENCE_MS if silence_ms is None else silence_ms
+        self.min_speech_ms = MIN_SPEECH_MS if min_speech_ms is None else min_speech_ms
+        self.speech_ms = 0.0
+        self.silence = 0.0
+
+    def feed(self, pcm):
+        ms = (len(pcm) // 2) * 1000.0 / SAMPLE_RATE
+        if ms <= 0:
+            return False
+        if rms(pcm) >= self.threshold:
+            self.speech_ms += ms
+            self.silence = 0.0
+        elif self.speech_ms >= self.min_speech_ms:
+            self.silence += ms
+        return self.speech_ms >= self.min_speech_ms and self.silence >= self.silence_ms
 
 
 def bridge(page, url=None):
@@ -120,6 +161,13 @@ def _bridge(page, url, tell):
                 page.cut()
 
     threading.Thread(target=from_upstream, daemon=True).start()
+    endpoint = Endpoint()
+
+    def commit():
+        stopping.set()
+        up.send(json.dumps({"type": "input_audio_buffer.commit"}).encode(), 1)
+        done.wait(8)
+
     try:
         while not done.is_set():
             op, data = page.recv()
@@ -130,15 +178,16 @@ def _bridge(page, url, tell):
                     tell(type="error", message="Dictation stopped after 10 minutes.")
                     break
                 up.send(data)
+                if endpoint.feed(data):
+                    commit()
+                    break
             elif op == 1:
                 try:
                     m = json.loads(data)
                 except ValueError:
                     continue
                 if m.get("type") == "stop":
-                    stopping.set()
-                    up.send(json.dumps({"type": "input_audio_buffer.commit"}).encode(), 1)
-                    done.wait(8)
+                    commit()
                     break
     except (EOFError, OSError):
         pass
