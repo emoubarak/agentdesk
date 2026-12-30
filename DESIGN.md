@@ -52,6 +52,7 @@ A calm workbench: neutral chrome, dense but scannable rows, one place where colo
 - Buttons: 32 px (40–44 touch), radius 8, weight 500. Pickers: one theme-matched popover (`.pick`) replacing every native select; date/time keep native inputs.
 - Rows: flat list items inside one surface panel separated by hairlines (no nested cards, no colored left stripes). Status and owner are quiet text pickers with a state dot.
 - Chips: radius 6, neutral; filters toggle with text contrast + accent border, not colored backgrounds.
+- Chat view: open canvas with floating header and composer over soft fades to the canvas, never divider bars (`border-bottom: 0`, no `border-top`). Header shows one concise context line and ghost actions. Desktop composer stays a compact single row (ghost attachment picker, round send/stop), wrapping cleanly on narrow touch screens. Done and waiting states are inline state dots with short text (`Done 5 min ago`), not boxed cards or repeated model names. Working state is an inline animated indicator that stops under `prefers-reduced-motion`. On coarse pointers, compact controls keep 44 px targets and inputs stay at 16 px.
 
 ## References Measured (2026-12-28)
 - `openbot-hub/openbot` `packages/brand/src/tokens.css`: canvas `#141414` / `#1a1a1a`, surface `#212121`, raised `#242424`, borders `rgba(255,255,255,.035)`/`.045`, action `#f0f0f0` ink `#141414`, text `#ffffff`/`#dcdcdc`/`#979797`.
