@@ -53,6 +53,12 @@ A calm workbench: neutral chrome, dense but scannable rows, one place where colo
 - Rows: flat list items inside one surface panel separated by hairlines (no nested cards, no colored left stripes). Status and owner are quiet text pickers with a state dot.
 - Chips: radius 6, neutral; filters toggle with text contrast + accent border, not colored backgrounds.
 
+## Chat view
+- Open canvas: the header sits on a soft canvas fade with `border-bottom: 0`, one concise single-line terminal context, and quiet `ghost` actions. No horizontal divider bars around the header or composer.
+- The composer floats over a bottom fade to the canvas: `pointer-events: none` on the wrapper, `auto` on the card, shadow from the `--th-in-sh` token, and no `border-top` divider. Desktop stays compact single-row when the message is one line; narrow mobile stacks the textarea above the actions.
+- Statuses are discreet inline dot + short text (`Done 2h ago`, `Waiting for review`) with no boxed card and no repeated model name. Working state uses the subtle animated inline dots, stopped under `prefers-reduced-motion`.
+- Coarse pointers keep 44 px compact controls and 16 px inputs.
+
 ## References Measured (2026-12-28)
 - `openbot-hub/openbot` `packages/brand/src/tokens.css`: canvas `#141414` / `#1a1a1a`, surface `#212121`, raised `#242424`, borders `rgba(255,255,255,.035)`/`.045`, action `#f0f0f0` ink `#141414`, text `#ffffff`/`#dcdcdc`/`#979797`.
 - `shadcn-ui/ui` `apps/v4/app/globals.css`: token-only palette, radius scale, `--muted-foreground` for metadata, single `--primary`/`--primary-foreground` pair.
