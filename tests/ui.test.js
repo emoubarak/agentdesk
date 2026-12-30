@@ -1674,6 +1674,20 @@ test("Chat: a cited HTML page previews as the rendered page, not its source", as
   assert.strictEqual(p.d.querySelector("#fBody pre"), null, "no source code block");
   assert.ok(!p.calls.some(c => c.path.startsWith("/api/term/file")), "no fetch of the page source");
   assert.match(p.d.querySelector("#fOpen").getAttribute("href"), /^\/api\/term\/page\//, "Open in a new tab loads the page too");
+  // Full screen toggle from the header button and the F shortcut, restored when the dialog closes
+  const fsBtn = p.d.querySelector("#fFs");
+  assert.ok(fsBtn.querySelector("svg.i"), "the full screen button carries an icon");
+  fsBtn.click(); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").classList.contains("fs"), "the preview expands to full screen");
+  assert.strictEqual(fsBtn.getAttribute("aria-pressed"), "true");
+  assert.match(fsBtn.getAttribute("title"), /Exit full screen/);
+  fsBtn.click(); await p.settle();
+  assert.ok(!p.d.querySelector("#fDlg").classList.contains("fs"), "a second click leaves full screen");
+  p.d.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "f", bubbles: true })); await p.settle();
+  assert.ok(p.d.querySelector("#fDlg").classList.contains("fs"), "F enters full screen");
+  p.d.querySelector("#fDlg").close();
+  assert.ok(!p.d.querySelector("#fDlg").classList.contains("fs"), "closing the preview leaves full screen");
+  assert.strictEqual(fsBtn.getAttribute("aria-pressed"), "false");
   assert.deepStrictEqual(p.errors, []);
 });
 
