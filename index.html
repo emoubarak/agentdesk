@@ -1512,7 +1512,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 
 <dialog id="iDlg">
   <form method="dialog" id="iForm">
-    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">Assign to Browsie</button><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button></span></div>
+    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button></span></div>
     <div id="iRepoBox"><label for="iRepo">Project</label><div class="pick block" id="iRepo" data-pick="iRepo" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
     <label for="iTitle">Title</label><input id="iTitle" required autocomplete="off">
     <div class="lbh"><label for="iBody">Description</label><div class="seg" id="iMode"><button type="button" data-md="edit" class="on">Write</button><button type="button" data-md="prev">Preview</button></div></div>
@@ -1524,6 +1524,18 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
       <div><label for="iDue">Due date</label><input type="date" id="iDue"></div>
     </div>
     <p class="hint" id="iAutHint"></p>
+    <div id="iLblBox"><label for="iLblIn">Labels</label><div class="lbls" id="iLbls"></div></div>
+    <div id="iCmtBox"><label>Comments <small class="hint" id="iCmtN"></small></label><div class="cmts" id="iCmts"></div>
+      <textarea id="iCmt" placeholder="Add a comment (posted on GitHub)"></textarea><div style="text-align:right;margin-top:6px"><button type="button" id="iCmtB">Comment</button></div></div>
+    <div class="row">
+      <span id="iCloseBox"><button type="button" id="iDone" class="ghost">Close as done</button><button type="button" id="iDrop" class="ghost danger">Close as abandoned</button><button type="button" id="iDel" class="ghost danger">Delete</button></span>
+      <span><a id="iLink" class="btn" target="_blank" rel="noopener">View on GitHub</a><button type="button" id="iCancel">Cancel</button><button class="pri" id="iSave">Save</button></span>
+    </div>
+  </form>
+</dialog>
+
+<div id="iAgentsLegacy" hidden>
+  <button type="button" id="iAgents" class="ghost"></button>
     <div id="iAgentsBox" class="jvbox" hidden><div class="jvst" id="iAgentsSt" aria-live="polite"></div><div id="iAgentsForm" hidden>
       <div class="three">
         <div><label for="jProf">Browsie profile</label><div class="pick block" id="jProf" data-pick="jProf" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
@@ -1542,15 +1554,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
       <p class="hint">The issue description is used as the instructions. Browsie stops before any final click (Publish, Send): you approve from Telegram or with “Take over”. To limit the sites visited, add a line <code>**Sites:** linkedin.com</code>.</p>
       <div style="text-align:right;margin-top:8px"><button type="button" id="jCancel" class="ghost">Cancel</button> <button type="button" class="pri" id="jSend">Send to Browsie</button></div>
     </div></div>
-    <div id="iLblBox"><label for="iLblIn">Labels</label><div class="lbls" id="iLbls"></div></div>
-    <div id="iCmtBox"><label>Comments <small class="hint" id="iCmtN"></small></label><div class="cmts" id="iCmts"></div>
-      <textarea id="iCmt" placeholder="Add a comment (posted on GitHub)"></textarea><div style="text-align:right;margin-top:6px"><button type="button" id="iCmtB">Comment</button></div></div>
-    <div class="row">
-      <span id="iCloseBox"><button type="button" id="iDone" class="ghost">Close as done</button><button type="button" id="iDrop" class="ghost danger">Close as abandoned</button><button type="button" id="iDel" class="ghost danger">Delete</button></span>
-      <span><a id="iLink" class="btn" target="_blank" rel="noopener">View on GitHub</a><button type="button" id="iCancel">Cancel</button><button class="pri" id="iSave">Save</button></span>
-    </div>
-  </form>
-</dialog>
+</div>
 
 <dialog id="eDlg">
   <form method="dialog" id="evForm">
@@ -2586,7 +2590,7 @@ function agentsTag(i,repo){const l=jlink(repo,i.n);if(!l)return"";
   return l.url?`<a class="tag jv ${p}" href="${esc(l.url)}" target="_blank" rel="noopener" title="${tip}. Opens the task in Browsie.">${txt}</a>`:`<span class="tag jv ${p}" title="${tip}">${txt}</span>`}
 function agentsBox(full){if(!jv.instances.length)return"";const ok=agentsOK(),v=projAgents(full);
   const n=Object.entries(jv.links).filter(([k,l])=>k.startsWith(full+"#")&&!l.ended).length;
-  return `<div class="box" id="agentsbox"><h3>Browsie${n?` <small class="pill" title="Issues assigned to Browsie right now">${n}</small>`:""}</h3>
+  return `<div class="box" id="agentsbox" hidden><h3>Browsie${n?` <small class="pill" title="Issues assigned to Browsie right now">${n}</small>`:""}</h3>
     ${ok.length?`<label class="hint" style="display:block;margin:0 0 6px">Default profile</label>
     ${pkHTML([{v:"",l:"Choose per issue"},...profOpts(v)],v,{id:"agentsProj",cls:"block",title:"Default Browsie profile for this project's issues",label:"Default Browsie profile for this project's issues",cb:val=>{const f=cur.slice(2);if(val)db.ui.agents[f]=val;else delete db.ui.agents[f];save();toast(val?`Default Browsie profile: ${val.split(":")[1]}.`:"No default Browsie profile for this project.");render()}})}
     <p class="hint" style="margin:8px 0 0">Used when an issue is assigned to Browsie.</p>`
@@ -2600,7 +2604,7 @@ function agentsSt(){const st=$("#iAgentsSt"),l=editI&&jlink(editI.repo,editI.n);
       ${l.question&&p==="human"?`<div class="hint">Browsie asks: ${esc(l.question)}</div>`:""}
       <div class="acts">${p==="human"&&l.takeover?`<a class="btn pri" href="${esc(l.takeover)}" target="_blank" rel="noopener">Take over ${si("ext")}</a>`:""}${l.url?`<a class="btn ghost" href="${esc(l.url)}" target="_blank" rel="noopener">View in Browsie ${si("ext")}</a>`:""}
       ${l.kind==="schedule"&&!l.ended?`<button type="button" class="ghost danger" id="jStop">Stop the schedule</button>`:""}</div>`}
-  $("#iAgentsBox").hidden=!l&&$("#iAgentsForm").hidden;$("#iAgents").innerHTML=si("globe")+(l&&!l.ended?"Assign to Browsie again":"Assign to Browsie");
+  $("#iAgentsBox").hidden=!l&&$("#iAgentsForm").hidden;
 }
 const DOW=[["1","Monday"],["2","Tuesday"],["3","Wednesday"],["4","Thursday"],["5","Friday"],["6","Saturday"],["0","Sunday"]];
 function agentsEngines(){const st=PK.get("jEng"),has=!!(st&&st.opts&&st.opts.length),o=jv.instances.find(x=>x.key===$("#jProf").value.split(":")[0])||agentsOK()[0];
@@ -2700,7 +2704,7 @@ $("#eDel").onclick=()=>{const b=$("#eDel");if(!b.dataset.armed){b.dataset.armed=
   $("#eDlg").close();evSend("DELETE",{href:editEv.href,etag:editEv.etag},"Event deleted.")};
 function shiftEvent(e,n){
   if(e.rt)return toast("An automation's schedule is changed in Routines.");
-  if(e.jv){if(e.jvRec)return toast("To change a recurring Browsie run, assign the issue to Browsie again.");return setDue(e.tk.repo,e.tk.n,addDay(ymd(new Date(e.start)),n))}
+  if(e.jv){if(e.jvRec)return toast("To change a recurring Browsie run, edit it in Browsie.");return setDue(e.tk.repo,e.tk.n,addDay(ymd(new Date(e.start)),n))}
   if(e.tk)return setDue(e.tk.repo,e.tk.n,addDay(e.start,n));
   const mv=v=>{if(!v)return v;if(v.length===10)return addDay(v,n);const d=new Date(v);d.setDate(d.getDate()+n);return d.toISOString()};
   evSend("POST",{href:e.href,etag:e.etag,rec:e.rec,recId:e.recId,calId:e.calId,title:e.title,repo:e.repo||"",where:e.where,note:e.note,allDay:e.allDay,start:mv(e.start),end:mv(e.end)},"Event moved.");
