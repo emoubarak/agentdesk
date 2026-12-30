@@ -11,6 +11,7 @@ SOCK = os.environ.get("DASH_TMUX") or "agentdesk"
 CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tmux.conf")
 TERMBIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "termbin")
 STATE = config.path("DASH_TERM_STATE", "term")
+TERM_IMG = config.path("DASH_TERM_IMG", "term-images")
 TID = re.compile(r"^t[0-9a-f]{8}$")
 LOCAL_HOME = os.path.realpath(os.path.expanduser("~"))
 # optional second machine, off unless DASH_REMOTE_HOST is set
@@ -785,6 +786,203 @@ def _out_fr(t):
     return t
 
 
+_ATT_MIME = {
+    "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/webp": "webp", "image/gif": "gif",
+    "image/avif": "avif", "image/bmp": "bmp",
+    "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
+    "audio/mpeg": "mp3", "audio/wav": "wav", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/flac": "flac", "audio/aac": "aac",
+    "application/pdf": "pdf", "text/markdown": "md", "text/plain": "txt", "text/csv": "csv",
+    "text/tab-separated-values": "tsv", "application/json": "json", "text/html": "html",
+    "application/xhtml+xml": "xhtml", "text/xml": "xml", "application/xml": "xml",
+    "application/zip": "zip", "application/gzip": "gz", "application/x-tar": "tar",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+    "application/vnd.oasis.opendocument.text": "odt",
+    "application/vnd.oasis.opendocument.spreadsheet": "ods",
+    "application/vnd.oasis.opendocument.presentation": "odp",
+}
+_ATT_FIXED = set(_ATT_MIME.values()) - {"txt", "md", "csv", "tsv", "json", "html", "xhtml", "xml"}
+
+
+def _att_extension(mime, name, data, fallback=""):
+    m = str(mime or "").split(";", 1)[0].strip().lower()
+    me = _ATT_MIME.get(m, "")
+    base = os.path.basename(str(name or "").replace("\\", "/"))
+    ne = base.rsplit(".", 1)[-1].lower() if "." in base else ""
+    if ne and (ne in MEDIA or ne in DOCS):
+        if me in _ATT_FIXED:
+            return me
+        return ne
+    if me:
+        return me
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    if data.startswith(b"%PDF"):
+        return "pdf"
+    if fallback == "image":
+        return "png"
+    return ""
+
+
+def _att_bytes(s):
+    """Decoded bytes and MIME type of a base64 string or data: URL; (\"\", b\"\") when invalid."""
+    s = str(s or "").strip()
+    if s.startswith("data:"):
+        m = re.match(r"^data:([^,]*),(.*)$", s, re.S)
+        if not m:
+            return "", b""
+        meta, body = m.group(1), m.group(2)
+        mime = meta.split(";", 1)[0].strip().lower()
+        if ";base64" in meta.lower():
+            raw = re.sub(r"\s+", "", body)
+            try:
+                return mime, base64.b64decode(raw + "=" * (-len(raw) % 4), validate=False)
+            except Exception:
+                return "", b""
+        return mime, urllib.parse.unquote_to_bytes(body)
+    raw = re.sub(r"\s+", "", s)
+    if not raw or len(raw) > 64 * 1024 * 1024:
+        return "", b""
+    try:
+        return "", base64.b64decode(raw + "=" * (-len(raw) % 4), validate=False)
+    except Exception:
+        try:
+            return "", base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
+        except Exception:
+            return "", b""
+
+
+def _save_attachment(data, mime="", name="", fallback=""):
+    """Save an embedded input attachment in TERM_IMG; return its local path (existing copy reused) or \"\"."""
+    if not data or len(data) > 64 * 1024 * 1024:
+        return ""
+    ext = _att_extension(mime, name, data, fallback)
+    if not ext or (ext not in MEDIA and ext not in DOCS):
+        return ""
+    digest = hashlib.sha1(data).hexdigest()
+    base = os.path.basename(str(name or "").replace("\\", "/")).strip()
+    stem = base.rsplit(".", 1)[0] if "." in base and not base.startswith(".") else base
+    stem = re.sub(r"[^A-Za-z0-9._ -]+", "-", stem).strip(" .-")[:60]
+    if not stem:
+        stem = "image" if ext in ("png", "jpg", "jpeg", "webp", "gif", "avif", "bmp") else "file"
+    try:
+        os.makedirs(TERM_IMG, exist_ok=True)
+    except OSError:
+        return ""
+    for i in range(16):
+        tag = f"{int(digest[:4], 16) ^ i:04x}"
+        p = os.path.join(TERM_IMG, f"19700101-000000-{tag}-{stem}.{ext}")
+        tmp = ""
+        try:
+            if os.path.isfile(p):
+                if os.path.getsize(p) == len(data):
+                    try:
+                        with open(p, "rb") as f:
+                            if f.read() == data:
+                                return p
+                    except OSError:
+                        pass
+                continue
+            tmp = p + f".{os.getpid()}-{secrets.token_hex(3)}.tmp"
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, p)
+            return p
+        except OSError:
+            if tmp:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+            return ""
+    return ""
+
+
+def _attachment_ref(obj):
+    """Local path of an embedded input attachment (image, audio, video or document), else \"\"."""
+    if not isinstance(obj, dict):
+        return ""
+    src = obj.get("source") if isinstance(obj.get("source"), dict) else {}
+    name = ""
+    for holder in (obj, src):
+        for k in ("name", "filename", "fileName", "title"):
+            v = holder.get(k)
+            if isinstance(v, str) and v.strip():
+                name = v.strip()
+                break
+        if name:
+            break
+    mime = ""
+    for holder in (obj, src):
+        for k in ("mimeType", "mime_type", "mime", "media_type", "mediaType", "contentType", "content_type"):
+            v = holder.get(k)
+            if isinstance(v, str) and "/" in v:
+                mime = v.strip()
+                break
+        if mime:
+            break
+    if not mime:
+        for holder in (obj, src):
+            v = holder.get("type")
+            if isinstance(v, str) and "/" in v and " " not in v:
+                mime = v.strip()
+                break
+    typ = str(obj.get("type") or src.get("type") or "")
+    fallback = "image" if typ == "image" else ""
+    for k in ("path", "filePath", "file_path"):
+        v = obj.get(k)
+        if isinstance(v, str) and v.strip().startswith(("/", "~/")):
+            v = v.strip()
+            return os.path.expanduser(v) if v.startswith("~/") else v
+    for v in (src.get("uri"), obj.get("uri"), src.get("url"), obj.get("url")):
+        if not isinstance(v, str) or not v.strip():
+            continue
+        v = v.strip()
+        if v.startswith("data:"):
+            m, data = _att_bytes(v)
+            if data:
+                p = _save_attachment(data, m or mime, name, fallback)
+                if p:
+                    return p
+        elif v.startswith("file://"):
+            try:
+                p = urllib.parse.unquote(urllib.parse.urlparse(v).path)
+            except Exception:
+                p = ""
+            if p.startswith(("/", "~/")):
+                return os.path.expanduser(p) if p.startswith("~/") else p
+        elif v.startswith(("/", "~/")):
+            return os.path.expanduser(v) if v.startswith("~/") else v
+    if src.get("type") == "text" and isinstance(src.get("data"), str) and src["data"].strip():
+        p = _save_attachment(src["data"].encode("utf-8"), mime or "text/plain", name, fallback)
+        if p:
+            return p
+    for holder in (src, obj):
+        for k in ("data", "base64"):
+            v = holder.get(k)
+            if not isinstance(v, str) or not v.strip():
+                continue
+            m, data = _att_bytes(v)
+            if data:
+                p = _save_attachment(data, m or mime, name, fallback)
+                if p:
+                    return p
+    return ""
+
+
+def _item_images(item, images):
+    if images:
+        item["images"] = list(dict.fromkeys(images))
+    return item
+
+
 def _items(o, n):
     """Displayable items of one transcript line."""
     if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
@@ -793,10 +991,15 @@ def _items(o, n):
     a = o.get("attachment") if typ == "attachment" else None
     if isinstance(a, dict) and a.get("type") == "queued_command" and a.get("prompt"):
         p = a["prompt"]
+        imgs = []
         if isinstance(p, list):
+            imgs = [_attachment_ref(x) for x in p if isinstance(x, dict) and x.get("type") in ("image", "document")]
+            imgs = [x for x in imgs if x]
             p = "\n".join(str(x.get("text", "")) for x in p if isinstance(x, dict) and x.get("type") == "text")
         role, t = _user_text(str(p))
-        return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t else []
+        if not t and not imgs:
+            return []
+        return [_item_images({"id": uid, "role": role, "text": _cut(t, 60000)}, imgs)]
     if typ == "system" and o.get("subtype") == "local_command" and isinstance(o.get("content"), str):
         role, t = _user_text(o["content"])
         return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t and role != "user" else []
@@ -808,7 +1011,7 @@ def _items(o, n):
         return []
     c = (o.get("message") or {}).get("content")
     blocks = [{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []
-    out = []
+    out, atts, u_item = [], [], None
     for j, b in enumerate(blocks):
         if not isinstance(b, dict):
             continue
@@ -816,11 +1019,18 @@ def _items(o, n):
         if bt == "text" and str(b.get("text", "")).strip():
             role, t = _user_text(str(b["text"])) if typ == "user" else ("assistant", str(b["text"]).strip())
             if t:
-                out.append({"id": bid, "role": role, "text": _cut(t, 60000)})
+                item = {"id": bid, "role": role, "text": _cut(t, 60000)}
+                out.append(item)
+                if typ == "user" and role == "user" and u_item is None:
+                    u_item = item
         elif bt == "thinking" and typ == "assistant" and str(b.get("thinking", "")).strip():
             out.append({"id": bid, "role": "thinking", "text": _cut(str(b["thinking"]).strip(), 20000)})
-        elif bt == "image":
-            out.append({"id": bid, "role": "user", "text": "[image]"})
+        elif bt in ("image", "document"):
+            ref = _attachment_ref(b) if typ == "user" else ""
+            if ref:
+                atts.append(ref)
+            elif bt == "image":
+                out.append({"id": bid, "role": "user", "text": "[image]"})
         elif bt == "tool_use":
             i = b.get("input") if isinstance(b.get("input"), dict) else {}
             out.append({"id": bid, "role": "tool", "tool": str(b.get("id", "")), "name": str(b.get("name", "")),
@@ -841,6 +1051,11 @@ def _items(o, n):
                 r = "\n".join(x.get("text", "") if x.get("type") == "text" else "[image]" for x in r if isinstance(x, dict))
             out.append({"id": bid, "role": "result", "tool": str(b.get("tool_use_id", "")), "text": _cut(_ANSI.sub("", str(r or "")), 6000),
                         "error": bool(b.get("is_error"))})
+    if atts:
+        if u_item is None:
+            u_item = {"id": f"{uid}.att", "role": "user", "text": ""}
+            out.append(u_item)
+        _item_images(u_item, [*u_item.get("images", []), *atts])
     return out
 
 
@@ -896,17 +1111,29 @@ def _pi_items(o, n):
                 {"id": uid + ".r", "role": "result", "tool": uid, "text": _cut(_ANSI.sub("", str(m.get("output", ""))), 6000), "error": bool(m.get("exitCode"))}]
     if role not in ("user", "assistant"):
         return []
-    out = []
+    out, atts, u_item = [], [], None
     for j, b in enumerate([{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []):
         bt, bid = b.get("type") if isinstance(b, dict) else "", f"{uid}.{j}"
         if bt == "text" and str(b.get("text", "")).strip():
-            out.append({"id": bid, "role": role, "text": _cut(str(b["text"]).strip(), 60000)})
+            item = {"id": bid, "role": role, "text": _cut(str(b["text"]).strip(), 60000)}
+            out.append(item)
+            if role == "user" and u_item is None:
+                u_item = item
         elif bt == "thinking" and str(b.get("thinking", "")).strip():
             out.append({"id": bid, "role": "thinking", "text": _cut(str(b["thinking"]).strip(), 20000), "fold": True})
         elif bt == "image":
-            out.append({"id": bid, "role": role, "text": "[image]"})
+            ref = _attachment_ref(b) if role == "user" and isinstance(b, dict) else ""
+            if ref:
+                atts.append(ref)
+            else:
+                out.append({"id": bid, "role": role, "text": "[image]"})
         elif bt == "toolCall":
             out.append(_tool_item(bid, b.get("id"), b.get("name"), b.get("arguments")))
+    if atts:
+        if u_item is None:
+            u_item = {"id": f"{uid}.att", "role": "user", "text": ""}
+            out.append(u_item)
+        _item_images(u_item, [*u_item.get("images", []), *atts])
     if role == "assistant" and m.get("stopReason") == "aborted":
         out.append({"id": uid + ".x", "role": "system", "text": "Interrupted"})
     elif role == "assistant" and m.get("stopReason") == "error":
@@ -993,7 +1220,8 @@ def _agy_items(o, n):
     if typ == "USER_INPUT":
         m = re.search(r"<USER_REQUEST>\n?(.*?)\n?</USER_REQUEST>", text, re.S)
         media = [x for x in o.get("media") or [] if isinstance(x, dict)]
-        imgs = [str(x["uri"]) for x in media if str(x.get("uri") or "").startswith("/")]
+        imgs = [_attachment_ref(x) for x in media]
+        imgs = [x for x in imgs if x]
         text = ((m.group(1) if m else text).strip() + "\n[image]" * (len(media) - len(imgs))).strip()
         if not text and not imgs:
             return []
@@ -1247,9 +1475,14 @@ def _oc_items(mid, typ, d, parts, closed):
     """Items of an opencode message. closed: nothing will be added; otherwise only its finished parts."""
     t = d.get("text")
     if typ == "user":
-        n = sum(1 for f in d.get("files") or [] if isinstance(f, dict))
+        files = [f for f in d.get("files") or [] if isinstance(f, dict)]
+        imgs = [_attachment_ref(f) for f in files]
+        imgs = [x for x in imgs if x]
+        n = len(files) - len(imgs)
         tx = (str(t or "").strip() + ("\n[image]" * n if n else "")).strip()
-        return [{"id": mid, "role": "user", "text": _cut(tx, 60000)}] if tx else []
+        if not tx and not imgs:
+            return []
+        return [_item_images({"id": mid, "role": "user", "text": _cut(tx, 60000)}, imgs)]
     if typ == "idle":
         return [{"id": mid, "role": "system", "text": "Interrupted"}] if d.get("outcome") == "interrupted" else []
     if typ == "compaction":
@@ -1465,6 +1698,16 @@ def _chat_broad(d):
     return n in broad
 
 
+def _saved_attachment(raw):
+    """Real path of a file saved under TERM_IMG (an attachment uploaded or extracted for the Chat view), else \"\"."""
+    try:
+        p = os.path.realpath(raw)
+        root = os.path.realpath(TERM_IMG)
+    except (OSError, ValueError):
+        return ""
+    return p if os.path.dirname(p) == root and os.path.isfile(p) else ""
+
+
 def _chat_file(tid, p, dirs, table):
     host = host_of(tid)
     raw = str(p or "").strip()
@@ -1475,6 +1718,10 @@ def _chat_file(tid, p, dirs, table):
     ct = table.get(raw.rsplit(".", 1)[-1].lower()) if "." in raw else None
     if not ct or "\0" in raw or len(raw) > 1024:
         return None
+    if os.path.isabs(raw):
+        saved = _saved_attachment(raw)
+        if saved:
+            return saved, ct
     bases = []
     if os.path.isabs(raw):
         if host == REMOTE_ID:
