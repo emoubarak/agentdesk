@@ -724,6 +724,11 @@ body.side-off main.tmall{padding:0}
 .cm.u{display:flex;justify-content:flex-end;margin-top:6px}.cm.u:first-child{margin-top:0}
 .cm.u .bub{background:var(--th-bub);color:var(--th-bub-fg);border-radius:20px 20px 6px 20px;padding:10px 16px;max-width:min(80%,560px);white-space:pre-wrap}
 .cm.u.pend .bub{opacity:.5}
+.cm.cross{background:var(--th-tint);box-shadow:inset 0 0 0 1px var(--th-line2);border-left:3px solid var(--accent);border-radius:var(--r-m);padding:10px 14px}
+.cm.cross .crhead{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:4px;font-size:12px;color:var(--th-mut)}
+.cm.cross .crlabel{font-size:11px;font-weight:500;letter-spacing:.03em;text-transform:uppercase}
+.cm.cross .crhead b{font-weight:600;color:var(--th-fg)}
+.cm.cross .crbody{white-space:pre-wrap;color:var(--th-fg2)}
 .cm.s{text-align:center;font-size:12px;color:var(--th-faint)}
 .cm.s span{display:inline-block;max-width:100%;padding:2px 10px;border-radius:99px;background:var(--th-tint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .cm.a{position:relative}.cm.a>:first-child{margin-top:0}.cm.a>:last-child{margin-bottom:0}
@@ -3392,6 +3397,17 @@ function userFiles(t,imgs,id){
   text=text.replace(/\[Image #?\d+\] ?/g,()=>{markers++;return""}).replace(/(^|\n)\[image\](?=\n|$)/g,(m,a)=>{markers++;return a}).replace(/[ \t]{2,}/g," ").replace(/[ \t]+([.,;:!?])/g,"$1").trim();
   const seen=new Set();return {text,paths:paths.filter(p=>{const k=canonP(p);if(seen.has(k))return false;seen.add(k);return true}),markers};
 }
+function chatCross(t){
+  const re=/<cross-session-message\b([^>]*)>([\s\S]*?)<\/cross-session-message>/gi;
+  let out="",m;
+  while((m=re.exec(String(t||"")))){
+    const nm=/from-name\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(m[1]||"");
+    const name=((nm&&(nm[1]??nm[2]))||"").trim()||"Another session";
+    const body=m[2].replace(/^\r?\n/,"").replace(/\r?\n$/,"").trim();
+    out+=`<div class="cm cross"><div class="crhead"><span class="crlabel">Message from another session</span><b>${esc(name)}</b></div><div class="crbody">${esc(body)}</div></div>`;
+  }
+  return out;
+}
 function chatU(t,id,imgs){
   const {text,paths,markers}=userFiles(t,imgs,id);
   const list=id?paths:[];
@@ -4032,7 +4048,7 @@ function chatRender(c,items){
       r.innerHTML=`<summary>${si(ic)}<span class="acv">${esc(verb)}</span><span class="acg">${esc(actTarget(it))}</span><i class="tst run"></i></summary><div class="tb">${chatTool(it)}</div>`;
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
-    if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
+    if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=chatCross(it.text)||`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
     else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),fl=folderPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,[],c.docs,fl):raw;
       h=`<div class="cm a">${chatMd(src,dirs).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}</div>`}
     else if(it.role==="thinking")h=`<div class="cm th"><div class="thl">Thinking</div>${chatMd(it.text)}</div>`;
