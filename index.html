@@ -1346,6 +1346,9 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 .fcard.k-archive .fic,.fdialog .fic.k-archive{color:var(--violet)}
 .cm.a .cfile{cursor:pointer}
 .cm.a .cfile:hover{filter:brightness(1.15)}
+.cm.a .cfile.cimg{display:inline-block;max-width:100%;padding:0;background:none;vertical-align:top}
+.cm.a .cfile.cimg img{display:block;max-width:100%;max-height:min(60vh,520px);border-radius:var(--r-m);border:1px solid var(--th-line2)}
+.cm.a .cfile.cimg:hover{filter:none}
 .act .fp[data-fp]{cursor:pointer;text-decoration:underline;text-decoration-color:var(--th-line2);text-underline-offset:2px}
 .fdialog{border:1px solid var(--line2);border-radius:16px;background:var(--card);color:var(--text);width:min(980px,95vw);height:min(88vh,900px);max-height:92vh;padding:0;box-shadow:var(--sh3);overflow:hidden}
 .fdialog[open]{display:flex;flex-direction:column}
@@ -3071,21 +3074,27 @@ function tviewSeg(id){const s=TS.find(x=>x.id===id);if(!s?.chat)return "";const 
   return `<div class="tview" role="group" aria-label="Terminal view"><button type="button" data-tview="term" aria-pressed="${!c}" aria-label="Terminal" title="The terminal">${si("term")}</button><button type="button" data-tview="chat" aria-pressed="${c}" aria-label="Chat" title="The conversation as messages, like a chat">${si("chat")}</button></div>`}
 let mdP=null,mdHook=false;
 function mdInit(){if(mdHook||!window.DOMPurify)return;mdHook=true;
-  DOMPurify.addHook("beforeSanitizeAttributes",n=>{if(n.tagName==="A"){const h=n.getAttribute("href")||"";
+  DOMPurify.addHook("beforeSanitizeAttributes",n=>{
+    if(n.tagName==="IMG"){const u=n.getAttribute("src")||"";if(/^file:\/\//i.test(u))n.setAttribute("src",u.replace(/^file:\/\//i,""))}// file: is refused below, the path is not
+    if(n.tagName==="A"){const h=n.getAttribute("href")||"";
     if(/^file:\/\//i.test(h)){let p=h.replace(/^file:\/\//i,"");try{p=decodeURIComponent(p)}catch{}
       p=home(p).replace(/#L(\d+(?:-L?\d+)?)$/i,(_,r)=>":"+r.replace(/L/gi,""));n.setAttribute("data-cfile",p);n.removeAttribute("href")}}});
   DOMPurify.addHook("afterSanitizeAttributes",n=>{if(n.tagName==="A"&&n.getAttribute("href")){n.setAttribute("target","_blank");n.setAttribute("rel","noopener noreferrer")}})}
 function loadMd(){if(window.marked&&window.DOMPurify){mdInit();return Promise.resolve()}return mdP||=Promise.all(["/vendor/marked/marked.umd.js","/vendor/dompurify/purify.min.js"].map(u=>new Promise((ok,ko)=>{
   const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>{mdP=null;ko(new Error("The formatting library failed to load."))};document.head.append(s)}))).then(mdInit)}
-function chatMd(t,dirs=[]){if(!window.marked||!window.DOMPurify)return `<p>${esc(t).replace(/\n/g,"<br>")}</p>`;mdInit();
+function chatMd(t,dirs=[],id=""){if(!window.marked||!window.DOMPurify)return `<p>${esc(t).replace(/\n/g,"<br>")}</p>`;mdInit();
   const d=document.createElement("div");d.innerHTML=DOMPurify.sanitize(marked.parse(t,{gfm:true,breaks:true}),{FORBID_TAGS:["style","form","input"],ADD_ATTR:["data-cfile"]});
   const chip=(p,fold=false)=>{const bare=p.replace(/:\d+(?:-\d+)?$/,""),k=fold?"folder":fKind(bare),s=document.createElement("span");
     s.className="cfile k-"+k;s.title=p;s.dataset.cfile=p;s.dataset.kind=k;if(fold)s.dataset.cfolder=p;else if(dirs&&dirs.length)s.dataset.d=J(dirs);s.innerHTML=si(fIcon(k));const n=document.createElement("span");n.className="cfn";n.textContent=fold?(bare.split("/").pop()||bare):fBase(bare);s.append(n);return s};
   d.querySelectorAll("a[data-cfile]").forEach(a=>{const p0=a.dataset.cfile,fold=/\/$/.test(p0),p=fold?p0.replace(/\/+$/,""):p0;a.replaceWith(chip(p,fold))});
+  const shown=new Set();// ![](path) shows the picture itself, once per message; a cited path stays a chip
   d.querySelectorAll("img").forEach(im=>{const raw=im.getAttribute("src")||"";
     if(!raw||/^(?:https?:|data:)/i.test(raw)){im.remove();return}
     let p=raw.replace(/^file:\/\//i,"");try{p=decodeURIComponent(p)}catch{}
-    if(!p){im.remove();return}im.replaceWith(chip(p))});
+    if(!p){im.remove();return}
+    const s=chip(p),key=canonP(p);if(id&&s.dataset.kind==="image"&&!shown.has(key)){shown.add(key);s.classList.add("cimg");
+      const i=document.createElement("img");i.src=fURL(id,p,dirs);i.alt=im.getAttribute("alt")||fBase(p);i.loading="lazy";s.replaceChildren(i)}
+    im.replaceWith(s)});
   d.querySelectorAll("p").forEach(p=>{if(!p.children.length&&!p.textContent.trim())p.remove()});
   return d.innerHTML}
 const ACT={Bash:["term","Command","cmd"],Read:["code","Read","read"],Edit:["code","Edit","edit"],MultiEdit:["code","Edit","edit"],
@@ -3912,7 +3921,7 @@ const imgHov=(()=>{
       img.onload=reveal;img.onerror=()=>{if(my===req)hide()};
       if(img.getAttribute("src")===u&&img.complete&&img.naturalWidth)reveal();else img.src=u;
     }};
-  document.addEventListener("mouseover",e=>{const c=e.target.closest?.(".cfile.k-image,.cfile.k-video");if(!c){if(chip&&!e.target.closest?.(".cfile.k-image,.cfile.k-video"))hide();return}
+  document.addEventListener("mouseover",e=>{const c=e.target.closest?.(".cfile.k-image:not(.cimg),.cfile.k-video");if(!c){if(chip&&!e.target.closest?.(".cfile.k-image:not(.cimg),.cfile.k-video"))hide();return}
     if(c===chip)return;if(window.matchMedia&&!matchMedia("(hover:hover)").matches)return;
     const fast=el&&!el.hidden;clearTimeout(tm);chip=c;highlight(c);tm=setTimeout(()=>show(c),fast?0:120)});
   document.addEventListener("mouseout",e=>{if(!chip)return;const rel=e.relatedTarget;if(!rel||!chip.contains(rel))hide()});
@@ -4080,7 +4089,9 @@ function linkDocs(t,skip=[],reg=null,folders=[]){
 }
 function mediaDrop(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a")&&!x.dataset.fin)x.querySelectorAll(":scope>.cmed,:scope>.cfolder").forEach(e=>e.remove())}
 function turnEnd(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a"))x.dataset.fin="1"}
-document.addEventListener("error",e=>{const f=e.target?.closest?.(".cmed .mf, .bimgs a");if(!f)return;const b=f.parentElement;
+document.addEventListener("error",e=>{const ci=e.target?.closest?.(".cfile.cimg");// a picture that cannot be read goes back to a chip with its name
+  if(ci){ci.classList.remove("cimg");ci.innerHTML=si(fIcon("image"))+`<span class="cfn">${esc(fBase(ci.title))}</span>`;return}
+  const f=e.target?.closest?.(".cmed .mf, .bimgs a");if(!f)return;const b=f.parentElement;
   if(b?.classList.contains("cmed")&&f.dataset.kind==="video"){
     const st=fStem(f.dataset.p||"");
     [...b.querySelectorAll(":scope>figure.mf.sheet-x")].filter(s=>s.dataset.sheetFor===st).forEach(s=>{s.classList.remove("sheet-x");delete s.dataset.sheetFor;const im=s.querySelector("img[data-src]");if(im){im.src=im.dataset.src;im.removeAttribute("data-src")}});
@@ -4108,7 +4119,7 @@ function chatRender(c,items){
     let h="",raw="";
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=chatCross(it.text)||`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
     else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),fl=folderPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,[],c.docs,fl):raw;
-      h=`<div class="cm a">${chatMd(src,dirs).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}</div>`}
+      h=`<div class="cm a">${chatMd(src,dirs,c.id).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}</div>`}
     else if(it.role==="thinking")h=`<div class="cm th"><div class="thl">Thinking</div>${chatMd(it.text)}</div>`;
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;
     else if(it.role==="system"){if(it.text.startsWith("/"))c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());

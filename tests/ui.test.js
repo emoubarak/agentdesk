@@ -1480,7 +1480,7 @@ test("Chat: multi-image response shows grid below, clickable image chips and hov
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("Chat: markdown images become inline chips and dotfiles are not media", async () => {
+test("Chat: a markdown image shows, a cited one is an inline chip, and dotfiles are not media", async () => {
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "opencode" }] });
   await p.settle(); await p.settle();
   p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
@@ -1491,10 +1491,29 @@ test("Chat: markdown images become inline chips and dotfiles are not media", asy
   const msg = p.d.querySelector(".tchat .cm.a");
   assert.strictEqual(msg.querySelector(".cmed"), null, "no media deck is appended below the answer");
   const chips = [...msg.querySelectorAll(".cfile.k-image")];
-  assert.deepStrictEqual(chips.slice(0, 2).map(x => [x.textContent, x.getAttribute("title")]), [["planche-p01.jpg", "/home/dev/proj/qa/planche-p01.jpg"], ["p01.png", "qa/p01.png"]]);
+  assert.deepStrictEqual(chips.slice(0, 2).map(x => [x.querySelector("img")?.alt || x.textContent, x.getAttribute("title")]), [["planche", "/home/dev/proj/qa/planche-p01.jpg"], ["p01.png", "qa/p01.png"]]);
   assert.ok(!/\]\(/.test(msg.textContent), "no raw markdown image/link left in the visible text");
   assert.ok(!p.w.eval('mediaScan("file `.env.png`")').length, "dotfiles like .env.png are not matched as media");
   assert.deepStrictEqual([...p.w.eval('mediaScan("file `./other.png` and `../a.mp4`")')], ["./other.png", "../a.mp4"]);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: an embedded image shows as a picture, file:// included, and falls back to a chip", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "claude" }] });
+  await p.settle(); await p.settle();
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/marked/marked.umd.js"), "utf8"));
+  p.w.eval(fs.readFileSync(path.join(ROOT, "vendor/dompurify/purify.min.js"), "utf8"));
+  p.w.__chat = { session: "s1", next: 200, items: [
+    { id: "1", role: "assistant", text: "Phone:\n\n![Card on a phone](file:///home/dev/shots/2-t%C3%A9l.png)\n\n![again](/home/dev/shots/2-tél.png) ![far](https://evil.example/x.png)\n\nSee [2.png](file:///home/dev/shots/2.png)" }] }; // public-ok: fictive test path
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const msg = p.d.querySelector(".tchat .cm.a"), pics = [...msg.querySelectorAll(".cfile.cimg img")];
+  assert.strictEqual(pics.length, 1, "one picture, the same one twice shows once, a remote one never");
+  assert.strictEqual(pics[0].getAttribute("alt"), "Card on a phone");
+  assert.strictEqual(new URL(pics[0].src, "http://x").searchParams.get("p"), "/home/dev/shots/2-tél.png");
+  assert.deepStrictEqual([...msg.querySelectorAll(".cfile:not(.cimg)")].map(x => x.textContent), ["2-tél.png", "2.png"], "a repeat and a cited file stay chips");
+  pics[0].dispatchEvent(new p.w.Event("error"));
+  assert.strictEqual(msg.querySelector(".cimg"), null);
+  assert.strictEqual(msg.querySelector(".cfile").textContent, "2-tél.png", "an unreadable picture leaves its name");
   assert.deepStrictEqual(p.errors, []);
 });
 
