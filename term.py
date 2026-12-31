@@ -477,7 +477,7 @@ def sessions():
             agy_sync(tid, pid)
         elif host == REMOTE_ID:
             agy_sync(tid, "")
-        s = {} if down else read_state(tid)
+        s = {} if down else claude_sync(tid, read_state(tid))
         if host == REMOTE_ID and not down and s.get("state") in ("busy", "wait"):
             info = proc_info(tid)
             if info and not info.get("agent") and time.time() - (s.get("t") or 0) > 15:
@@ -1160,6 +1160,21 @@ def agy_sync(tid, pid=""):
             _agy_write(tid, s, None)
         elif st not in ("busy", "wait") and old and _agy_tail_spin(x["body"]) is not None:
             _agy_write(tid, s, {"state": "busy"})
+
+
+def claude_sync(tid, s):
+    """No Claude hook says that a prompt was answered (PostToolUse only comes when the tool ends): its input box, which
+    a permission prompt or question replaces, is back at the bottom of the screen. Returns the state, "t" unchanged so
+    a later interruption is still seen. Not checked for 3 s: the hook may run before the prompt is drawn."""
+    if s.get("state") != "wait" or s.get("agent") != "Claude" or time.time() - (s.get("t") or 0) <= 3:
+        return s
+    lines = _screen(tid).split("\n")
+    rules = [i for i, l in enumerate(lines) if re.match(r"^─{10,}", l)]
+    if len(rules) < 2 or not lines[rules[-2] + 1].startswith("❯"):
+        return s
+    with _AGY_LOCKED:
+        _agy_write(tid, s, {**s, "state": "busy", "ask": False, "msg": ""})
+        return read_state(tid)
 
 
 def _agy_notify(tid, msg):
