@@ -455,13 +455,14 @@ def reorder(ids):
 
 
 def _list():
-    r = tmux("list-sessions", "-F", "#{session_name}\t#{@repo}\t#{@kind}\t#{session_created}\t#{@made}\t#{pane_pid}\t#{@host}\t#{@show}")
+    r = tmux("list-sessions", "-F", "#{session_name}\t#{@repo}\t#{@kind}\t#{session_created}\t#{@made}\t#{pane_pid}\t#{@host}\t#{@show}\t#{@assign}")
     out = []
     for line in r.stdout.splitlines() if r.returncode == 0 else []:
-        tid, repo, kind, created, made, pid, host, show = (line.split("\t") + [""] * 8)[:8]
+        tid, repo, kind, created, made, pid, host, show, assign = (line.split("\t") + [""] * 9)[:9]
         if TID.match(tid):
             out.append({"id": tid, "repo": repo, "kind": kind if kind in KINDS else "shell",
                         "pid": pid, "host": host if host in GHOSTS else "", **({"show": True} if show == "1" else {}),
+                        **({"assign": assign} if assign else {}),
                         "created": int(made) / 1e9 if made.isdigit() else int(created or 0)})
     return out
 
@@ -527,7 +528,7 @@ def scrub_env(env):
     return env
 
 
-def create(repo, d, kind, env, cmd=None, host=""):
+def create(repo, d, kind, env, cmd=None, host="", assign=""):
     """New tmux session in folder d. With systemd-run --scope the tmux server lives in its own unit and survives a
     dashboard restart. host = remote id: the program runs there, the tmux session stays here."""
     if host and host not in GHOSTS:
@@ -554,6 +555,8 @@ def create(repo, d, kind, env, cmd=None, host=""):
         launch = cmd
     opts = ["set-option", "-t", tid, "@repo", repo, ";", "set-option", "-t", tid, "@kind", kind,
             ";", "set-option", "-t", tid, "@made", str(time.time_ns())]
+    if assign:
+        opts += [";", "set-option", "-t", tid, "@assign", assign]
     if os.environ.get("DASH_SHOW") == "1":
         opts += [";", "set-option", "-t", tid, "@show", "1"]
     if host:
@@ -3019,21 +3022,43 @@ def resumable(d):
     return None
 
 
-def agent_chain():
-    """Ordered agents for a task launched from outside the page (alert repairs): DASH_AGENT_CHAIN, comma separated
-    entries `agy[:<model>[:<thinking>]]`, `opencode[:<provider/model[#thinking]>]` or a bare
-    `<provider/model[#thinking]>` (OpenCode). Unset: Antigravity alone, as before. Returns (kind, model, thinking)."""
+def parse_tiers(chain):
+    """Launchable tiers of a chain string (DASH_AGENT_CHAIN, or the loop coding chain `ui.loop.fix_chain`):
+    comma separated `agy[:<model>[:<effort>]]`, `claude[:<model>[:<effort>]]`,
+    `opencode[:<provider/model>[#<effort>]]` or a bare `<provider/model>[#<effort>]` (OpenCode).
+    `local` entries (loop-only, e.g. the local LLM) are skipped whatever their form (`local:x`, `local/x`),
+    so a chain of locals alone parses to an empty list: callers must fall back, never index blindly.
+    Returns [(harness, model, effort)]."""
     out = []
-    for e in os.environ.get("DASH_AGENT_CHAIN", "").split(","):
+    for e in str(chain or "").split(","):
         e = e.strip()
+        if not e:
+            continue
+        if e.split(":", 1)[0].split("/", 1)[0].lower() == "local":
+            continue
         if e == "agy" or e.startswith("agy:"):
             model, _, effort = e[4:].partition(":")  # agy:<model>[:<thinking>]
             out.append(("agy", model, effort))
+        elif e == "claude" or e.startswith("claude:"):
+            model, _, effort = e[7:].partition(":")  # claude:<model>[:<effort>]
+            out.append(("claude", model, effort))
         elif e == "opencode" or e.startswith("opencode:"):
-            out.append(("opencode", e[len("opencode:"):] or "", ""))
+            model, _, effort = (e[len("opencode:"):] or "").partition("#")
+            out.append(("opencode", model, effort))
         elif "/" in e:  # bare provider/model[#thinking]: an OpenCode entry
-            out.append(("opencode", e, ""))
+            model, _, effort = e.partition("#")
+            out.append(("opencode", model, effort))
     return out
+
+
+# Auto policy when neither the loop coding chain nor DASH_AGENT_CHAIN names a launchable tier.
+DEFAULT_TIERS = (("agy", "", "medium"), ("claude", "sonnet", ""), ("opencode", "", ""), ("claude", "opus", "max"))
+
+
+def agent_chain():
+    """Ordered agents for a task launched from outside the page (alert repairs): parse_tiers(DASH_AGENT_CHAIN).
+    Unset: Antigravity alone, as before. Returns (kind, model, thinking)."""
+    return parse_tiers(os.environ.get("DASH_AGENT_CHAIN", ""))
 
 
 def agy_quota_exhausted():
@@ -3107,7 +3132,7 @@ def agy_task(d, prompt, name="", model="", effort="", auto=False):
             model = model or entry_model
             effort = effort or entry_thinking
             break
-        if opencode_replies(entry_model):
+        if kind == "opencode" and opencode_replies(entry_model):
             return opencode_task(d, prompt, name, entry_model)
     else:
         kind = "agy"

@@ -1191,6 +1191,11 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 .chip svg.i{width:12px;height:12px;color:var(--muted)}
 .rtlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 8px}
 .dbtns{display:flex;gap:6px;flex-wrap:wrap}
+.splitbtn{display:inline-flex;gap:2px}
+.assignbox{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:10px 0}
+.assignbox label{margin:0}
+.assignbox select{background:var(--zone);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:5px 7px;max-width:200px;margin-top:4px}
+.chainrow .cdot.h-claude{background:#c2542b}
 .nav .short{display:none}
 .chev-r{transform:rotate(-90deg)}
 .chev{transition:transform .16s var(--ease)}
@@ -1517,7 +1522,8 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 
 <dialog id="iDlg">
   <form method="dialog" id="iForm">
-    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">Assign to Browsie</button><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button></span></div>
+    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">Assign to Browsie</button><span class="splitbtn" id="iAssignSplit"><button type="button" id="iClaude" class="ghost" title="Assign to an agent with the Auto policy (the loop coding chain; escalates only on CI, review, blocked or failed attempts)">Assign to agent</button><button type="button" id="iClaudePick" class="ghost" aria-haspopup="true" aria-expanded="false" aria-controls="iAssignBox" aria-label="Choose harness, model and effort" title="Choose harness, model and effort">&#9662;</button></span></span></div>
+    <div id="iAssignBox" class="assignbox" hidden><label>Harness<select id="iAsH" aria-label="Harness"></select></label><label>Model<select id="iAsM" aria-label="Model"></select></label><label>Effort<select id="iAsT" aria-label="Reasoning effort"></select></label><button type="button" class="pri" id="iAsGo">Assign</button></div>
     <div id="iRepoBox"><label for="iRepo">Project</label><div class="pick block" id="iRepo" data-pick="iRepo" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
     <label for="iTitle">Title</label><input id="iTitle" required autocomplete="off">
     <div class="lbh"><label for="iBody">Description</label><div class="seg" id="iMode"><button type="button" data-md="edit" class="on">Write</button><button type="button" data-md="prev">Preview</button></div></div>
@@ -1864,7 +1870,7 @@ function md(src){
 }
 
 let inflight=false,pending=false,saveT;const dirtyNotes=new Set();
-function norm(){db.rev??=0;db.ui||={};db.notes||={};const u=db.ui;u.hide||={owners:[],repos:[]};u.hide.owners||=[];u.hide.repos||=[];u.show||=[];u.fold||={};u.view||={};u.afold||={};u.allOpen=!!u.allOpen;u.agents||={};u.repoIcons||={};u.loop||={on:[],off:[],repos:{}};u.loop.on||=[];u.loop.off||=[];u.loop.repos||={};u.loop.fix_chain??="";u.loop.review_first_chain??="";u.loop.review_second_chain??="";u.loop.frontier_daily_limit??=5;u.loop.external_pr_review||="private";
+function norm(){db.rev??=0;db.ui||={};db.notes||={};const u=db.ui;u.hide||={owners:[],repos:[]};u.hide.owners||=[];u.hide.repos||=[];u.show||=[];u.fold||={};u.view||={};u.afold||={};u.allOpen=!!u.allOpen;u.agents||={};u.repoIcons||={};u.loop||={on:[],off:[],repos:{}};u.loop.on||=[];u.loop.off||=[];u.loop.repos||={};u.loop.fix_chain??="";u.loop.review_first_chain??="";u.loop.review_second_chain??="";u.loop.frontier_daily_limit??=5;u.loop.external_pr_review||="private";u.assign||={};u.assignLevels||={};
   for(const k of ["projects","folders","tags","templates","defTpl"])delete db[k]}
 const J=JSON.stringify;
 function mergeList(s=[],l=[],b=[]){const add=l.filter(x=>!b.includes(x)),del=b.filter(x=>!l.includes(x));return [...new Set([...s,...add])].filter(x=>!del.includes(x))}
@@ -2196,8 +2202,9 @@ async function localAct(b,extra){
   b.disabled=true;if(a==="clone")b.style.opacity=.4;
   try{
     if(a==="terminal"||a==="claude"){
-      askNotif();const k=a==="terminal"?"shell":CFG.agent;const r=await tpost("new",{repo,kind:k,...extra});tClaimNew.add(r.id);
-      if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind:k,created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false}];
+      askNotif();const k0=a==="terminal"?"shell":CFG.agent;const r=await tpost("new",{repo,kind:k0,...extra});tClaimNew.add(r.id);const k=r.kind||k0;
+      if(a==="claude")rememberAssign(repo,extra,r);
+      if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind:k,created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false,assign:r.label||""}];
       if($("#iDlg").open)$("#iDlg").close();
       if(a==="terminal"&&rQ){rQ="";const q=$("#rq");if(q)q.value="";renderSide()}
       if(a==="terminal"){termSel[""]=r.id;go("@term");requestAnimationFrame(()=>tfocus(r.id))}else openTerm(repo,r.id);return}
@@ -2475,9 +2482,11 @@ function openIssue(repo,i,preset){
   $("#iTitle").value=i?.title||preset?.title||"";$("#iBody").value=bodyNoDue(i?.body);$("#iDue").value=i?dueOf(i):preset?.due||"";setMode(false);
   const av=i?autOf(i):preset?.aut||"";
   pkSet("iAut",AUT.map(([k,l])=>({v:k,l})),av);pkSet("iSt",STAT.map(([k,l])=>({v:k,l})),i?statOf(i):"");pkSet("iPrio",PRI.map(([k,l])=>({v:k,l})),i?prioOf(i):"");autHint();
-  $("#iInfo").textContent=i?`${repo} #${i.n}, opened by ${i.author||"?"} ${ago(i.created)}`:"New issue";
+  const asLbl=i?(db.ui.assignLevels?.[repo+"#"+i.n]?.label||(db.ui.assign?.[repo]?.n===i.n?db.ui.assign[repo].label:"")):"";
+  $("#iInfo").textContent=(i?`${repo} #${i.n}, opened by ${i.author||"?"} ${ago(i.created)}`:"New issue")+(asLbl?" \u00b7 "+asLbl:"");
   $("#iCloseBox").hidden=!i;$("#iLink").hidden=!i;if(i)$("#iLink").href=i.url;$("#iSave").textContent=i?"Save":"Create issue";$("#iSave").disabled=false;
-  $("#iClaude").hidden=!(i&&findRepo(repo)?.r.local&&i.author===owners().find(o=>o.me)?.login);
+  const noAs=!(i&&findRepo(repo)?.r.local&&i.author===owners().find(o=>o.me)?.login);
+  $("#iClaude").hidden=noAs;$("#iClaude").disabled=false;$("#iAssignSplit").hidden=noAs;$("#iClaudePick").hidden=noAs;$("#iAssignBox").hidden=true;$("#iClaudePick").setAttribute("aria-expanded","false");fillAssignPick();
   $("#iAgents").hidden=!canAgents(repo,i);$("#iAgentsForm").hidden=true;agentsSt();
   $("#iLblBox").hidden=$("#iCmtBox").hidden=!i;
   dlgLabels=i?i.labels.filter(l=>!OURS.includes(l.name)).map(l=>({...l})):[];dlgRepoLabels=[];$("#iLbls").innerHTML=lblHTML();
@@ -2503,7 +2512,38 @@ $("#iLbls").onkeydown=e=>{if(e.target.id!=="iLblIn"||e.key!=="Enter")return;e.pr
 $("#iCmtB").onclick=async()=>{const t=$("#iCmt").value.trim();if(!t||!editI)return;const {repo,n}=editI,b=$("#iCmtB");b.disabled=true;
   try{await ghPost("comment",{repo,n,body:t});$("#iCmt").value="";const i=findIssue(repo,n);if(i)i.comments++;await loadComments(repo,n);toast("Comment posted on GitHub.")}
   catch(e){toast("Comment not posted: "+e.message)}b.disabled=false};
-$("#iClaude").onclick=()=>{if(!editI)return;const b=$("#iClaude");b.dataset.loc="claude";b.dataset.repo=editI.repo;localAct(b,{n:editI.n})};
+const ASSIGN_H=["auto","claude","agy","opencode"],ASSIGN_HN={auto:"Auto",claude:"Claude",agy:"Antigravity",opencode:"opencode"};
+const ASSIGN_EFFORTS={claude:["","low","medium","high","xhigh","max"],agy:["","none","low","medium","high","xhigh","max"],opencode:["","low","medium","high"]};
+let assignModels={claude:["sonnet","opus","haiku"],agy:[],opencode:[]};
+function assignModelsFor(h){return h==="claude"?(assignModels.claude||[]):h==="agy"?(assignModels.agy||[]):(assignModels.opencode||[])}
+function fillAssignPick(fromChange){
+  const hS=$("#iAsH"),mS=$("#iAsM"),tS=$("#iAsT");if(!hS||!editI)return;
+  const mem=db.ui.assign?.[editI.repo]||{},pm=mS.value,pe=tS.value;
+  if(!hS.options.length)hS.innerHTML=ASSIGN_H.map(h=>`<option value="${h}">${ASSIGN_HN[h]}</option>`).join("");
+  if(!fromChange)hS.value=ASSIGN_H.includes(mem.harness||"auto")?mem.harness||"auto":"auto";
+  const h=hS.value,auto=h==="auto";mS.disabled=auto;tS.disabled=auto;
+  let ms=auto?[]:assignModelsFor(h);if(h===mem.harness&&mem.model&&!ms.includes(mem.model))ms=[mem.model,...ms];
+  mS.innerHTML=ms.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join("")||`<option value="">Default</option>`;
+  mS.value=!fromChange&&ms.includes(mem.model||"")?mem.model:(ms.includes(pm)?pm:(ms[0]||""));
+  const es=auto?[""]:(ASSIGN_EFFORTS[h]||[""]);tS.innerHTML=es.map(e=>`<option value="${e}">${e||"Default"}</option>`).join("");
+  tS.value=!fromChange&&es.includes(mem.effort||"")?mem.effort||"":(es.includes(pe)?pe:"");
+}
+async function loadAssignModels(){try{const d=await fetch("/api/agent-chain").then(r=>r.json());
+  assignModels={claude:d.claudeModels?.length?d.claudeModels:assignModels.claude,agy:d.agyModels||[],opencode:Object.entries(d.opencodeModels||{}).flatMap(([p,ms])=>ms.map(m=>p+"/"+m))}}catch{}
+  fillAssignPick(true)}// keep what was picked while the lists were loading
+function rememberAssign(repo,extra,r){
+  db.ui.assign=db.ui.assign||{};const a=extra?.assign;
+  if(a==="auto"||a?.harness==="auto")db.ui.assign[repo]={harness:"auto",n:extra?.n,label:r.label||""};
+  else if(a&&typeof a==="object")db.ui.assign[repo]={harness:a.harness||r.harness||"",model:a.model||r.model||"",effort:a.effort||r.effort||"",n:extra?.n,label:r.label||""};
+  else if(r.harness)db.ui.assign[repo]={harness:r.harness,model:r.model||"",effort:r.effort||"",n:extra?.n,label:r.label||""};
+  save();
+}
+function assignIssue(extra){if(!editI)return;const b=$("#iClaude");b.dataset.loc="claude";b.dataset.repo=editI.repo;localAct(b,{n:editI.n,...extra})}
+$("#iClaude").onclick=()=>assignIssue({assign:"auto"});
+$("#iClaudePick").onclick=()=>{const box=$("#iAssignBox");box.hidden=!box.hidden;$("#iClaudePick").setAttribute("aria-expanded",String(!box.hidden));fillAssignPick();if(!box.hidden)loadAssignModels()};
+$("#iAsH").onchange=()=>fillAssignPick(true);
+$("#iAsGo").onclick=()=>{const h=$("#iAsH").value;$("#iAssignBox").hidden=true;$("#iClaudePick").setAttribute("aria-expanded","false");
+  assignIssue(h==="auto"?{assign:"auto"}:{assign:{harness:h,model:$("#iAsM").value,effort:$("#iAsT").value}})};
 $("#iCancel").onclick=()=>$("#iDlg").close();
 $("#iForm").onsubmit=async e=>{e.preventDefault();const t=$("#iTitle").value.trim();if(!t)return;$("#iSave").disabled=true;
   const body=withDue($("#iBody").value,$("#iDue").value),a=$("#iAut").value,st=$("#iSt").value,pr=$("#iPrio").value;
@@ -2945,7 +2985,7 @@ const kindName=k=>TKINDS.find(([x])=>x===k)?.[1]||"Terminal";// full name (menu,
 const AGENTN={claude:"Claude","claude-ask":"Claude",opencode:"opencode","opencode-auto":"opencode",pi:"Pi",agy:"Antigravity","agy-auto":"Antigravity"};
 const LAUNCH=[["claude-ask","Claude"],["opencode","OpenCode"],["agy","Antigravity"],["pi","Pi"]];
 const launchHtml=s=>{if(!s||s.kind!=="shell")return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Open an agent in this folder">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Open ${l} in this folder" title="Open ${l} in this folder">${l}</button>`).join("")}</div>`:""};
-$("#iClaude").innerHTML=si("spark")+"Assign to "+(AGENTN[CFG.agent]||"agent");
+$("#iClaude").innerHTML=si("spark")+"Assign to "+(AGENTN[CFG.agent]||"agent")+" \u00b7 Auto";
 const tWho=s=>s.agent||AGENTN[s.kind]||({pi:"Pi",opencode:"opencode",agy:"Antigravity"})[s.chat]||"Claude";
 const termAuto=(s,l)=>{const n=tRepo(s.repo),same=l.filter(x=>!x.name||x.id===s.id).sort((a,b)=>a.created-b.created||(a.id<b.id?-1:1));
   return n+(same.length>1?" "+(same.findIndex(x=>x.id===s.id)+1):"")};
@@ -2956,10 +2996,10 @@ const tdot=(k,who="Claude")=>k?`<i class="ts ${k}" role="img" aria-label="${who}
 const repoState=full=>{const l=repoTerms(full).map(tstate);return ["wait","done","busy"].find(k=>l.includes(k))||""};
 const repoWho=full=>{const k=repoState(full),s=repoTerms(full).find(x=>tstate(x)===k);return s?tWho(s):"Claude"};
 const repoLabel=full=>{const k=repoState(full);return k?repoWho(full)+" "+TSTATE[k]:""};
-function termText(s){const k=tstate(s),w=tWho(s);
+function termText(s){const k=tstate(s),w=tWho(s),as=s.assign?" \u00b7 "+s.assign:"";
   if(s.offline)return `${RL} is unreachable`;
-  if(k==="wait")return w+" is waiting for you"+(s.msg?": "+s.msg:"");if(k==="done")return w+" finished "+ago(new Date(s.t*1000));if(k==="busy")return w+" is working…";
-  return (s.kind==="shell"?"Terminal":kindName(s.kind)+" open"+(s.host===RID?` on ${RL}`:""))+", opened "+ago(new Date(s.created*1000))}
+  if(k==="wait")return w+" is waiting for you"+(s.msg?": "+s.msg:"")+as;if(k==="done")return w+" finished "+ago(new Date(s.t*1000))+as;if(k==="busy")return w+" is working…"+as;
+  return (s.kind==="shell"?"Terminal":kindName(s.kind)+" open"+(s.host===RID?` on ${RL}`:""))+", opened "+ago(new Date(s.created*1000))+as}
 const updateTitle=()=>{const w=TS.filter(s=>s.state==="wait").length;document.title=(w?`(${w}) `:"")+"agentdesk"};
 async function tpost(a,body){const r=await fetch("/api/term/"+a,{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J(body)}),d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(d.message||"error "+r.status);return d}
@@ -4760,24 +4800,26 @@ const HUB=CFG.hub,inHub=!!HUB&&window.top!==window;
 if(inHub){document.documentElement.classList.add("in-hub");$("#setBtn").innerHTML=si("gear")+"Settings"}
 addEventListener("message",e=>{if(e.origin!==HUB||!e.data||e.data.hub!=="theme")return;hubTheme=e.data.theme??null;applyTheme()});
 if(inHub)parent.postMessage({hub:"ready"},HUB);
-let chainWritable=true, chainRows=[], chainModels={agy:[],opencode:{}}, setTab="loop";
+let chainWritable=true, chainRows=[], chainModels={agy:[],opencode:{},claude:[]}, setTab="loop";
 let loopChains={fix:[],r1:[],r2:[]};
 const chainOrd=i=>["1st","2nd","3rd","4th","5th"][i]||(i+1)+"th";
-const CHAIN_HARNESSES=[["agy","Antigravity"],["opencode","OpenCode"]];
-const LOOP_HARNESSES=[["local","Local LLM"],["agy","Antigravity"],["opencode","OpenCode"]];
+const CHAIN_HARNESSES=[["agy","Antigravity"],["claude","Claude"],["opencode","OpenCode"]];
+const LOOP_HARNESSES=[["local","Local LLM"],["agy","Antigravity"],["claude","Claude"],["opencode","OpenCode"]];
 const CHAIN_PROVIDERS=[["opencode-go","OpenCode Go"],["openrouter","OpenRouter"]];
 const CHAIN_THINKING=[["","Default"],["none","None"],["low","Low"],["medium","Medium"],["high","High"],["xhigh","XHigh"],["max","Max"]];
-function dotClass(r){if(r.h==="local")return "h-local";if(r.h==="agy")return "h-agy";return r.p==="openrouter"?"h-openrouter":"h-opencode-go"}
+function dotClass(r){if(r.h==="local")return "h-local";if(r.h==="agy")return "h-agy";if(r.h==="claude")return "h-claude";return r.p==="openrouter"?"h-openrouter":"h-opencode-go"}
 function suffixThinking(m){const x=/(?:-(low|medium|high|xhigh))$/.exec(m||"");return x?x[1]:""}
 function baseModel(m){return (m||"").replace(/-(low|medium|high|xhigh)$/,"")}
 function agyFamilies(){const out=[];for(const id of chainModels.agy||[]){const f=baseModel(id);if(!out.includes(f))out.push(f)}return out}
-function modelsFor(r){if(r.h==="local")return["local-model"];return r.h==="agy"?agyFamilies():(chainModels.opencode||{})[r.p]||[]}
+function modelsFor(r){if(r.h==="local")return["local-model"];if(r.h==="claude")return chainModels.claude?.length?chainModels.claude:["sonnet","opus","haiku"];return r.h==="agy"?agyFamilies():(chainModels.opencode||{})[r.p]||[]}
 function parseEntry(e){e=(e||"").trim();
   if(e==="local"||e.startsWith("local:")){return{h:"local",p:"",m:e.slice(6)||"local-model",t:""}}
+  if(e==="claude"||e.startsWith("claude:")){const rest=e.slice(7),i=rest.indexOf(":"),m=i>=0?rest.slice(0,i):rest,t=i>=0?rest.slice(i+1):"";return{h:"claude",p:"",m,t}}
   if(e==="agy"||e.startsWith("agy:")){const rest=e.slice(4),i=rest.indexOf(":"),raw=i>=0?rest.slice(0,i):rest,t=i>=0?rest.slice(i+1):"";return{h:"agy",p:"",m:baseModel(raw),t:t||suffixThinking(raw)}}
   let body=e.startsWith("opencode:")?e.slice(9):e,t="";const h=body.indexOf("#");if(h>=0){t=body.slice(h+1);body=body.slice(0,h)}
   const i=body.indexOf("/");return i>0?{h:"opencode",p:body.slice(0,i),m:body.slice(i+1),t}:{h:"opencode",p:"opencode-go",m:body,t}}
 function entryStr(r){if(r.h==="local")return "local:"+(r.m||"local-model");
+  if(r.h==="claude")return "claude"+(r.m?":"+r.m:"")+(r.t?":"+r.t:"");
   if(r.h==="agy"){const t=r.t||"none",full=chainModels.agy||[];
     if(t!=="none"&&full.includes(r.m+"-"+t))return "agy:"+r.m+"-"+t;
     const vars=full.filter(x=>x===r.m||x.startsWith(r.m+"-")),pick=vars.find(x=>x.endsWith("-medium"))||vars[0]||r.m;
@@ -4806,7 +4848,7 @@ function chainPaint(){renderChainList("chainRows",chainRows,"repair",false,chain
   renderChainList("loopR1Rows",loopChains.r1,"r1",false,true,"From config.toml.");
   renderChainList("loopR2Rows",loopChains.r2,"r2",false,true,"From config.toml.");}
 async function loadChain(){try{const d=await fetch("/api/agent-chain").then(r=>r.json());chainWritable=d.writable!==false;
-  chainModels={agy:d.agyModels||[],opencode:d.opencodeModels||{}};chainRows=d.chain?d.chain.split(",").map(parseEntry):[];
+  chainModels={agy:d.agyModels||[],opencode:d.opencodeModels||{},claude:d.claudeModels||[]};chainRows=d.chain?d.chain.split(",").map(parseEntry):[];
   const lu=db.ui.loop||{},ld=LOOP.d?.loop||{};
   const sFix=lu.fix_chain||ld.fix_chain||"",sR1=lu.review_first_chain||ld.review_first_chain||"",sR2=lu.review_second_chain||ld.review_second_chain||"";
   loopChains={fix:sFix?sFix.split(",").map(parseEntry):[],r1:sR1?sR1.split(",").map(parseEntry):[],r2:sR2?sR2.split(",").map(parseEntry):[]};

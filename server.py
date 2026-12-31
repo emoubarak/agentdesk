@@ -60,7 +60,7 @@ def write_db(data):
     os.replace(tmp, DATA)
 
 
-CHAIN_RX = re.compile(r"^(agy(:[\w.\-]+(:[\w\-]+)?)?|opencode(:[\w.\-/:~#]+)?|[\w.\-]+/[\w.\-/:~#]+)$")
+CHAIN_RX = re.compile(r"^(agy(:[\w.\-]+(:[\w\-]+)?)?|claude(:[\w.\-]+(:[\w\-]+)?)?|opencode(:[\w.\-/:~#]+)?|(?!local[:/])[\w.\-]+/[\w.\-/:~#]+)$")
 
 
 def agent_chain_file():
@@ -377,16 +377,196 @@ def claude_prompt(t):
             "Do what it asks in this repo following CLAUDE.md, check that it works, then summarize what was done.")
 
 
-def claude_cmd(t, bypass=True):
-    """claude command with the issue instructions."""
-    return ["env", "CLAUDE_ROUTE=auto", CLAUDE, *(term.bypass_args() if bypass else []), claude_prompt(t)]
+def claude_cmd(t, bypass=True, model="", effort=""):
+    """claude command with the issue instructions, optionally pinned to a model/effort."""
+    cmd = ["env", "CLAUDE_ROUTE=auto", CLAUDE, *(term.bypass_args() if bypass else [])]
+    if model:
+        cmd += ["--model", model]
+    if effort and effort != "none":
+        cmd += ["--effort", effort]
+    return cmd + [claude_prompt(t)]
 
 
-def agy_cmd(t, folder, bypass=True):
-    """Antigravity (agy) command in folder with the issue instructions."""
-    return [AGY, *(term.bypass_args() if bypass else []),
-            "--settings", json.dumps({"trustedWorkspaces": [os.path.realpath(folder)]}),
-            "-i", claude_prompt(t)]
+def agy_cmd(t, folder, bypass=True, model="", effort=""):
+    """Antigravity (agy) command in folder with the issue instructions, optionally pinned to a model/effort."""
+    cmd = [AGY, *(term.bypass_args() if bypass else []),
+           "--settings", json.dumps({"trustedWorkspaces": [os.path.realpath(folder)]})]
+    if model:
+        cmd += ["--model", model]
+    if effort and effort != "none":
+        cmd += ["--effort", effort]
+    return cmd + ["-i", claude_prompt(t)]
+
+
+ASSIGN_HARNESSES = ("claude", "agy", "opencode")
+ASSIGN_EFFORTS = {"", "none", "low", "medium", "high", "xhigh", "max"}
+ASSIGN_MODEL_RX = re.compile(r"^[\w.\-/:~#]{0,120}$")
+FAILED_ATTEMPTS = 2  # previous launches of the issue that count as a verifiable failure signal
+
+
+def _loop_fix_chain():
+    try:
+        return str((((read_db().get("ui") or {}).get("loop") or {}).get("fix_chain")) or "")
+    except Exception:
+        return ""
+
+
+def auto_tiers():
+    """The single Auto policy, shared by manual assignment and the agent loop: the loop coding chain
+    (ui.loop.fix_chain, else the one the loop last reported, as the chain editor shows it), then
+    DASH_AGENT_CHAIN, then term.DEFAULT_TIERS. Local (loop-only) entries are skipped by term.parse_tiers,
+    so a chain of locals alone falls through instead of yielding []."""
+    reported = str(((_LOOP_CACHE.get("data") or {}).get("loop") or {}).get("fix_chain") or "")
+    for src in (_loop_fix_chain() or reported, os.environ.get("DASH_AGENT_CHAIN", "")):
+        tiers = term.parse_tiers(src)
+        if tiers:
+            return tiers
+    return list(term.DEFAULT_TIERS)
+
+
+def read_levels():
+    """Per-issue assignment memory kept in data.json (ui.assignLevels): last tier used, launches, label."""
+    try:
+        lv = ((read_db().get("ui") or {}).get("assignLevels")) or {}
+        return lv if isinstance(lv, dict) else {}
+    except Exception:
+        return {}
+
+
+def record_assign(repo, n, level, label):
+    """Record one launched assignment (attempts + 1, last tier/label); rev bumped so open pages merge it."""
+    with LOCK:
+        data = read_db()
+        ui = data.setdefault("ui", {})
+        levels = ui.get("assignLevels")
+        if not isinstance(levels, dict):
+            levels = ui["assignLevels"] = {}
+        key = f"{repo}#{n}"
+        prev = levels.get(key) if isinstance(levels.get(key), dict) else {}
+        try:
+            attempts = int(prev.get("attempts") or 0) + 1
+        except (TypeError, ValueError):
+            attempts = 1
+        rec = {"attempts": attempts, "label": label}
+        if level is not None:
+            rec["level"] = level
+        elif "level" in prev:
+            rec["level"] = prev["level"]
+        levels[key] = rec
+        data["rev"] = int(data.get("rev") or 0) + 1
+        write_db(data)
+    return rec
+
+
+def failure_signals(repo, n):
+    """Verifiable escalation signals only (never self-reported difficulty): CI red or a
+    CHANGES_REQUESTED review on the agent PR fixing this issue, a blocked loop entry for it,
+    or FAILED_ATTEMPTS previous launches recorded for it."""
+    sig = []
+    rec = read_levels().get(f"{repo}#{n}") or {}
+    try:
+        attempts = int(rec.get("attempts") or 0)
+    except (TypeError, ValueError):
+        attempts = 0
+    if attempts >= FAILED_ATTEMPTS:
+        sig.append(f"failed attempts ({attempts})")
+    try:
+        prs = GH.agent_prs().get("prs") or []
+    except Exception:
+        prs = []
+    for p in prs:
+        if not isinstance(p, dict) or p.get("repo") != repo or p.get("fixes") != n:
+            continue
+        if str(p.get("ci") or "").lower() in ("failure", "error"):
+            sig.append("CI red")
+        if p.get("review") == "CHANGES_REQUESTED":
+            sig.append("review: changes requested")
+    blocked = ((_LOOP_CACHE.get("data") or {}).get("loop") or {}).get("blocked") or []
+    for b in blocked:
+        if isinstance(b, dict) and str(b.get("key") or "").lower() == f"{repo}#{n}".lower():
+            sig.append("blocked")
+            break
+    return sig
+
+
+def _tier_label(harness, model, effort, tier=None, total=None):
+    bits = " ".join(x for x in (harness, model, effort if effort != "none" else "") if x)
+    return f"Auto tier {tier + 1}/{total} \u00b7 {bits}" if tier is not None else bits
+
+
+def _valid_choice(harness, model, effort):
+    if harness not in ASSIGN_HARNESSES:
+        raise ValueError(f"unknown harness: {harness}")
+    if not ASSIGN_MODEL_RX.match(model or ""):
+        raise ValueError("invalid model")
+    if effort not in ASSIGN_EFFORTS:
+        raise ValueError(f"invalid effort: {effort}")
+    return harness, model or "", effort or ""
+
+
+def _assign_kind(harness, kind):
+    """Terminal kind of the chosen harness, at the permission level of the requested kind (the configured
+    default): an "asks first" default never turns into a bypass one."""
+    unattended = kind in ("claude", "agy-auto", "opencode-auto")
+    return {"claude": "claude" if unattended else "claude-ask",
+            "agy": "agy-auto" if unattended else "agy", "opencode": "opencode"}[harness]
+
+
+def resolve_assign(d, repo, n, kind):
+    """Resolve an issue assignment request to {harness, model, effort, kind, tier, tiers, signals, label}.
+    `assign: "auto"` walks auto_tiers(): the first assignment starts at tier 1 even when failure signals
+    already exist (absent level is not level 0); later ones escalate one tier above the last used only
+    when failure_signals() is non-empty. An explicit tier string must parse to exactly one launchable
+    tier, so "local/foo" is a ValueError (400), never an IndexError. Raises ValueError on bad choices."""
+    choice = d.get("assign")
+    explicit = None
+    if isinstance(choice, dict):
+        explicit = (str(choice.get("harness") or ""), str(choice.get("model") or ""), str(choice.get("effort") or ""))
+    elif choice is not None and choice != "auto":
+        parsed = term.parse_tiers(str(choice))
+        if len(parsed) != 1:
+            raise ValueError("invalid agent choice")
+        explicit = parsed[0]
+    elif choice is None and (d.get("harness") or d.get("model") or d.get("effort")):
+        explicit = (str(d.get("harness") or ""), str(d.get("model") or ""), str(d.get("effort") or ""))
+    if explicit is not None:
+        h, m, e = _valid_choice(*explicit)
+        return {"harness": h, "model": m, "effort": e, "kind": _assign_kind(h, kind), "tier": None,
+                "tiers": len(auto_tiers()), "signals": [], "label": _tier_label(h, m, e)}
+    if choice == "auto":
+        tiers, signals = auto_tiers(), failure_signals(repo, n)
+        rec = read_levels().get(f"{repo}#{n}")
+        if not isinstance(rec, dict) or "level" not in rec:  # no Auto launch yet
+            idx = 0
+        elif signals:
+            try:
+                last = int(rec["level"])
+            except (TypeError, ValueError):
+                last = 0
+            idx = min(max(last, 0) + 1, len(tiers) - 1)
+        else:
+            idx = 0
+        h, m, e = tiers[idx]
+        return {"harness": h, "model": m, "effort": e, "kind": _assign_kind(h, kind), "tier": idx,
+                "tiers": len(tiers), "signals": signals, "label": _tier_label(h, m, e, idx, len(tiers))}
+    h = {"claude": "claude", "claude-ask": "claude", "agy": "agy", "agy-auto": "agy",
+         "opencode": "opencode", "opencode-auto": "opencode"}.get(kind, "claude")
+    return {"harness": h, "model": "", "effort": "", "kind": kind, "tier": None,
+            "tiers": len(auto_tiers()), "signals": [], "label": _tier_label(h, "", "")}
+
+
+def assign_cmd(picked, t, folder):
+    """Terminal command for a resolved assignment (issue instructions included)."""
+    h, m, e = picked["harness"], picked["model"], picked["effort"]
+    if h == "agy":
+        return agy_cmd(t, folder, picked["kind"] == "agy-auto", m, e)
+    if h == "opencode":
+        model = m + (f"#{e}" if m and e and e != "none" and "#" not in m else "")
+        cmd = [shutil.which("opencode") or os.path.expanduser("~/.local/bin/opencode"), "mini", "--standalone"]
+        if model:
+            cmd += ["-m", model]
+        return cmd + ["--prompt", claude_prompt(t)]
+    return claude_cmd(t, picked["kind"] == "claude", m, e)
 
 
 def remote_open(d, host, me):
@@ -971,6 +1151,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not p:
                     return self._msg(409, "repo not cloned on this PC: clone it first")
             cmd = None
+            picked, assign_n = None, None
             agents_kinds, unattended = ("claude", "claude-ask", "agy", "agy-auto"), kind in ("claude", "agy-auto")
             skip = term.bypass_args() if unattended else []
             if d.get("ev") is not None:
@@ -997,16 +1178,32 @@ class Handler(BaseHTTPRequestHandler):
                     cmd = ["env", "CLAUDE_ROUTE=auto", CLAUDE, *skip, ev_prompt]
             elif d.get("n") is not None:
                 i = next((i for o in GH.tree()["owners"] for r in o["repos"] if r["full"] == full for i in r["issues"] if i["n"] == d["n"]), None)
-                if kind not in agents_kinds or not i:
+                if not i or (kind not in agents_kinds and d.get("assign") is None and not d.get("harness")):
                     return self._msg(404, "issue not found in the last read")
+                try:
+                    picked = resolve_assign(d, full, i["n"], kind)
+                except ValueError as e:
+                    return self._msg(400, str(e))
+                kind, assign_n = picked["kind"], i["n"]
                 t_info = {"repo": full, "n": i["n"], "title": i["title"]}
-                cmd = agy_cmd(t_info, p, unattended) if kind in ("agy", "agy-auto") else claude_cmd(t_info, unattended)
+                cmd = assign_cmd(picked, t_info, p)
             try:
-                tid = term.create(full, p, kind, desktop_env(), cmd, host=host)
+                tid = term.create(full, p, kind, desktop_env(), cmd, host=host,
+                                  assign=picked["label"] if picked else "")
             except (RuntimeError, OSError, subprocess.SubprocessError) as e:
                 return self._msg(502, f"could not open the terminal: {e}")
+            if picked:
+                try:
+                    record_assign(full, assign_n, picked["tier"], picked["label"])
+                except (OSError, ValueError):
+                    pass
             term.WATCH.poke()
-            return self._send(200, json.dumps({"id": tid}).encode())
+            out = {"id": tid}
+            if picked:
+                out.update({k: picked[k] for k in ("harness", "model", "effort", "kind", "label", "signals")})
+                out["tier"] = picked["tier"] + 1 if picked["tier"] is not None else None
+                out["tiers"] = picked["tiers"]
+            return self._send(200, json.dumps(out).encode())
         if a == "order":
             ids = d.get("ids")
             if not isinstance(ids, list) or len(ids) > 500:
@@ -1137,7 +1334,8 @@ class Handler(BaseHTTPRequestHandler):
             target, value = agent_chain_file()
             agy_models, oc_models = agent_chain_models()
             return self._send(200, json.dumps({"chain": value, "writable": target != "/dev/null" and os.path.isfile(target) and os.access(target, os.W_OK),
-                                               "agyModels": agy_models, "opencodeModels": oc_models}).encode())
+                                               "agyModels": agy_models, "opencodeModels": oc_models,
+                                               "claudeModels": list(term.MODELS)}).encode())
         if path == "/api/loop":
             return self._gh(lambda: loop_state(fresh=q.get("fresh") == ["1"]))
         if path == "/api/gh/agent-prs":
