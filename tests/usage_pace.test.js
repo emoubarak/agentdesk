@@ -60,3 +60,12 @@ test("red (crit) wins over amber at 90% and above", () => {
     assert.ok(!/class="cu[^"]*over/.test(h), k + ": crit is not also over");
   }
 });
+
+test("a monthly quota (Codex Go) paces over its own length, not 7 days", () => {
+  const month = (left, days) => cuProv("codex", "codex", {
+    limits: [{ kind: "monthly", group: "monthly", percent: 5, days, resets_at: new Date(Date.now() + left).toISOString() }],
+  }, fmt);
+  assert.match(month(21.5 * DAY, 30), /Today's limit \(day 9\/30\): 30%/);
+  assert.match(month(21.5 * DAY), /<s style="left:30%"><\/s>/, "30 days when the length is not given");
+  assert.match(month(21.5 * DAY, 31), /day 10\/31/);
+});

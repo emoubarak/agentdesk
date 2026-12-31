@@ -49,6 +49,8 @@ def _parse(d):
     kind = str(period.get("type") or "")
     monthly = kind.endswith("MONTHLY") or (not kind.endswith("WEEKLY") and bool(start and end) and (end - start).days > 14)
     lim = {"kind": "monthly", "group": "monthly"} if monthly else {"kind": "weekly_all", "group": "weekly"}
+    if start and end and (end - start).days > 0:
+        lim["days"] = (end - start).days
     return {"limits": [dict(lim, percent=pct, resets_at=end.isoformat() if end else "", active=True)], "five_hour": None,
             "plan": "Grok", "at": time.time()}
 

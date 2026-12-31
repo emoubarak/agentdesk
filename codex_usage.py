@@ -32,7 +32,7 @@ def _parse(d):
         elif mins <= 14 * DAY:
             week = dict(m, kind="weekly_all", group="weekly", active=True)
         else:
-            month = m
+            month = dict(m, days=round(mins / DAY))
     if week is None and month is None:
         return {"error": "No weekly or monthly quota reported by Codex."}
     if week is None:

@@ -122,6 +122,7 @@ class CodexUsage(unittest.TestCase):
         self.assertEqual(res["limits"][0]["resets_at"], "2027-01-22T18:27:10+00:00")
         res = cx._parse(self.rl((5, 43200)))
         self.assertEqual((res["limits"][0]["group"], res["limits"][0]["percent"], res["five_hour"]), ("monthly", 5, None))
+        self.assertEqual(res["limits"][0]["days"], 30)
         for bad in (None, {}, self.rl(), self.rl((5, 300))):
             self.assertIn("error", cx._parse(bad))
 
@@ -157,7 +158,7 @@ class GrokUsage(unittest.TestCase):
                          ("weekly_all", 42.5, "2027-01-04T00:00:00+00:00"))
         self.assertEqual(gk._parse({"config": {"currentPeriod": week}})["limits"][0]["percent"], 0, "a zero is left out by the API")
         res = gk._parse({"config": {"creditUsagePercent": 3, "billingPeriodStart": "2026-12-01T00:00:00Z", "billingPeriodEnd": "2027-01-01T00:00:00Z"}})
-        self.assertEqual(res["limits"][0]["group"], "monthly")
+        self.assertEqual((res["limits"][0]["group"], res["limits"][0]["days"]), ("monthly", 31))
         for bad in (None, {}, {"config": {}}):
             self.assertIn("error", gk._parse(bad))
 

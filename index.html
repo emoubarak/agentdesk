@@ -4903,10 +4903,10 @@ function cuProv(k,name,d,fmt){
   const parts=[`${name}: ${fmt(used)} of the ${cuPer(w)} used.`];
   let capTxt="",mark="",cls=used>=90?" crit":"";
   if(Number.isFinite(end)){
-    const start=end-7*864e5,kday=Math.min(7,Math.max(1,Math.floor((Date.now()-start)/864e5)+1)),cap=kday*100/7;
-    capTxt=` <em>/ ${fmt(cap)}</em>`;if(kday<7)mark=`<s style="left:${cap}%"></s>`;
+    const n=Number(w.days)||(w.group==="monthly"?30:7),start=end-n*864e5,kday=Math.min(n,Math.max(1,Math.floor((Date.now()-start)/864e5)+1)),cap=kday*100/n;
+    capTxt=` <em>/ ${fmt(cap)}</em>`;if(kday<n)mark=`<s style="left:${cap}%"></s>`;
     if(used>cap&&cls!==" crit")cls=" over";
-    parts.push(`Today's limit (day ${kday}/7): ${fmt(cap)}, until ${cuWhen(start+kday*864e5)}.`);
+    parts.push(`Today's limit (day ${kday}/${n}): ${fmt(cap)}, until ${cuWhen(start+kday*864e5)}.`);
   }
   if(Number.isFinite(end)){const rd=(end-Date.now())/1000;parts.push(`Resets ${cuWhen(end)}${rd>0?` (in ${cuLeft(rd)})`:""}.`)}
   const fhRow=u5!=null?cuSub("5h",u5,fh.resets_at,fmt):"";
