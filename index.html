@@ -134,7 +134,9 @@ body.side-off main{padding-left:56px}
 body.side-off #sideShow{display:inline-flex}
 @media(hover:hover) and (pointer:fine){.sidetog:hover{background:var(--hover);color:var(--text)}#sideShow:hover{color:var(--text)}}
 #editBtn.on{color:var(--text)}
-.foot{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:1px}
+.foot button:where(:not(.sidetog)){display:flex;align-items:center;justify-content:flex-start;gap:9px;min-height:30px;padding:0 10px;background:transparent;border:0;color:var(--muted);font-size:13px;font-weight:500;text-align:left;flex:none}
+@media(hover:hover) and (pointer:fine){.foot button:not(.sidetog):hover{background:var(--hover);color:var(--text)}}
 .footrow{display:flex;align-items:center;gap:8px}.footrow #setBtn{flex:1}.foot .sidetog{width:30px;height:30px;margin-left:0}
 .cus{display:flex;flex-direction:column;gap:1px;margin:2px 0 8px;flex:none}
 .cu{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:var(--r-s);padding:7px 8px;margin:0;cursor:pointer;color:var(--muted);white-space:normal;flex:none;line-height:1.35}

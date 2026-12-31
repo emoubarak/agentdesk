@@ -1,4 +1,4 @@
-"""Sidebar footer buttons use the standard button style and are spaced like other button rows."""
+"""Sidebar footer buttons are quiet rows, like the sidebar navigation."""
 import os
 import re
 import unittest
@@ -62,34 +62,18 @@ class SidebarFooterButtons(unittest.TestCase):
         self.style = "\n".join(re.findall(r"<style[^>]*>(.*?)</style>", html, flags=re.S))
         self.rules = _decls(self.style)
 
-    def test_show_hide_and_settings_use_standard_button_style(self):
-        # The plain button rule (classless `button`) is the app's standard look:
-        # filled --bg2, text color, centered content, 13px label.
-        for btn_id in ("#editBtn", "#setBtn"):
-            for selectors, decls in self.rules:
-                if btn_id not in selectors:
-                    continue
-                # An active state (`#editBtn.on`) or touch height override is fine.
-                if any(".on" in s or "@" in s for s in selectors):
-                    continue
-                for prop in ("background", "color", "justify-content", "font-size", "padding", "gap", "text-align"):
-                    self.assertNotIn(
-                        prop,
-                        decls,
-                        f"{btn_id} overrides the standard button style with {prop}:{decls[prop]}",
-                    )
+    def test_footer_actions_are_quiet_left_aligned_rows(self):
+        rows = [d for sel, d in self.rules if ".foot button:where(:not(.sidetog))" in sel]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].get("background"), "transparent")
+        self.assertEqual(rows[0].get("justify-content"), "flex-start")
 
-    def test_show_hide_is_spaced_from_new_repository_like_other_buttons(self):
-        gap = None
+    def test_footer_buttons_have_no_per_id_restyle(self):
         for selectors, decls in self.rules:
-            if ".foot" in selectors:
-                gap = decls.get("gap") or decls.get("row-gap")
-        self.assertIsNotNone(gap, "`.foot` has no gap between New repository and Show / hide projects")
-        self.assertGreaterEqual(
-            _px(gap),
-            8,
-            "New repository and Show / hide projects are stacked closer than other button rows (8px)",
-        )
+            for btn_id in ("#repoBtn", "#editBtn", "#setBtn"):
+                if btn_id in selectors:
+                    for prop in ("background", "padding", "font-size", "justify-content"):
+                        self.assertNotIn(prop, decls)
 
 
 if __name__ == "__main__":
