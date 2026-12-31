@@ -4891,7 +4891,7 @@ function cuProv(k,name,d,fmt){
   const fh=d.five_hour,u5=fh&&fh.percent!=null?Math.max(0,Math.min(100,Number(fh.percent)||0)):null;
   const parts=[`${name}: ${fmt(used)} of the week used.`];
   let capTxt="",mark="",cls=used>=90?" crit":"";
-  if(k==="antigravity"&&Number.isFinite(end)){
+  if(Number.isFinite(end)){
     const start=end-7*864e5,kday=Math.min(7,Math.max(1,Math.floor((Date.now()-start)/864e5)+1)),cap=kday*100/7;
     capTxt=` <em>/ ${fmt(cap)}</em>`;if(kday<7)mark=`<s style="left:${cap}%"></s>`;
     if(used>cap&&cls!==" crit")cls=" over";
