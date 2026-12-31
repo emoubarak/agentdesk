@@ -1,5 +1,5 @@
 """Server and calendar: iCal parsing, HTTP answers (cache, gzip, conflicts), files, agent command."""
-import gzip, json, os, shlex, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
+import contextlib, gzip, json, os, shlex, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
 import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -274,6 +274,19 @@ class HTTP(unittest.TestCase):
                 return x.status, dict(x.headers), x.read()
         except urllib.error.HTTPError as e:
             return e.code, dict(e.headers), e.read()
+
+    def test_usage_reads_only_the_plans_asked(self):
+        names, seen = ("agy", "claude", "codex", "grok", "opencode"), []
+        def fake(n):
+            return lambda fresh=False: seen.append(n) or {"plan": n}
+        with unittest.mock.patch.dict(os.environ, {"DASH_USAGE": "1"}), contextlib.ExitStack() as st:
+            for n in names:
+                st.enter_context(unittest.mock.patch.object(getattr(server, n + "_usage"), "usage", fake(n)))
+            self.assertEqual(set(json.loads(self.req("/api/claude-usage")[2])), {"antigravity", "claude", "codex", "grok", "opencode"})
+            seen.clear()
+            self.assertEqual(json.loads(self.req("/api/claude-usage?only=codex,grok,nope")[2]), {"codex": {"plan": "codex"}, "grok": {"plan": "grok"}})
+            self.assertEqual(sorted(seen), ["codex", "grok"])
+            self.assertEqual(self.req("/api/claude-usage?only=nope")[0], 400)
 
     def test_page_gzip_etag_head(self):
         st, h, body = self.req("/", headers={"Accept-Encoding": "gzip"})

@@ -146,6 +146,12 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
             five_hour: { percent: 0, resets_at: "2026-10-17T15:00:00" },
             monthly: { percent: 42, resets_at: "2026-11-16T10:00:00" },
           },
+          codex: {
+            plan: "Codex",
+            limits: [{ kind: "monthly", group: "monthly", percent: 5, resets_at: "2026-11-07T10:00:00", active: true }],
+            five_hour: null,
+          },
+          grok: { error: "Grok CLI is not signed in on this PC: run `grok login`." },
         });
         if (url.pathname === "/api/agents/send") { const b = JSON.parse(o.body); return res(200, { inst: b.inst, profile: b.profile, kind: "task", id: 300, when: "now", next: null, ended: false, status: "en_attente", word: "waiting", question: "", takeover: "", url: "http://pc:8090/#taches/300" }) }
         return res(404, {});
@@ -1767,12 +1773,12 @@ test("Project files: preview dialog for Markdown, PDF, images, office documents 
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("Sidebar usage: Antigravity, Claude and OpenCode curves with reset countdowns under each week curve", async () => {
+test("Sidebar usage: a block for each provider with reset countdowns under each week curve", async () => {
   const p = page({});
   await p.settle();
   const cu = p.d.querySelector("#cu");
   const prov = k => cu.querySelector(`.cu[data-prov="${k}"]`);
-  assert.equal(cu.querySelectorAll(".cu").length, 3, "three provider blocks");
+  assert.equal(cu.querySelectorAll(".cu").length, 5, "five provider blocks");
   // Antigravity: week bar with daily cap marker and reset time, then 5h bar
   const agy = prov("antigravity");
   const h5 = agy.querySelector(".cu-h5");
@@ -1804,6 +1810,41 @@ test("Sidebar usage: Antigravity, Claude and OpenCode curves with reset countdow
   assert.equal(oc.querySelectorAll(".cu-h5").length, 1);
   assert.match(oc.querySelector(".cu-h5").textContent, /5h/);
   assert.ok(oc.title.includes("Month: 42% used"), "tooltip keeps the monthly reading");
+  // Codex on a plan with a monthly quota only: a date rather than a weekday
+  const cx = prov("codex");
+  assert.match(cx.querySelector(".cu-h").textContent, /5%/);
+  assert.match(cx.querySelector(".cu-rst").textContent, /7 Nov/);
+  assert.equal(cx.querySelectorAll(".cu-bar").length, 1);
+  assert.ok(cx.title.includes("5% of the month used"));
+  assert.ok(prov("grok").title.includes("not signed in"));
+});
+
+test("Sidebar usage: each provider hidden and shown from Settings, a hidden one is not read", async () => {
+  const p = page({ data: { rev: 1, ui: { usageOff: { grok: true } }, notes: {} } });
+  await p.settle();
+  const shown = () => [...p.d.querySelectorAll("#cu .cu")].map(x => x.dataset.prov).join();
+  const reads = () => p.calls.filter(c => c.path.startsWith("/api/claude-usage")).map(c => c.path);
+  assert.equal(shown(), "antigravity,claude,opencode,codex");
+  assert.deepStrictEqual([...new Set(reads())], ["/api/claude-usage?only=antigravity,claude,opencode,codex"]);
+  p.d.querySelector("#setBtn").click(); await p.settle();
+  const box = k => p.d.querySelector(`#sDlg [data-usg="${k}"]`), state = k => p.d.querySelector(`#sDlg [data-usgst="${k}"]`).textContent;
+  const set = async (k, v) => { box(k).checked = v; box(k).dispatchEvent(new p.w.Event("change", { bubbles: true })); await p.settle() };
+  assert.equal(p.d.querySelectorAll("#sDlg [data-usg]").length, 5);
+  assert.deepStrictEqual([box("codex").checked, state("codex"), box("grok").checked, state("grok")], [true, "5% of the month", false, ""]);
+  await set("claude", false);
+  assert.equal(shown(), "antigravity,opencode,codex");
+  await until(() => p.server().ui.usageOff.claude === true);
+  await set("grok", true);
+  assert.equal(shown(), "antigravity,opencode,codex,grok");
+  assert.match(state("grok"), /not signed in/);
+  await until(() => !("grok" in p.server().ui.usageOff));
+  for (const k of ["antigravity", "opencode", "codex", "grok"]) await set(k, false);
+  assert.strictEqual(p.d.querySelector("#cu").hidden, true, "nothing left to show");
+  const n = reads().length;
+  await set("codex", true);
+  assert.equal(shown(), "codex");
+  assert.deepStrictEqual(reads().slice(n), ["/api/claude-usage?only=codex"]);
+  assert.deepStrictEqual(p.errors, []);
 });
 
 test("Sidebar usage: hidden from Settings, shown again when checked", async () => {
@@ -1827,5 +1868,5 @@ test("Sidebar usage: hidden from Settings, shown again when checked", async () =
   await p.settle();
   await until(() => p.server().ui.usage === true);
   assert.strictEqual(cu().hidden, false, "usage block shown again");
-  assert.equal(cu().querySelectorAll(".cu").length, 3);
+  assert.equal(cu().querySelectorAll(".cu").length, 5);
 });

@@ -1,8 +1,11 @@
-import json, os, sqlite3, sys, tempfile, time, unittest
+import json, os, sqlite3, stat, sys, tempfile, time, unittest
 from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import claude_usage as cu
+import codex_usage as cx
+import grok_usage as gk
 import opencode_usage as ou
+import plan_usage
 
 
 class ClaudeUsage(unittest.TestCase):
@@ -106,6 +109,80 @@ class OpenCodeUsage(unittest.TestCase):
         self.assertTrue(ou._reset_passed({"limits": [{"resets_at": "2020-01-01T00:00:00Z"}]}))
         self.assertTrue(ou._reset_passed({"monthly": {"resets_at": "2020-01-01T00:00:00Z"}}))
         self.assertFalse(ou._reset_passed({"limits": [{"resets_at": "2099-01-01T00:00:00Z"}], "five_hour": {"resets_at": None}, "monthly": {}}))
+
+
+class CodexUsage(unittest.TestCase):
+    def rl(self, *w):
+        w = [{"usedPercent": p, "windowDurationMins": m, "resetsAt": 1800642430} for p, m in w] + [None, None]
+        return {"rateLimits": {"limitId": "codex", "primary": w[0], "secondary": w[1]}}
+
+    def test_parse_windows_by_length(self):
+        res = cx._parse(self.rl((12, 300), (40.26, 10080)))
+        self.assertEqual((res["five_hour"]["percent"], res["limits"][0]["percent"], res["limits"][0]["kind"]), (12, 40.3, "weekly_all"))
+        self.assertEqual(res["limits"][0]["resets_at"], "2027-01-22T18:27:10+00:00")
+        res = cx._parse(self.rl((5, 43200)))
+        self.assertEqual((res["limits"][0]["group"], res["limits"][0]["percent"], res["five_hour"]), ("monthly", 5, None))
+        for bad in (None, {}, self.rl(), self.rl((5, 300))):
+            self.assertIn("error", cx._parse(bad))
+
+    def run_fake(self, body):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "codex")
+            with open(f, "w") as h:
+                h.write("#!%s\nimport json, sys, time\n%s" % (sys.executable, body))
+            os.chmod(f, stat.S_IRWXU)
+            with mock.patch.dict(os.environ, {"DASH_CODEX_BIN": f}):
+                return cx._fetch()
+
+    def test_app_server_exchange(self):
+        answer = ("for l in sys.stdin:\n d = json.loads(l)\n"
+                  " if d['method'] == 'initialize': print('noise'); print(json.dumps({'method': 'note'})); print(json.dumps({'id': 1, 'result': {}}), flush=True)\n"
+                  " if d['method'] == 'account/rateLimits/read': print(json.dumps({'id': 2, %s}), flush=True)\n")
+        self.assertEqual(self.run_fake(answer % ("'result': json.loads(%r)" % json.dumps(self.rl((7, 10080)))))["limits"][0]["percent"], 7)
+        self.assertIn("not signed in", self.run_fake(answer % "'error': {'message': 'codex account authentication required to read rate limits'}")["error"])
+        self.assertIn("stopped", self.run_fake("")["error"])
+        with mock.patch.object(cx, "TIMEOUT", 0.3):
+            self.assertIn("timed out", self.run_fake("time.sleep(30)")["error"])
+
+    def test_no_cli(self):
+        with mock.patch.dict(os.environ, {"DASH_CODEX_BIN": "/nonexistent/codex"}):
+            self.assertIn("not found", cx._fetch()["error"])
+
+
+class GrokUsage(unittest.TestCase):
+    def test_parse(self):
+        week = {"type": "USAGE_PERIOD_TYPE_WEEKLY", "start": "2026-12-28T00:00:00Z", "end": "2027-01-04T00:00:00Z"}
+        res = gk._parse({"config": {"creditUsagePercent": 42.51, "currentPeriod": week}})
+        self.assertEqual((res["limits"][0]["kind"], res["limits"][0]["percent"], res["limits"][0]["resets_at"]),
+                         ("weekly_all", 42.5, "2027-01-04T00:00:00+00:00"))
+        self.assertEqual(gk._parse({"config": {"currentPeriod": week}})["limits"][0]["percent"], 0, "a zero is left out by the API")
+        res = gk._parse({"config": {"creditUsagePercent": 3, "billingPeriodStart": "2026-12-01T00:00:00Z", "billingPeriodEnd": "2027-01-01T00:00:00Z"}})
+        self.assertEqual(res["limits"][0]["group"], "monthly")
+        for bad in (None, {}, {"config": {}}):
+            self.assertIn("error", gk._parse(bad))
+
+    def test_login(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"GROK_HOME": d}):
+            self.assertIn("not signed in", gk._fetch()["error"])
+            with open(os.path.join(d, "auth.json"), "w") as f:
+                json.dump({"https://accounts.x.ai/sign-in": {"key": "old"},
+                           "https://auth.x.ai::abc": {"key": "new", "expires_at": "2020-01-01T00:00:00Z"}}, f)
+            self.assertEqual(gk._login()[0], "new")
+            self.assertIn("expired", gk._fetch()["error"])
+
+
+class PlanUsageReader(unittest.TestCase):
+    def test_cache_stale_and_reset(self):
+        def res(p, reset):
+            return {"limits": [{"percent": p, "resets_at": reset}]}
+        answers = [res(1, "2099-01-01T00:00:00Z"), {"error": "offline"}, res(2, "2020-01-01T00:00:00Z"), {"error": "offline"}]
+        read = plan_usage.Reader(lambda: answers.pop(0))
+        self.assertEqual(read()["limits"][0]["percent"], 1)
+        read()
+        self.assertEqual(len(answers), 3, "cached")
+        self.assertEqual(read(True)["stale"], "offline")
+        self.assertEqual(read(True)["limits"][0]["percent"], 2)
+        self.assertEqual(read(), {"error": "offline"}, "a window already reset is read again and never kept")
 
 
 if __name__ == "__main__":

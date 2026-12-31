@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import config  # first: loads the settings file
-import api_budget, caldav, agy_usage, claude_usage, opencode_usage, github, agents, routines_cal, repo_icons, term, preview
+import api_budget, caldav, agy_usage, claude_usage, codex_usage, grok_usage, opencode_usage, github, agents, routines_cal, repo_icons, term, preview
 try:
     import stt
 except ImportError:
@@ -1123,7 +1123,13 @@ class Handler(BaseHTTPRequestHandler):
             if not config.flag("DASH_USAGE"):
                 return self._send(200, json.dumps({"off": True}, ensure_ascii=False).encode())
             fresh = q.get("fresh") == ["1"]
-            provs = {"antigravity": agy_usage.usage, "claude": claude_usage.usage, "opencode": opencode_usage.usage}
+            provs = {"antigravity": agy_usage.usage, "claude": claude_usage.usage, "codex": codex_usage.usage,
+                     "grok": grok_usage.usage, "opencode": opencode_usage.usage}
+            if "only" in q:  # the providers shown on this page: a hidden one is not read
+                only = q["only"][0].split(",")
+                provs = {k: fn for k, fn in provs.items() if k in only}
+                if not provs:
+                    return self._send(400, b"{}")
             with ThreadPoolExecutor(max_workers=len(provs)) as ex:
                 futs = {k: ex.submit(fn, fresh) for k, fn in provs.items()}
                 out = {}
