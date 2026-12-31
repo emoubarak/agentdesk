@@ -590,6 +590,7 @@ dialog label.ck input{width:auto;margin:0}
 .chainrow .cdot.h-opencode-go{background:var(--accent)}
 .chainrow .cdot.h-openrouter{background:var(--vio)}
 .chainrow .cdot.h-agy{background:var(--warn)}
+.chainrow .cdot.h-claude{background:var(--danger)}
 @media(max-width:520px){.chainrow .ord{display:none}.chainrow{flex-wrap:wrap}.chainrow .pick[data-chain-h],.chainrow .pick[data-chain-p],.chainrow .pick[data-chain-m],.chainrow .pick[data-chain-t]{flex:1 1 42%;width:auto}}
 .stabs{margin:10px 0 14px;max-width:100%;overflow-x:auto;scrollbar-width:none}
 
@@ -1191,6 +1192,8 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 .chip svg.i{width:12px;height:12px;color:var(--muted)}
 .rtlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 8px}
 .dbtns{display:flex;gap:6px;flex-wrap:wrap}
+.splitb{display:inline-flex}.splitb[hidden]{display:none}.splitb>#iClaude{border-top-right-radius:0;border-bottom-right-radius:0}.splitb>#iAssignMore{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px;padding-left:6px;padding-right:6px}
+.tab .trun,.tcur .trun{font-size:12px;font-weight:500;color:var(--muted);flex:none;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nav .short{display:none}
 .chev-r{transform:rotate(-90deg)}
 .chev{transition:transform .16s var(--ease)}
@@ -1517,7 +1520,16 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 
 <dialog id="iDlg">
   <form method="dialog" id="iForm">
-    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">Assign to Browsie</button><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button></span></div>
+    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">Assign to Browsie</button><span class="splitb"><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button><button type="button" id="iAssignMore" class="ghost" aria-controls="iAssign" aria-expanded="false" aria-label="Choose agent, model and effort" title="Choose agent, model and effort"></button></span></span></div>
+    <div id="iAssign" class="jvbox" hidden>
+      <div class="three">
+        <div><label for="aH">Agent</label><div class="pick block" id="aH" data-pick="aH" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
+        <div id="aMBox"><label for="aM">Model</label><div class="pick block" id="aM" data-pick="aM" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
+        <div id="aEBox"><label for="aE">Effort</label><div class="pick block" id="aE" data-pick="aE" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
+      </div>
+      <p class="hint" id="aHint"></p>
+      <div style="text-align:right;margin-top:8px"><button type="button" id="aTiers" class="ghost">Edit Auto tiers</button> <button type="button" class="pri" id="aGo">Assign</button></div>
+    </div>
     <div id="iRepoBox"><label for="iRepo">Project</label><div class="pick block" id="iRepo" data-pick="iRepo" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
     <label for="iTitle">Title</label><input id="iTitle" required autocomplete="off">
     <div class="lbh"><label for="iBody">Description</label><div class="seg" id="iMode"><button type="button" data-md="edit" class="on">Write</button><button type="button" data-md="prev">Preview</button></div></div>
@@ -2076,7 +2088,7 @@ function issRow(i,repo,showRepo){
   const cls=pr===L.high||late?" is-hi":st==="doing"?" is-doing":st==="review"?" is-rev":(a===L.ai||i.labels.some(l=>l.name.toLowerCase()===READY))?" is-ok":"";
   return `<div class="iss${cls}" data-i="${i.n}" data-repo="${esc(repo)}"><button class="chk" data-close title="Close as done" aria-label="Close as done"></button><div class="tt">
     <div class="t" role="button" tabindex="0">${esc(i.title)}<small>#${i.n}</small></div>
-    <div class="mt">${stSel(i,repo)}${autSel(i,repo)}${prioTag(i)}${dueTag(i)}${agentsTag(i,repo)}${showRepo?`<span class="tag" title="${esc(repo)}">${esc(repo.split("/")[1])}</span>`:""}${otherTags(i)}
+    <div class="mt">${stSel(i,repo)}${autSel(i,repo)}${prioTag(i)}${dueTag(i)}${agentsTag(i,repo)}${issueRuns(repo,i.n).map(r=>`<span class="tag mdl" title="Agent running on this issue">${esc(r)}</span>`).join("")}${showRepo?`<span class="tag" title="${esc(repo)}">${esc(repo.split("/")[1])}</span>`:""}${otherTags(i)}
     ${byTag(i)}<span title="Updated ${ago(i.updated)}">${agoS(i.updated)}</span>${i.comments?`<span title="${i.comments} comment${i.comments>1?"s":""}">${si("chat")}${i.comments}</span>`:""}</div></div></div>`;
 }
 const STALE=30*DAY;
@@ -2197,7 +2209,8 @@ async function localAct(b,extra){
   try{
     if(a==="terminal"||a==="claude"){
       askNotif();const k=a==="terminal"?"shell":CFG.agent;const r=await tpost("new",{repo,kind:k,...extra});tClaimNew.add(r.id);
-      if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind:k,created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false}];
+      if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind:r.kind||k,created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false,...(r.run?{run:r.run,issue:repo+"#"+extra.n}:{})}];
+      if(r.run)toast(r.run+(r.why?.length?` (${r.why.join(", ")})`:""));
       if($("#iDlg").open)$("#iDlg").close();
       if(a==="terminal"&&rQ){rQ="";const q=$("#rq");if(q)q.value="";renderSide()}
       if(a==="terminal"){termSel[""]=r.id;go("@term");requestAnimationFrame(()=>tfocus(r.id))}else openTerm(repo,r.id);return}
@@ -2310,7 +2323,7 @@ function renderLoop(){
     const lu=db.ui.loop||{};
     body=`<div id="loopModelsBox" class="lgridm">
       <div>
-        <div class="cfgcard"><div class="cfghead"><span class="cbadge">Fix</span><h4>Coding chain</h4><small>Diff 1-2 local, 3-4 frontier</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">${si("plus")}Add fallback</button></div></div>
+        <div class="cfgcard"><div class="cfghead"><span class="cbadge">Fix</span><h4>Coding chain</h4><small>Diff 1-2 local, 3-4 frontier. Also the Auto tiers of "Assign to agent"</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">${si("plus")}Add fallback</button></div></div>
         <div class="cfgcard"><div class="cfghead"><span class="cbadge">Review</span><h4>PR review chains</h4><small>1st pass, 2nd pass escalation</small></div>
           <label style="margin:4px 0 2px;font-size:12px">1st pass (fast)</label><div id="loopR1Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r1" class="ghost">${si("plus")}Add 1st pass</button></div>
           <label style="margin:10px 0 2px;font-size:12px">2nd pass (deep)</label><div id="loopR2Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r2" class="ghost">${si("plus")}Add 2nd pass</button></div></div>
@@ -2478,6 +2491,7 @@ function openIssue(repo,i,preset){
   $("#iInfo").textContent=i?`${repo} #${i.n}, opened by ${i.author||"?"} ${ago(i.created)}`:"New issue";
   $("#iCloseBox").hidden=!i;$("#iLink").hidden=!i;if(i)$("#iLink").href=i.url;$("#iSave").textContent=i?"Save":"Create issue";$("#iSave").disabled=false;
   $("#iClaude").hidden=!(i&&findRepo(repo)?.r.local&&i.author===owners().find(o=>o.me)?.login);
+  assignReset(repo,i);
   $("#iAgents").hidden=!canAgents(repo,i);$("#iAgentsForm").hidden=true;agentsSt();
   $("#iLblBox").hidden=$("#iCmtBox").hidden=!i;
   dlgLabels=i?i.labels.filter(l=>!OURS.includes(l.name)).map(l=>({...l})):[];dlgRepoLabels=[];$("#iLbls").innerHTML=lblHTML();
@@ -2503,7 +2517,50 @@ $("#iLbls").onkeydown=e=>{if(e.target.id!=="iLblIn"||e.key!=="Enter")return;e.pr
 $("#iCmtB").onclick=async()=>{const t=$("#iCmt").value.trim();if(!t||!editI)return;const {repo,n}=editI,b=$("#iCmtB");b.disabled=true;
   try{await ghPost("comment",{repo,n,body:t});$("#iCmt").value="";const i=findIssue(repo,n);if(i)i.comments++;await loadComments(repo,n);toast("Comment posted on GitHub.")}
   catch(e){toast("Comment not posted: "+e.message)}b.disabled=false};
-$("#iClaude").onclick=()=>{if(!editI)return;const b=$("#iClaude");b.dataset.loc="claude";b.dataset.repo=editI.repo;localAct(b,{n:editI.n})};
+// ---------- assign to agent: main click = Auto, chevron = one harness, model and effort ----------
+const issueRuns=(repo,n)=>TS.filter(s=>s.issue===repo+"#"+n&&s.run).map(s=>s.run);
+const autoTiers=()=>String(db.ui.loop?.fix_chain||LOOP.d?.loop?.fix_chain||"").split(",").map(e=>e.trim()).filter(e=>e&&!/^local(:|$)/.test(e));
+const ASSIGN_HARNESSES=[["auto","Auto"],["claude","Claude"],["agy","Antigravity"],["opencode","OpenCode"]];
+const effortOpts=l=>[["","Default"],...CHAIN_THINKING.filter(([k])=>l.includes(k))];
+function assignModels(h){
+  if(h==="claude")return CLAUDE_MODELS.filter(Boolean);
+  if(h==="agy")return agyFamilies();
+  return Object.entries(chainModels.opencode||{}).flatMap(([p,l])=>l.map(m=>p+"/"+m))}
+function assignEfforts(h,m){
+  if(h==="claude")return["low","medium","high","xhigh","max"];
+  if(h==="agy"){const own=(chainModels.agy||[]).filter(x=>m&&baseModel(x)===m).map(suffixThinking).filter(Boolean);return own.length?own:["low","medium","high","xhigh","max"]}
+  return m?["low","medium","high","xhigh","max"]:[]}// opencode: the effort is a suffix of the model
+function assignPaint(sel){
+  const h=sel.h,models=h==="auto"?[]:assignModels(h),m=models.includes(sel.m)?sel.m:"",efforts=h==="auto"?[]:assignEfforts(h,m),t=efforts.includes(sel.t)?sel.t:"";
+  pkSet("aH",ASSIGN_HARNESSES,h,{cb:v=>assignPaint({h:v,m:"",t:""})});
+  pkSet("aM",[["","Default"],...models.map(x=>[x,x])],m,{cb:v=>assignPaint({h,m:v,t})});
+  pkSet("aE",effortOpts(efforts),t,{cb:v=>assignPaint({h,m,t:v})});
+  $("#aMBox").hidden=h==="auto";$("#aEBox").hidden=!efforts.length;
+  const tiers=autoTiers();
+  $("#aHint").textContent=h!=="auto"?"":tiers.length?`Tiers: ${tiers.map(tierName).join("; then ")}. Starts at the first, moves up only on red CI, requested changes or a blocked ticket.`
+    :CFG.loop?"Auto follows the coding chain of the agent loop.":`No tier set: Auto runs ${AGENTN[CFG.agent]||"the default agent"}.`}
+const tierName=e=>e.replace(/^agy(:|$)/,"Antigravity ").replace(/^claude(:|$)/,"Claude ").replace(/^opencode(:|$)/,"OpenCode ").replace(/:none$/,"").replace(/[:#](low|medium|high|xhigh|max)$/,", $1").trim();
+const assignSel=()=>({h:$("#aH").value,m:$("#aM").value,t:$("#aE").value});
+function assignEntry({h,m,t}){
+  if(h==="auto")return "auto";
+  if(h==="opencode")return m?m+(t?"#"+t:""):"opencode";
+  return entryStr({h,p:"",m,t})}
+function assignReset(repo,i){
+  const can=!$("#iClaude").hidden,named=!autoTiers().length&&!CFG.loop;
+  $("#iClaude").parentElement.hidden=!can;$("#iAssign").hidden=true;$("#iAssignMore").setAttribute("aria-expanded","false");
+  $("#iClaude").disabled=$("#iAssignMore").disabled=$("#aGo").disabled=false;
+  $("#iClaude").innerHTML=si("spark")+"Assign to "+(named?AGENTN[CFG.agent]||"agent":"agent");
+  $("#iClaude").title="Auto: terminal in the page with the agent already given the issue instructions";
+  const runs=i?issueRuns(repo,i.n):[];if(runs.length)$("#iInfo").textContent+=". Running: "+runs.join("; ")}
+function assignIssue(b,choice){if(!editI)return;b.dataset.loc="claude";b.dataset.repo=editI.repo;localAct(b,{n:editI.n,assign:choice})}
+$("#iClaude").onclick=()=>assignIssue($("#iClaude"),"auto");
+$("#iAssignMore").innerHTML=si("chev");
+$("#iAssignMore").onclick=async()=>{if(!editI)return;const box=$("#iAssign"),open=box.hidden,{repo}=editI;
+  box.hidden=!open;$("#iAssignMore").setAttribute("aria-expanded",open);if(!open)return;
+  const sel=db.ui.assign?.[repo]||{h:"auto",m:"",t:""};assignPaint(sel);
+  if(!chainModels.agy.length&&!Object.keys(chainModels.opencode).length){$("#aGo").disabled=true;await loadChain();$("#aGo").disabled=false;if(editI?.repo===repo)assignPaint(sel)}};
+$("#aGo").onclick=()=>{if(!editI)return;const sel=assignSel();(db.ui.assign||={})[editI.repo]=sel;save();assignIssue($("#aGo"),assignEntry(sel))};
+$("#aTiers").onclick=()=>{$("#iDlg").close();loopTab="models";if(cur==="@loop")render();else go("@loop")};
 $("#iCancel").onclick=()=>$("#iDlg").close();
 $("#iForm").onsubmit=async e=>{e.preventDefault();const t=$("#iTitle").value.trim();if(!t)return;$("#iSave").disabled=true;
   const body=withDue($("#iBody").value,$("#iDue").value),a=$("#iAut").value,st=$("#iSt").value,pr=$("#iPrio").value;
@@ -2946,6 +3003,7 @@ const AGENTN={claude:"Claude","claude-ask":"Claude",opencode:"opencode","opencod
 const LAUNCH=[["claude-ask","Claude"],["opencode","OpenCode"],["agy","Antigravity"],["pi","Pi"]];
 const launchHtml=s=>{if(!s||s.kind!=="shell")return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Open an agent in this folder">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Open ${l} in this folder" title="Open ${l} in this folder">${l}</button>`).join("")}</div>`:""};
 $("#iClaude").innerHTML=si("spark")+"Assign to "+(AGENTN[CFG.agent]||"agent");
+const runTag=s=>s.run?`<small class="trun" title="${esc(s.run)}">${esc(s.run)}</small>`:"";
 const tWho=s=>s.agent||AGENTN[s.kind]||({pi:"Pi",opencode:"opencode",agy:"Antigravity"})[s.chat]||"Claude";
 const termAuto=(s,l)=>{const n=tRepo(s.repo),same=l.filter(x=>!x.name||x.id===s.id).sort((a,b)=>a.created-b.created||(a.id<b.id?-1:1));
   return n+(same.length>1?" "+(same.findIndex(x=>x.id===s.id)+1):"")};
@@ -4215,7 +4273,7 @@ function notifBtn(){
 const selOf=full=>{const l=repoTerms(full);if(!l.some(s=>s.id===termSel[full]))termSel[full]=l[l.length-1]?.id;return termSel[full]};
 function termBar(full){const l=repoTerms(full),sel=selOf(full),where=full?"in the project folder":"in ~/repos";
   const c=l.find(s=>s.id===sel),w=l.filter(s=>s.id!==sel&&s.state==="wait").length;
-  return `<button type="button" class="tcur" data-tlist aria-haspopup="dialog" aria-label="${c?esc(termName(c,repoTerms(c.repo)))+", ":""}${l.length} terminals open: show the list">${c?ricT(c.repo,"ri-t")+tdot(tstate(c),tWho(c))+`<b>${esc(termName(c,repoTerms(c.repo)))}</b>`+hostTag(c):"<b>Terminals</b>"}${si("chev")}${l.length>1?`<small class="${w?"wait":""}" title="${w?w+" waiting for you":l.length+" open"}">${w?w+" waiting":l.length}</small>`:""}</button><div class="ttabs">`+l.map(s=>{const n=esc(termName(s,repoTerms(s.repo)));return `<div class="tab ${s.id===sel?"on":""}" role="tab" tabindex="0" draggable="true" aria-selected="${s.id===sel}" data-tsel="${s.id}" title="${esc(tProj(s)+termText(s))}${s.host===RID?`. Runs on ${RL}`:""}. Drag to move it, double-click (or F2) to rename it. On the PC: tmux -L dashboard attach -t ${s.id}">${ricT(s.repo,"ri-t")}${tdot(tstate(s),tWho(s))}<span>${n}</span>${hostTag(s)}<button type="button" class="tx ${armKill===s.id?"sure":""}" data-tkill="${s.id}" aria-label="Close ${n}" title="Close this terminal: whatever runs in it will stop">${armKill===s.id?"Close?":si("x")}</button></div>`}).join("")+`</div>`
+  return `<button type="button" class="tcur" data-tlist aria-haspopup="dialog" aria-label="${c?esc(termName(c,repoTerms(c.repo)))+", ":""}${l.length} terminals open: show the list">${c?ricT(c.repo,"ri-t")+tdot(tstate(c),tWho(c))+`<b>${esc(termName(c,repoTerms(c.repo)))}</b>`+hostTag(c)+runTag(c):"<b>Terminals</b>"}${si("chev")}${l.length>1?`<small class="${w?"wait":""}" title="${w?w+" waiting for you":l.length+" open"}">${w?w+" waiting":l.length}</small>`:""}</button><div class="ttabs">`+l.map(s=>{const n=esc(termName(s,repoTerms(s.repo)));return `<div class="tab ${s.id===sel?"on":""}" role="tab" tabindex="0" draggable="true" aria-selected="${s.id===sel}" data-tsel="${s.id}" title="${esc(tProj(s)+termText(s))}${s.host===RID?`. Runs on ${RL}`:""}. Drag to move it, double-click (or F2) to rename it. On the PC: tmux -L dashboard attach -t ${s.id}">${ricT(s.repo,"ri-t")}${tdot(tstate(s),tWho(s))}<span>${n}</span>${hostTag(s)}${runTag(s)}<button type="button" class="tx${armKill===s.id?"sure":""}" data-tkill="${s.id}" aria-label="Close ${n}" title="Close this terminal: whatever runs in it will stop">${armKill===s.id?"Close?":si("x")}</button></div>`}).join("")+`</div>`
     +`<div class="tctl"><div class="tctlr"><span class="ph">${tviewSeg(sel)}</span><button type="button" class="tadd tnew" data-tmenu aria-haspopup="menu" aria-expanded="${!!$("#tmenu")}" aria-label="Open a new terminal ${where}" title="Open a new terminal ${where}">${si("plus")}${si("term")}</button>`
     +`${c&&chatOn(c.id)?`<button type="button" class="tadd tcside ghost" data-cside="${c.id}" aria-controls="cside-${c.id}" aria-expanded="${chatSideOpen()}" aria-label="Chat info and shared media" title="Chat info and shared media">${si("cols")}</button>`:""}${notifBtn()}${talkBarBtn()}</div></div>`}
 function termView(r){
@@ -4764,20 +4822,23 @@ let chainWritable=true, chainRows=[], chainModels={agy:[],opencode:{}}, setTab="
 let loopChains={fix:[],r1:[],r2:[]};
 const chainOrd=i=>["1st","2nd","3rd","4th","5th"][i]||(i+1)+"th";
 const CHAIN_HARNESSES=[["agy","Antigravity"],["opencode","OpenCode"]];
-const LOOP_HARNESSES=[["local","Local LLM"],["agy","Antigravity"],["opencode","OpenCode"]];
+const LOOP_HARNESSES=[["local","Local LLM"],["claude","Claude"],["agy","Antigravity"],["opencode","OpenCode"]];
+const CLAUDE_MODELS=["sonnet","opus","haiku",""];
 const CHAIN_PROVIDERS=[["opencode-go","OpenCode Go"],["openrouter","OpenRouter"]];
 const CHAIN_THINKING=[["","Default"],["none","None"],["low","Low"],["medium","Medium"],["high","High"],["xhigh","XHigh"],["max","Max"]];
-function dotClass(r){if(r.h==="local")return "h-local";if(r.h==="agy")return "h-agy";return r.p==="openrouter"?"h-openrouter":"h-opencode-go"}
+function dotClass(r){if(r.h==="local")return "h-local";if(r.h==="claude")return "h-claude";if(r.h==="agy")return "h-agy";return r.p==="openrouter"?"h-openrouter":"h-opencode-go"}
 function suffixThinking(m){const x=/(?:-(low|medium|high|xhigh))$/.exec(m||"");return x?x[1]:""}
 function baseModel(m){return (m||"").replace(/-(low|medium|high|xhigh)$/,"")}
 function agyFamilies(){const out=[];for(const id of chainModels.agy||[]){const f=baseModel(id);if(!out.includes(f))out.push(f)}return out}
-function modelsFor(r){if(r.h==="local")return["local-model"];return r.h==="agy"?agyFamilies():(chainModels.opencode||{})[r.p]||[]}
+function modelsFor(r){if(r.h==="local")return["local-model"];if(r.h==="claude")return CLAUDE_MODELS;return r.h==="agy"?agyFamilies():(chainModels.opencode||{})[r.p]||[]}
 function parseEntry(e){e=(e||"").trim();
   if(e==="local"||e.startsWith("local:")){return{h:"local",p:"",m:e.slice(6)||"local-model",t:""}}
+  if(e==="claude"||e.startsWith("claude:")){const[,m="",t=""]=e.split(":");return{h:"claude",p:"",m,t}}
   if(e==="agy"||e.startsWith("agy:")){const rest=e.slice(4),i=rest.indexOf(":"),raw=i>=0?rest.slice(0,i):rest,t=i>=0?rest.slice(i+1):"";return{h:"agy",p:"",m:baseModel(raw),t:t||suffixThinking(raw)}}
   let body=e.startsWith("opencode:")?e.slice(9):e,t="";const h=body.indexOf("#");if(h>=0){t=body.slice(h+1);body=body.slice(0,h)}
   const i=body.indexOf("/");return i>0?{h:"opencode",p:body.slice(0,i),m:body.slice(i+1),t}:{h:"opencode",p:"opencode-go",m:body,t}}
 function entryStr(r){if(r.h==="local")return "local:"+(r.m||"local-model");
+  if(r.h==="claude")return "claude"+(r.t?":"+r.m+":"+r.t:r.m?":"+r.m:"");
   if(r.h==="agy"){const t=r.t||"none",full=chainModels.agy||[];
     if(t!=="none"&&full.includes(r.m+"-"+t))return "agy:"+r.m+"-"+t;
     const vars=full.filter(x=>x===r.m||x.startsWith(r.m+"-")),pick=vars.find(x=>x.endsWith("-medium"))||vars[0]||r.m;
@@ -4789,7 +4850,7 @@ function renderChainList(boxId,rows,group,allowLocal,writable,emptyText){const b
   box.innerHTML=rows.length?rows.map((r,i)=>{const ms=modelsFor(r),knownP=CHAIN_PROVIDERS.some(([k])=>k===r.p),knownT=CHAIN_THINKING.some(([k])=>k===r.t),isLoc=r.h==="local";
     const hOpts=H.map(([k,l])=>({v:k,l}));if(!H.some(([k])=>k===r.h))hOpts.push({v:r.h,l:r.h});
     const pOpts=CHAIN_PROVIDERS.map(([k,l])=>({v:k,l}));if(!knownP)pOpts.push({v:r.p,l:r.p});
-    const mOpts=ms.map(m=>({v:m,l:m}));if(r.m&&!ms.includes(r.m))mOpts.push({v:r.m,l:r.m});if(!mOpts.length)mOpts.push({v:"",l:"None"});
+    const mOpts=ms.map(m=>({v:m,l:m||"Default"}));if(r.m&&!ms.includes(r.m))mOpts.push({v:r.m,l:r.m});if(!mOpts.length)mOpts.push({v:"",l:"None"});
     const tOpts=CHAIN_THINKING.map(([k,l])=>({v:k,l}));if(!knownT)tOpts.push({v:r.t,l:r.t});
     const save=(fn)=>v=>{syncRows();const rr=list()[i];if(!rr)return;fn(rr,v);chainPaint()};
     return `<div class="chainrow" data-cg="${group}"><span class="cdot ${dotClass(r)}" title="${esc(r.h==="opencode"?r.p:r.h)}"></span><span class="ord">${chainOrd(i)}</span>`

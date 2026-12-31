@@ -30,7 +30,7 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | `DASH_TMUX` | `agentdesk` | tmux server name (`tmux -L`) |
 | `DASH_LOCAL_TERMINALS` | off | allow terminals from loopback (without Tailscale) |
 | `DASH_BYPASS` | off | offer the variants that skip the agent's permission prompts |
-| `DASH_AGENT` | `claude-ask` | kind started by the one-click run buttons |
+| `DASH_AGENT` | `claude-ask` | kind started by the one-click run buttons; for an issue it also sets the permission mode (`claude` or `agy-auto`: no prompts, with `DASH_BYPASS`) and the agent used when Auto has no tier list |
 | `DASH_PROGRAMS` | | replace commands: `kind=command;kind=command` |
 | `DASH_SCOPE` | on if `systemd-run` exists | `0` keeps the tmux server in the service's own cgroup |
 | `DASH_SCRUB_PREFIXES`, `DASH_SCRUB_DIR` | | variables and PATH entries that must not reach a terminal |
@@ -49,6 +49,19 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | `DASH_AGENT_CHAIN` | | ordered fallbacks for tasks launched from outside the page (`term.py agy …`, e.g. alert repairs): `agy[:model[:thinking]]`, `opencode[:provider/model[#thinking]]` or a bare `provider/model[#thinking]` (OpenCode). An `agy` entry is skipped while its quota is exhausted (`agy usage`); an `opencode` entry is probed with one tiny `opencode run` and skipped when it does not answer. The first entry that answers opens the terminal (Antigravity interactive, thinking as `--effort`; OpenCode via `opencode run -m provider/model#thinking`); when none does, Antigravity opens as usual. Editable in the page (⚙ dialog, "Repair agents": per entry a harness select, a provider select for OpenCode, a model select and a thinking select, the model lists fed by `agy models` and `opencode models --standalone`), which rewrites this line of the settings file; a read-only file is shown but cannot be saved |
 | `DASH_SKILL_SUMMARIES` | | JSON file of skill summaries for the "/" menu |
 | `DASH_USAGE` | off | show Antigravity, Claude and OpenCode Go plan usage in the sidebar (can be hidden again from Settings → Display) |
+
+### Assigning an issue (Auto tiers)
+
+The tier list of **Assign to agent** is the coding chain of the agent loop (`#loop`, Models, also reached with "Edit
+Auto tiers" in the picker): `ui.loop.fix_chain` in `data.json`, else the `loop.fix_chain` printed by `DASH_LOOP_CMD`.
+Entries, comma separated, first tier first: `claude[:model[:effort]]`, `agy[:model[:effort]]` or
+`provider/model[#effort]` (OpenCode). `local` entries are skipped here (no terminal for them), and so is an `agy` tier
+while its quota is exhausted. The loop must understand the `claude` entries if you add some.
+
+Auto starts at the first tier. It goes one tier above the last one used on the issue only when the issue's open agent
+pull request has red CI or requested changes, or the loop lists the issue as blocked. The last tier used per issue is
+kept in `$DASH_TERM_STATE/assign-levels.json`. With no tier list, Auto starts `DASH_AGENT` as before. OpenCode
+terminals opened from an issue always keep their permission prompts.
 
 ### Second machine (optional)
 

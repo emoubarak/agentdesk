@@ -495,12 +495,32 @@ def sessions():
                "ask": bool(s.get("ask")) and st == "wait"}
         if down:
             row["offline"] = True
+        run = read_run(tid)
+        if run:
+            row.update(issue=str(run.get("issue") or ""), run=str(run.get("run") or ""))
         out.append(row)
     return _sorted(out, tb["order"])
 
 
 def find(tid):
     return next((s for s in sessions() if s["id"] == tid), None)
+
+
+def read_run(tid):
+    """{"issue", "run", "args"} of a terminal opened by assigning an issue, else {}."""
+    try:
+        with open(os.path.join(STATE, tid + ".run"), encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def set_run(tid, issue, run, args=()):
+    """Note the issue a terminal works on, the harness, model and effort shown for it, and the flags to resume with."""
+    os.makedirs(STATE, exist_ok=True)
+    with open(os.path.join(STATE, tid + ".run"), "w", encoding="utf-8") as f:
+        json.dump({"issue": issue, "run": run, "args": list(args)}, f, ensure_ascii=False)
 
 
 SERVICE_ENV = ("HOST", "PORT")
@@ -578,7 +598,7 @@ def kill(tid):
 
 
 def _forget(tid):
-    for ext in (".json", ".seen", ".claude.json", ".pi.json", ".opencode.json", ".agy.json", ".proc.json", ".auto", ".tmp", ".pi.tmp", ".opencode.tmp"):
+    for ext in (".json", ".seen", ".claude.json", ".pi.json", ".opencode.json", ".agy.json", ".proc.json", ".auto", ".run", ".tmp", ".pi.tmp", ".opencode.tmp"):
         try:
             os.remove(os.path.join(STATE, tid + ext))
         except OSError:
@@ -664,6 +684,9 @@ def restore(env, snap=None, force=False):
             ap = agy_file(conv, host) if conv else ""
             if conv and ap and (host != REMOTE_ID or remote_ok()) and os.path.isfile(ap):
                 cmd = PROGRAMS[kind].split() + ["--conversation", conv]
+        run = read_run(t["id"]) if cmd else {}  # without a resumed conversation the assignment is over
+        if run:
+            cmd += [str(a) for a in run.get("args") or []]  # same model and effort as before
         try:
             if host:
                 new = create(str(t.get("repo") or HOME_REPOS), d, kind, env, cmd, host=host)
@@ -672,6 +695,8 @@ def restore(env, snap=None, force=False):
         except (RuntimeError, OSError, subprocess.SubprocessError):
             continue
         done.append((t["id"], new))
+        if run:
+            set_run(new, run.get("issue", ""), run.get("run", ""), run.get("args") or [])
         if kind in ("opencode", "opencode-auto") and sid:
             try:
                 with open(os.path.join(STATE, new + ".opencode.json"), "w") as f:
@@ -3033,6 +3058,24 @@ def agent_chain():
             out.append(("opencode", e[len("opencode:"):] or "", ""))
         elif "/" in e:  # bare provider/model[#thinking]: an OpenCode entry
             out.append(("opencode", e, ""))
+    return out
+
+
+def parse_tiers(chain):
+    """Tiers of the Auto policy, cheapest first, as (harness, model, effort). The list is the agent loop's coding chain,
+    same entries as above plus `claude[:<model>[:<effort>]]`. `local` entries cannot open a terminal: left out."""
+    out = []
+    for e in str(chain or "").split(","):
+        e = e.strip()
+        head, _, rest = e.partition(":")
+        if head in ("claude", "agy"):
+            model, _, effort = rest.partition(":")
+            out.append((head, model, effort))
+        elif e == "opencode":
+            out.append(("opencode", "", ""))
+        elif head != "local" and "/" in e:
+            model, _, effort = (rest if head == "opencode" else e).partition("#")
+            out.append(("opencode", model, effort))
     return out
 
 

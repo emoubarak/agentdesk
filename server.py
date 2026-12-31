@@ -389,6 +389,102 @@ def agy_cmd(t, folder, bypass=True):
             "-i", claude_prompt(t)]
 
 
+TIER_RX = re.compile(r"(claude|agy)(:[\w.\-]*(:[\w\-]*)?)?|opencode|(opencode:)?[\w.\-]+/[\w.\-/:~#]+")
+HARNESSES = {"claude": "Claude", "agy": "Antigravity", "opencode": "OpenCode"}
+
+
+def auto_policy():
+    """(tiers, blocked tickets). Assigning with Auto and the agent loop share one tier list: the loop's coding chain
+    (Agent loop, Models: data.json ui.loop.fix_chain, else the one the loop reports)."""
+    loop = {}
+    if LOOP_CMD:
+        try:
+            loop = loop_state().get("loop") or {}
+        except Exception as e:
+            print(f"auto: loop state unreadable: {e}", file=sys.stderr, flush=True)
+    own = ((read_db().get("ui") or {}).get("loop") or {}).get("fix_chain")
+    return term.parse_tiers(own or loop.get("fix_chain")), loop.get("blocked") or []
+
+
+def failure_signals(repo, n, blocked):
+    """Verifiable signs that work on this issue failed; never what an agent says about its difficulty."""
+    try:
+        prs = GH.agent_prs()["prs"]
+    except Exception as e:
+        print(f"auto: agent pull requests unreadable: {e}", file=sys.stderr, flush=True)
+        prs = []
+    out = []
+    for p in prs:
+        if p.get("repo") == repo and p.get("fixes") == n:
+            if p.get("ci") in ("failure", "error"):
+                out.append("CI red")
+            if p.get("review") == "CHANGES_REQUESTED":
+                out.append("changes requested")
+    if any(str(x.get("key", "")).lower() == f"{repo}#{n}".lower() for x in blocked):
+        out.append("blocked in the agent loop")
+    return list(dict.fromkeys(out))
+
+
+def _levels_path():
+    return os.path.join(term.STATE, "assign-levels.json")
+
+
+def read_levels():
+    """{"owner/repo#n": index of the tier Auto used last}."""
+    try:
+        d = json.loads(readf(_levels_path()))
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def save_level(key, level):
+    with LOCK:
+        d = {**read_levels(), key: level}
+        os.makedirs(term.STATE, exist_ok=True)
+        with open(_levels_path() + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        os.replace(_levels_path() + ".tmp", _levels_path())
+
+
+def assignment(t, folder, choice, kind):
+    """An issue handed to an agent. choice: "auto", or one harness/model/effort written like a chain entry. kind (the
+    DASH_AGENT of the page) gives the permission mode, and the agent when Auto has no tier. Returns (terminal kind,
+    command, label shown, flags to resume with, Auto tier index or None, failure signals)."""
+    unattended = kind in ("claude", "agy-auto", "opencode-auto")
+    level, why, prefix = None, [], ""
+    if choice == "auto":
+        tiers, blocked = auto_policy()
+        prefix = "Auto: "
+        harness, model, effort = "agy" if kind.startswith("agy") else "opencode" if kind.startswith("opencode") else "claude", "", ""
+        if tiers:
+            why = failure_signals(t["repo"], t["n"], blocked)
+            # first tier; with a failure signal, one above the tier used last on this issue
+            level = min(int(read_levels().get(f"{t['repo']}#{t['n']}", 0)) + 1, len(tiers) - 1) if why else 0
+            if tiers[level][0] == "agy" and term.agy_quota_exhausted():
+                level = next((j for j in range(level, len(tiers)) if tiers[j][0] != "agy"), level)
+            harness, model, effort = tiers[level]
+            prefix = f"Auto tier {level + 1}/{len(tiers)}: "
+    else:
+        if not TIER_RX.fullmatch(choice):
+            raise ValueError("unknown agent")
+        harness, model, effort = term.parse_tiers(choice)[0]
+    effort = "" if effort == "none" else effort
+    label = prefix + " ".join(x for x in (HARNESSES[harness], model) if x) + (f", {effort}" if effort else "")
+    if harness == "opencode":
+        # `mini` takes a model and stays open (as term.opencode_task); thinking is a suffix of the model
+        cmd = [shutil.which("opencode") or os.path.expanduser("~/.local/bin/opencode"), "mini", "--standalone"]
+        if model:
+            cmd += ["-m", model + ("#" + effort if effort else "")]
+        return "opencode", cmd + ["--prompt", claude_prompt(t)], label, [], level, why
+    args = (["--model", model] if model else []) + (["--effort", effort] if effort else [])
+    if harness == "agy":
+        cmd = agy_cmd(t, folder, unattended)
+        return "agy-auto" if unattended else "agy", cmd[:-2] + args + cmd[-2:], label, args, level, why
+    cmd = claude_cmd(t, unattended)
+    return "claude" if unattended else "claude-ask", cmd[:-1] + args + cmd[-1:], label, args, level, why
+
+
 def remote_open(d, host, me):
     """Open VS Code (Remote-SSH) on the viewing machine, in folder d of this one."""
     cmd = ["code", "--remote", "ssh-remote+" + me, d]
@@ -970,7 +1066,7 @@ class Handler(BaseHTTPRequestHandler):
                 p = clone_path(full)
                 if not p:
                     return self._msg(409, "repo not cloned on this PC: clone it first")
-            cmd = None
+            cmd, run = None, None
             agents_kinds, unattended = ("claude", "claude-ask", "agy", "agy-auto"), kind in ("claude", "agy-auto")
             skip = term.bypass_args() if unattended else []
             if d.get("ev") is not None:
@@ -997,16 +1093,29 @@ class Handler(BaseHTTPRequestHandler):
                     cmd = ["env", "CLAUDE_ROUTE=auto", CLAUDE, *skip, ev_prompt]
             elif d.get("n") is not None:
                 i = next((i for o in GH.tree()["owners"] for r in o["repos"] if r["full"] == full for i in r["issues"] if i["n"] == d["n"]), None)
-                if kind not in agents_kinds or not i:
+                if not i or (d.get("assign") is None and kind not in agents_kinds):
                     return self._msg(404, "issue not found in the last read")
                 t_info = {"repo": full, "n": i["n"], "title": i["title"]}
-                cmd = agy_cmd(t_info, p, unattended) if kind in ("agy", "agy-auto") else claude_cmd(t_info, unattended)
+                if d.get("assign") is None:
+                    cmd = agy_cmd(t_info, p, unattended) if kind in ("agy", "agy-auto") else claude_cmd(t_info, unattended)
+                else:
+                    try:
+                        kind, cmd, run, resume_args, level, why = assignment(t_info, p, str(d["assign"]), kind)
+                    except ValueError:
+                        return self._msg(400, "invalid agent, model or effort")
             try:
                 tid = term.create(full, p, kind, desktop_env(), cmd, host=host)
             except (RuntimeError, OSError, subprocess.SubprocessError) as e:
                 return self._msg(502, f"could not open the terminal: {e}")
+            out = {"id": tid}
+            if run:
+                key = f"{full}#{t_info['n']}"
+                term.set_run(tid, key, run, resume_args)
+                if level is not None:
+                    save_level(key, level)
+                out.update(kind=kind, run=run, why=why)
             term.WATCH.poke()
-            return self._send(200, json.dumps({"id": tid}).encode())
+            return self._send(200, json.dumps(out, ensure_ascii=False).encode())
         if a == "order":
             ids = d.get("ids")
             if not isinstance(ids, list) or len(ids) > 500:
