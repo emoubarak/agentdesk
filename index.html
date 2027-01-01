@@ -4281,7 +4281,7 @@ function chatRender(c,items){
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=chatCross(it.text)||`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
     else if(it.role==="assistant"||it.role==="note"){raw=cleanSurface(cleanCmd(it.text));
       h=`<div class="cm a${it.note||it.role==="note"?" note":""}"${it.note===false?' data-fin="1"':""}>${chatText(c,raw)}</div>`}
-    else if(it.role==="agent")h=chatSub(c,it);
+    else if(it.role==="agent")h=it.cross?chatCross(it.text):chatSub(c,it);
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;
     else if(it.role==="system"){if(it.text.startsWith("/"))c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());
       h=`<div class="cm s"><span title="${esc(it.text)}">${esc(it.text)}</span></div>`;
@@ -4293,7 +4293,7 @@ function chatCopies(c){
   c.msgs.querySelectorAll(":scope>.cmc").forEach(x=>x.remove());
   {let turn=[];const flush=()=>{if(!turn.length)return;const b=document.createElement("button");b.type="button";b.className="cmc";b.dataset.md=turn.map(x=>x.dataset.md).join("\n\n");
       b.setAttribute("aria-label","Copy this answer as Markdown");b.title="Copy everything the agent wrote in this turn, as Markdown";b.innerHTML=si("copy")+"<span>Copy</span>";turn[turn.length-1].after(b);turn=[]};
-    for(const x of [...c.msgs.children]){if(x.classList.contains("u")||x.classList.contains("csub")&&turn.at(-1)?.dataset.fin)flush();else if(x.classList.contains("a"))turn.push(x)}
+    for(const x of [...c.msgs.children]){if(x.classList.contains("u")||x.matches(".csub,.cross")&&turn.at(-1)?.dataset.fin)flush();else if(x.classList.contains("a"))turn.push(x)}
     if(!turn.at(-1)?.classList.contains("note"))flush()}}
 async function chatInt(c){try{const t=(await tpost("interrupt",{id:c.id})).returned;if(!t)return;
     const b=[...c.msgs.querySelectorAll(":scope>.cm.u")].pop();if(b&&!b.nextElementSibling?.matches(".cm.a,.acts")){b.remove();for(let i=c.items.length-1;i>=0;i--)if(c.items[i].role==="user"){c.items.splice(i,1);c.dirty=true;break}}
