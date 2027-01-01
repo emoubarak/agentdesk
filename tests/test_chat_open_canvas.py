@@ -419,7 +419,7 @@ class ChatOpenCanvas(unittest.TestCase):
         js = r"""
 const TS=[]; const KB={on:false}; const isPhone=()=>false;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const ago=d=>"2 h ago"; const snowBtn=()=>"";
+const ago=d=>"2 h ago"; const snowBtn=()=>""; const launchHtml=()=>"";
 const cWho=s=>s.agent||"Claude"; const tWho=s=>s.agent||"Claude";
 const tdot=(k,who)=>k?`<i class="ts ${k}"></i>`:"";
 const chatTyping=()=>{}; const chatBtn=()=>{}; const chatSidePaint=()=>{};

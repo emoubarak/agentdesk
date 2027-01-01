@@ -403,12 +403,14 @@ class Sessions(unittest.TestCase):
         shutil.copy("/usr/bin/sleep", fake)
         tid = term.create("a/b", self.dir, "shell", dict(os.environ))
         time.sleep(0.5)
+        self.assertIs(term.find(tid)["live"], False, "blank shell: no agent in it")
         term.tmux("send-keys", "-t", "=" + tid + ":", fake + " 30", "Enter")
         for _ in range(30):
             if term.claude_running(tid):
                 break
             time.sleep(0.1)
         self.assertTrue(term.claude_running(tid), "\"claude\" in the foreground")
+        self.assertIs(term.find(tid)["live"], True, "typed by hand in a shell: the page knows an agent runs")
         os.makedirs(term.STATE, exist_ok=True)
         with open(os.path.join(term.STATE, tid + ".json"), "w") as f:
             json.dump({"state": "wait", "t": time.time(), "msg": "Claude veut lancer Bash", "ask": True}, f)
@@ -422,6 +424,7 @@ class Sessions(unittest.TestCase):
                 break
             time.sleep(0.1)
         self.assertFalse(term.claude_running(tid), "suspended with Ctrl+Z: the shell has the keyboard")
+        self.assertIs(term.find(tid)["live"], False)
         term.kill(tid)
 
     def test_assign_kinds(self):

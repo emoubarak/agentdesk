@@ -1136,6 +1136,24 @@ test("Phone: agent launch buttons only on a blank (shell) terminal", async () =>
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Phone: launch buttons go away while an agent runs in the shell, and come back when it quits", async () => {
+  const T = live => ({ id: "t00000001", repo: "demo-user/tool", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "claude", live });
+  const p = page({ phone: true, term: [T(false)] });
+  p.w.__chat = { session: "s1", next: 1, items: [{ id: "1", role: "user", text: "Hi" }] };
+  await p.settle(); await p.settle(); await p.settle();
+  p.w.eval('go("@term")'); await p.settle(); await p.settle();
+  const n = sel => p.d.querySelectorAll(sel + " [data-launch]").length;
+  for (const [view, sel] of [["term", ".tband"], ["chat", ".tchat .claunch"]]) {
+    p.d.querySelector(`#tbar [data-tview="${view}"]`).click(); await p.settle(); await p.settle();
+    assert.equal(n(sel), 4, view + ": blank shell, buttons shown");
+    p.w.__es.emit([T(true)]); await p.settle(); await p.settle();
+    assert.equal(n(sel), 0, view + ": Claude runs, no buttons");
+    p.w.__es.emit([T(false)]); await p.settle(); await p.settle();
+    assert.equal(n(sel), 4, view + ": Claude quit, buttons back");
+  }
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("#overview goes to All issues; #loop is a dedicated tab with PRs and ready issues", async () => {
   const gh = JSON.parse(JSON.stringify(GH)), rs = gh.owners.flatMap(o => o.repos), shown = rs.find(r => r.issues.length);
   const base = shown.issues[0], hid = rs.find(r => r.full === "demo-user/cache");

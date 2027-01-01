@@ -492,7 +492,8 @@ def sessions():
                "state": st, "t": t, "msg": str(s.get("msg") or "")[:300], "unseen": st == "done" and t > seen_at(tid),
                "agent": str(s.get("agent") or AGENTS.get(x.get("kind", ""), "")),
                "chat": (who := chat_agent(tid, pid, x["kind"])), "queue": _queue_view(tid, who) if st == "busy" and not down else [],
-               "ask": bool(s.get("ask")) and st == "wait"}
+               "ask": bool(s.get("ask")) and st == "wait",
+               "live": bool(not down and (proc_info(tid).get("agent") if host == REMOTE_ID else agent_live(pid)))}
         if down:
             row["offline"] = True
         out.append(row)
