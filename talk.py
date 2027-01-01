@@ -7,7 +7,7 @@ control events as JSON: ready, user_delta/user_text, assistant_delta, tool_start
 done, error.
 
 Settings: DASH_TALK_URL (required, e.g. wss://<workspace>.ap-southeast-1.maas.aliyuncs.com/api-ws/v1/realtime?model=qwen3.8-omni-flash-realtime),
-DASH_TALK_VOICE (default Tina, zhixia on Live), DASH_TALK_KEY_FILE or DASHSCOPE_API_KEY, DASH_TALK_DEFAULT_<HARNESS>_MODEL,
+DASH_TALK_VOICE (default Tina, zhixia on Live), DASH_TALK_LIVE_MODEL (Live only: beta or alpha, default beta), DASH_TALK_KEY_FILE or DASHSCOPE_API_KEY, DASH_TALK_DEFAULT_<HARNESS>_MODEL,
 DASH_TALK_IDLE_MIN (Live is billed while the line is open: hang up after that many minutes without speech, default 15).
 """
 import array, base64, collections, difflib, json, os, queue, re, secrets, shlex, shutil, socket, ssl, struct, subprocess, threading, time, unicodedata, urllib.parse
@@ -16,6 +16,7 @@ import config, term
 
 URL = os.environ.get("DASH_TALK_URL", "")
 VOICE = os.environ.get("DASH_TALK_VOICE", "")
+LIVE_MODEL = os.environ.get("DASH_TALK_LIVE_MODEL", "") or "beta"  # alpha: clearer French word endings; beta: talks through "mmh"
 try:
     IDLE_MIN = float(os.environ.get("DASH_TALK_IDLE_MIN") or 15)
 except ValueError:
@@ -35,7 +36,7 @@ HARNESSES = {"opencode": "opencode", "open code": "opencode", "claude": "claude"
              "agy": "agy", "antigravity": "agy", "gemini": "agy", "shell": "shell", "bash": "shell",
              "terminal": "shell", "sh": "shell"}
 
-INSTRUCTIONS = """Tu es le contrôleur vocal des terminaux AgentDesk de l'utilisateur. Réponds toujours en français, une phrase courte et directe.
+INSTRUCTIONS = """Tu es le contrôleur vocal des terminaux AgentDesk de l'utilisateur. Réponds toujours en français, une phrase courte et directe, en le tutoyant. Dans ce que tu dis, écris les nombres en toutes lettres (« terminal quatre », « douze tickets ») : en chiffres, ils seraient lus en anglais. Dans les outils, garde les chiffres.
 Tu es son pont vers ses agents : tu leur transmets ses demandes, tu sais qui fait quoi, et tu lui rapportes leurs réponses. Tu ne codes pas toi-même. L'état des terminaux au début de l'appel et le résumé des appels récents, s'ils figurent plus bas, servent de contexte : ne les récite pas, et vérifie avec un outil avant d'affirmer un état. Chaque terminal a un numéro (champ number de list_terminals, 1 = premier onglet) et un nom : « le terminal 2 » désigne le numéro 2, passe ce numéro ou le nom à l'outil. Parle toujours des terminaux par leur numéro ou leur nom, jamais par leur identifiant technique t… sauf si l'utilisateur le demande.
 Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement les outils ; n'invente jamais un identifiant, un état ou un résultat.
 - Pour lister les terminaux ouverts : list_terminals.
@@ -1656,7 +1657,7 @@ class Live:
 
     def setup(self, instructions):
         return {"type": "session.update", "event_id": secrets.token_hex(8), "session": {
-            "model": "beta", "modalities": ["text", "audio"], "voice": VOICE or "zhixia", "delegation": {"type": "none"},
+            "model": LIVE_MODEL, "modalities": ["text", "audio"], "voice": VOICE or "zhixia", "delegation": {"type": "none"},
             "instructions": instructions, "tools": [{"type": "function", **t["function"]} for t in TOOLS]}}
 
     def audio(self, pcm):

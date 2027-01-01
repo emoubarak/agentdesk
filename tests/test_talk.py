@@ -81,6 +81,11 @@ class Relay(unittest.TestCase):
         t.join(5)
         self.assertFalse(t.is_alive(), "the relay did not end")
 
+    def test_live_model_version_from_settings(self):
+        with mock.patch.object(talk, "LIVE_MODEL", "alpha"):
+            self.assertEqual(talk.Live().setup("x")["session"]["model"], "alpha")
+        self.assertIn("en toutes lettres", talk.INSTRUCTIONS, "digits are read in English by the model")
+
     def test_audio_forwarded_and_reply_played(self):
         script = {"session.update": [
             {"type": "session.updated"},
