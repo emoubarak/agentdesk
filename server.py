@@ -801,6 +801,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._term_events(q.get("page", [""])[0], q.get("notif", [""])[0] == "1")
         if path == "/api/term/clip":
             return self._term_clip(q.get("page", [""])[0])
+        if path == "/api/term/note":
+            tid = q.get("id", [""])[0]
+            t = term.find(tid) if term.TID.match(tid) else None
+            if not t:
+                return self._msg(404, "unknown terminal")
+            return self._send(200, json.dumps(term.note(tid, 2.0 if t["state"] == "done" else 0), ensure_ascii=False).encode())
         if path == "/api/term/lead":
             return self._send(200, json.dumps({"lead": term.PAGES.lead(q.get("page", [""])[0])}).encode())
         if path == "/api/term/ws":

@@ -2487,6 +2487,102 @@ def send_now(tid):
     return True
 
 
+_TITLE = re.compile(rb'"type": ?"(ai-title|custom-title)"')
+_YOURS = re.compile(r"^(?:à toi|your (?:call|turn|move)|over to you)\b\s*:?\s*", re.I)
+
+
+def _plain(t):
+    """Markdown to the plain text of a notification: no code block, table, link target or emphasis mark."""
+    t = re.sub(r"```.*?(?:```|\Z)", "", str(t), flags=re.S)
+    t = "\n".join(l for l in t.split("\n") if not re.match(r"\s*(\||[-*_=]{3,}\s*$)", l))
+    t = re.sub(r"!?\[([^\]]*)\]\([^)\s]*\)", r"\1", t)
+    t = re.sub(r"(\*\*|__|`)", "", t)
+    return re.sub(r"^\s*(?:#{1,6}|>|[-*•])\s+", "", t, flags=re.M)
+
+
+def _short(t, n):
+    """At most n characters: whole sentences when they fill a third of it, else cut at a word."""
+    t = " ".join(str(t).split())
+    if len(t) <= n:
+        return t
+    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", t[:n + 1])]
+    if ends and ends[-1] >= n // 3:
+        return t[:ends[-1]]
+    return t[:n].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+
+
+def note_text(answer):
+    """(result, what is asked of the user) from an agent's answer: its first paragraph, then the first line of its
+    "À toi" / "Your call" part, else the question it ends with."""
+    lines = [l.strip() for l in _plain(answer).split("\n") if l.strip()]
+    if not lines:
+        return "", ""
+    for i, l in enumerate(lines):
+        if _YOURS.match(l):
+            rest = _YOURS.sub("", l) or (lines[i + 1] if i + 1 < len(lines) else "")
+            return _short(lines[0], 170) if i else "", _short(re.sub(r"^\d+[.)]\s*", "", rest), 140)
+    last = re.split(r"(?<=[.!?])\s+", lines[-1])[-1]
+    return _short(lines[0], 170), _short(last, 140) if len(lines) > 1 and last.endswith("?") else ""
+
+
+def _claude_title(p, span=1 << 20):
+    """Title Claude Code gave the conversation (the one typed with /rename first), from the end of its file."""
+    try:
+        with open(p, "rb") as f:
+            f.seek(max(0, os.path.getsize(p) - span))
+            lines = f.read().split(b"\n")
+    except OSError:
+        return ""
+    found = {}
+    for l in reversed(lines):
+        if len(l) < 4096 and _TITLE.search(l):
+            try:
+                o = json.loads(l)
+            except ValueError:
+                continue
+            found.setdefault(o.get("type"), str(o.get("customTitle") or o.get("aiTitle") or ""))
+    return found.get("custom-title") or found.get("ai-title") or ""
+
+
+def _oc_title(sid, db_path):
+    try:
+        db = sqlite3.connect("file:" + urllib.parse.quote(db_path) + "?mode=ro", uri=True, timeout=3)
+        try:
+            r = db.execute("select title from session where id=?", (sid,)).fetchone()
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return ""
+    t = str(r[0] or "") if r else ""
+    return "" if t.startswith("New session - ") else t
+
+
+def note(tid, wait=2.0):
+    """What a notification says about this terminal: subject (title of the conversation, else the last request), result
+    and ask. The hook can run just before the answer is written to the conversation file: waits for it a little."""
+    who, host, end = chat_agent(tid), host_of(tid), time.time() + wait
+    while True:
+        try:
+            items = [x for x in chat_read(tid).get("items") or [] if x.get("role") in ("user", "assistant", "tool", "result")]
+        except Exception:
+            items = []
+        last = items[-1] if items else {}
+        answer = str(last.get("text") or "") if last.get("role") == "assistant" else ""
+        if answer.strip() or not items or time.time() >= end:
+            break
+        time.sleep(0.3)
+    title = ""
+    if who == "claude":
+        p, _ = chat_file(tid, host)
+        title = _claude_title(p) if p else ""
+    elif who == "opencode":
+        title = _oc_title(opencode_session(tid), _oc_db(host))
+    if not title:
+        title = next((_plain(x["text"]) for x in reversed(items) if x.get("role") == "user" and str(x.get("text") or "").strip()), "")
+    result, ask = note_text(answer)
+    return {"subject": _short(title, 70), "result": result, "ask": ask}
+
+
 def mark_seen(tid):
     """The terminal was looked at: "done" stops showing as a dot on all devices."""
     if not TID.match(tid):

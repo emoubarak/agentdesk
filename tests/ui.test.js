@@ -15,7 +15,7 @@ const NOW = new Date("2026-10-17T10:00:00");
 const opened = [];
 after(() => opened.forEach(w => w.close()));
 
-function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts } = {}) {
+function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts, sw } = {}) {
   const errors = [], calls = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => errors.push(e.message));
@@ -36,6 +36,12 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
       w.EventSource = class { constructor(u) { this.url = u; if (u.includes("/clip")) w.__ce = this; else w.__es = this } emit(l) { this.onmessage?.({ data: JSON.stringify(l) }) } close() {} };
       w.Notification = class { constructor(t, o) { w.__notifs.push({ t, ...o }) } static permission = "granted"; static requestPermission = async () => "granted" };
       Object.defineProperty(w, "isSecureContext", { value: true });
+      w.__shown = [];
+      if (sw) {
+        const reg = { getNotifications: async f => w.__shown.filter(n => !f?.tag || n.tag === f.tag),
+          showNotification: async (title, o) => { w.__shown = w.__shown.filter(n => n.tag !== o.tag); const n = { title, ...o, close() { w.__shown = w.__shown.filter(x => x !== n) } }; w.__shown.push(n) } };
+        Object.defineProperty(w.navigator, "serviceWorker", { value: { register: async () => reg, getRegistration: async () => reg, addEventListener() {} } });
+      }
       w.__clip = "";
       try { Object.defineProperty(w.navigator, "clipboard", { value: { writeText: async t => { w.__clip = t } }, configurable: true }); } catch {}
       const A = class { constructor(a, b) { if (b?.writeText) w.__clipWrite = b.writeText } fit() {} dispose() {} onContextLoss() {} };
@@ -65,6 +71,7 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
         if (url.pathname === "/api/term") return term ? res(200, { sessions: term, https: "", stt }) : res(403, { message: "terminals restricted" });
         if (url.pathname === "/api/term/hosts") return hosts ? res(200, hosts) : res(404, {});
         if (url.pathname === "/api/gh/agent-prs") return res(200, { prs: w.__aprs || [] });
+        if (url.pathname === "/api/term/note") return w.__note ? res(200, w.__note) : res(404, {});
         if (url.pathname === "/api/term/new") return res(200, { id: "t000000ff" });
         if (url.pathname === "/api/term/upload") {
           const nm = decodeURIComponent((o.headers || {})["X-File-Name"] || "shot.png");
@@ -726,6 +733,32 @@ test("Notification of a terminal outside any project leads to the Terminals view
   p.w.__es.emit([T("done", { t: 1792280200, unseen: true })]); await p.settle();
   assert.strictEqual(p.w.__notifs.at(-1).data.url, "/#terminals/t000000aa");
   assert.strictEqual(p.w.__notifs.at(-1).t, "Claude has finished (~/repos)");
+});
+
+test("Notification: says the subject, the result and what is asked, then leaves once the terminal was looked at", async () => {
+  const T = (state, extra) => ({ id: "t000000aa", repo: "demo-user/tool", kind: "claude", created: 1792280000, state, t: 1792280100, msg: "", unseen: false, ...extra });
+  const p = page({ hash: "#agenda", term: [T("busy")], sw: true });
+  await p.settle(); await p.settle();
+  const emit = async (...a) => { p.w.__es.emit([T(...a)]); await p.settle(); await p.settle() };
+  const shown = () => p.w.__shown.map(n => [n.title, n.body]);
+  await emit("busy");
+  p.w.__note = { subject: "SEO audit", result: "The report is ready.", ask: "Send it?" };
+  await emit("done", { t: 1792280200, unseen: true });
+  assert.deepStrictEqual(shown(), [["Your call: SEO audit", "Send it?\nThe report is ready.\nClaude · tool"]]);
+  assert.strictEqual(p.w.__shown[0].renotify, true, "a second end of the same terminal alerts again");
+  await emit("done", { t: 1792280200, unseen: false });
+  assert.deepStrictEqual(shown(), [], "looked at on another device: gone here too");
+  p.w.__note = { subject: "SEO audit", result: "Sent.", ask: "" };
+  await emit("done", { t: 1792280300, unseen: true });
+  assert.deepStrictEqual(shown(), [["Done: SEO audit", "Sent.\nClaude · tool"]]);
+  await emit("busy", { t: 1792280400 });
+  assert.deepStrictEqual(shown(), [], "the agent works again: the old result is gone");
+  await emit("wait", { t: 1792280500, msg: "Claude wants to run Bash" });
+  assert.deepStrictEqual(shown(), [["Needs you: SEO audit", "Claude wants to run Bash\nClaude · tool"]]);
+  assert.strictEqual(p.w.__shown[0].requireInteraction, true, "a question stays on screen");
+  p.w.__es.emit([]); await p.settle();
+  assert.deepStrictEqual(shown(), [], "terminal closed");
+  assert.deepStrictEqual(p.errors, []);
 });
 
 test("pi terminal dots: the extension writes the state, the page says Pi", async () => {

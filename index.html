@@ -4215,7 +4215,7 @@ function cpopKey(c,e){const n=c.popL?.length||0;
   if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();cpopPick(c,c.hot,false);return true}
   if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();cpopPick(c,c.hot,true);return true}
   return false}
-function tseen(id){const s=TS.find(x=>x.id===id);if(!s?.unseen||document.hidden||!document.hasFocus())return;s.unseen=false;tpost("seen",{id}).catch(()=>{});paintTerm()}
+function tseen(id){const s=TS.find(x=>x.id===id);if(!s?.unseen||document.hidden||!document.hasFocus())return;s.unseen=false;tpost("seen",{id}).catch(()=>{});paintTerm();tnotifSweep()}
 const TKEYS=[["Esc","\x1b"],["Tab","\t"],["Shift Tab","\x1b[Z"],["↑","\x1b[A"],["↓","\x1b[B"],["←","\x1b[D"],["→","\x1b[C"],["Ctrl+C","\x03"],["Enter","\r"]];
 function notifBtn(){
   if(!window.isSecureContext)return termHttps?`<a class="tadd ghost" href="${esc(termHttps)}/${esc(location.hash)}" title="Browser notifications need an https address">Notifications: open over https</a>`:"";
@@ -4287,12 +4287,31 @@ async function tnotify(s){
   const k=viewKey();if(document.hasFocus()&&!document.hidden&&k!==null&&termSel[k]===s.id&&repoTerms(k).some(x=>x.id===s.id))return;
   const lead=await fetch("/api/term/lead?page="+PAGE,{cache:"no-store"}).then(r=>r.json()).then(d=>d.lead!==false).catch(()=>true);
   if(!lead)return;
-  const name=termName(s,repoTerms(s.repo)),wait=s.state==="wait";
-  const title=wait?`${tWho(s)} is waiting for you (${name})`:`${tWho(s)} has finished (${name})`;
+  const name=termName(s,repoTerms(s.repo)),wait=s.state==="wait",who=tWho(s);
+  const note=await fetch("/api/term/note?id="+s.id,{cache:"no-store",signal:AbortSignal.timeout?.(5000)}).then(r=>r.ok?r.json():{}).catch(()=>({}));
+  // read, answered or resumed in the meantime: nothing left to say
+  const now=TS.find(x=>x.id===s.id);if(!now||now.state!==s.state||now.t!==s.t||!wait&&!now.unseen)return;
+  const title=note.subject?`${wait?"Needs you":note.ask?"Your call":"Done"}: ${note.subject}`:wait?`${who} is waiting for you (${name})`:`${who} has finished (${name})`;
   if(!canNotif()){if(!document.hidden)toast(title);return}
-  const o={body:wait?s.msg||tWho(s)+" is waiting for your answer.":"Open the terminal to see the result.",tag:s.id,data:{url:s.repo===TERM_HOME?`/#terminals/${s.id}`:`/#${s.repo}/terminal/${s.id}`}};
-  try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)return await reg.showNotification(title,o)}catch{}
-  try{const n=new Notification(title,o);n.onclick=()=>{focus();openTerm(s.repo,s.id);n.close()}}catch{}}
+  const text=wait?[s.msg||who+" is waiting for your answer."]:[note.ask,note.result].filter(Boolean);
+  if(!text.length)text.push("Open the terminal to see the result.");
+  if(note.subject)text.push(who+" · "+name);
+  const o={body:text.join("\n"),icon:tnotifIcon(s.repo),tag:s.id,renotify:true,requireInteraction:wait,data:{id:s.id,t:s.t,url:s.repo===TERM_HOME?`/#terminals/${s.id}`:`/#${s.repo}/terminal/${s.id}`}};
+  const show=async()=>{
+    try{const reg=await navigator.serviceWorker?.getRegistration();if(reg){
+      if((await reg.getNotifications({tag:s.id})).some(n=>n.data?.t===s.t))return;// another page of this browser did it
+      return await reg.showNotification(title,o)}}catch{}
+    try{const n=new Notification(title,o);n.onclick=()=>{focus();openTerm(s.repo,s.id);n.close()}}catch{}};
+  return navigator.locks?navigator.locks.request("tnotif-"+s.id,show):show()}
+// Project logo when it is a bitmap (browsers do not draw an SVG there), else the app icon.
+function tnotifIcon(full){const r=db.ui.termIcons!==false&&findRepo(full)?.r,ic=r&&ricResolve(full,r);
+  return ic?.kind==="asset"&&/\.(png|jpe?g|webp|ico)$/i.test(ic.p)?ricURL(full,ic.p):"/icons/icon-192.png"}
+// A notification leaves the screen once its terminal was looked at (on any device), answered, resumed or closed.
+async function tnotifSweep(){
+  try{const reg=await navigator.serviceWorker?.getRegistration();if(!reg)return;
+    for(const n of await reg.getNotifications()){const d=n.data;if(!d?.id)continue;
+      const s=TS.find(x=>x.id===d.id);if(s?.offline)continue;
+      if(!s||s.t!==d.t||!(s.state==="wait"||s.state==="done"&&s.unseen))n.close()}}catch{}}
 async function tOpenShown(s){
   const lead=await fetch("/api/term/lead?page="+PAGE,{cache:"no-store"}).then(r=>r.json()).then(d=>d.lead!==false).catch(()=>false);
   if(lead)openTerm(s.repo,s.id)}
@@ -4606,7 +4625,7 @@ function termInit(){
   let es,gone=0,esRetry=0;
   const esMsg=e=>{const prev=new Map(TS.map(s=>[s.id,s]));TS=JSON.parse(e.data);if(tOrd)TS=tSort(TS,tOrd);
     if(!termFirst)for(const s of TS){const p=prev.get(s.id);if(!p&&s.show&&!tshown.has(s.id)){tshown.add(s.id);tOpenShown(s)}if((s.state==="wait"||s.state==="done")&&(!p||p.state!==s.state||p.t!==s.t))tnotify(s)}
-    termFirst=false;for(const id of [...TM.keys()])if(!TS.some(s=>s.id===id))tdrop(id);paintTerm()};
+    termFirst=false;for(const id of [...TM.keys()])if(!TS.some(s=>s.id===id))tdrop(id);paintTerm();tnotifSweep()};
   const esOpen=()=>{clearTimeout(esRetry);esRetry=0;es?.close();es=new EventSource(`/api/term/events?page=${PAGE}&notif=${canNotif()?1:0}`);
     es.onopen=()=>{hereT=0;here(true)};es.onmessage=esMsg;
     es.onerror=()=>{if(!esRetry&&!document.hidden)esRetry=setTimeout(()=>{esRetry=0;if(!document.hidden&&es?.readyState!==1)esOpen()},5000)}};
