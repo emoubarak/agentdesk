@@ -15,7 +15,7 @@ const NOW = new Date("2026-10-17T10:00:00");
 const opened = [];
 after(() => opened.forEach(w => w.close()));
 
-function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts, sw } = {}) {
+function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts, sw, view } = {}) {
   const errors = [], calls = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => errors.push(e.message));
@@ -25,6 +25,7 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
   const dom = new JSDOM(HTML, {
     url: "http://127.0.0.1:8421/" + hash, runScripts: "dangerously", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      if (view !== "chat") w.localStorage.tvdef = "term"; // most tests open the Chat themselves; view: "chat" is the real default
       w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder;
       const RealDate = w.Date;
       w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW.getTime()])) } static now() { return NOW.getTime() } };
@@ -105,6 +106,7 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
         if (url.pathname === "/api/term/rename") return res(200, { name: JSON.parse(o.body).name });
         if (url.pathname === "/api/term/order") return res(200, {});
         if (url.pathname === "/api/term/chat") return res(200, w.__chat || { session: "s1", items: [], next: 0 });
+        if (url.pathname === "/api/term/answer") return res(200, w.__answer || { dlg: null });
         if (url.pathname === "/api/term/say" || url.pathname === "/api/term/interrupt") return res(200, {});
         if (url.pathname === "/api/term/cmds") return res(200, { model: "claude-opus-5-5", loading: false, efforts: ["low", "medium", "high", "xhigh", "max"],
           models: [{ id: "opus", name: "opus" }, { id: "claude-opus-5-5", name: "Opus 5.5" }, { id: "claude-sonnet-5-5", name: "Sonnet 5.5" }],
@@ -922,7 +924,7 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "busy", t: 0, msg: "", unseen: false, chat: true },
                                               { id: "t00000002", repo: "~/repos", kind: "shell", created: 1792280001, state: "", t: 0, msg: "", unseen: false, chat: false }] });
   await p.settle(); await p.settle();
-  assert.ok(!p.d.querySelector("#tbar [data-tview]"), "terminal without Claude: no switch");
+  assert.ok(p.d.querySelector('#tbar [data-tview="chat"]'), "the switch is on every terminal, a shell included");
   p.d.querySelector('#tbar [data-tsel="t00000001"]').click(); await p.settle();
   p.w.__chat = { session: "s1", next: 120, items: [
     { id: "1", role: "user", text: "Hi <b>you</b>" }, { id: "2", role: "assistant", text: "I am looking." }, { id: "2b", role: "thinking", text: "I compare both.", fold: true },
@@ -964,7 +966,7 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   p.w.__es.emit([{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "wait", t: 1, msg: "Claude veut lancer Bash", unseen: false, chat: true, ask: true }]); await p.settle();
   assert.ok(c.querySelector("textarea").disabled, "input blocked during the question");
   assert.match(c.querySelector(".cst").textContent, /Claude veut lancer Bash/);
-  assert.ok(c.querySelector("[data-cgo]"), "button to answer in the terminal");
+  assert.ok(!c.querySelector(".cst button"), "nothing sends to the terminal view");
   p.w.__es.emit([{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "busy", t: 2, msg: "", unseen: false, chat: true, ask: false }]); await p.settle();
   assert.ok(!c.querySelector("textarea").disabled, "question settled: the input comes back");
   p.d.querySelector('#tbar [data-tview="term"]').click(); await p.settle();
@@ -1013,45 +1015,146 @@ test("Chat: OpenRouter spend shown beside OpenCode working", async () => {
   assert.deepStrictEqual(q.errors, []);
 });
 
-test("Terminal: a first message sent in the terminal view opens the Chat", async () => {
-  const p = page({ hash: "#terminals", term: [
-    { id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true },
-    { id: "t00000002", repo: "~/repos", kind: "shell", created: 1792280001, state: "", t: 0, msg: "", unseen: false, chat: false }] });
+const DLG = o => ({ title: "", step: "", tabs: [], body: [], options: [], foot: "", adjust: false, input: false, go: null, back: "", keys: [{ k: "Escape", label: "Cancel" }],
+  across: false, toggle: "Enter", amend: false, hold: "", filter: false, more: false, turn: false, sig: "s1", ...o });
+const OPT = (label, o) => ({ label, desc: "", cur: false, check: null, ...o });
+const CLAUDE = o => ({ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "claude", live: true, ...o });
+const answers = p => p.calls.filter(x => x.path === "/api/term/answer").map(x => JSON.parse(x.body));
+
+for (const phone of [false, true]) test(`Terminals open in the Chat (${phone ? "phone" : "computer"}), the terminal view stays one click away`, async () => {
+  const p = page({ phone, view: "chat", hash: "#terminals", term: [CLAUDE(), { ...CLAUDE(), id: "t00000002", kind: "shell", chat: "", live: false }] });
   await p.settle(); await p.settle();
-  const key = async (id, ...ks) => { const cb = p.w.eval(`TM.get("${id}").term.ondata`); for (const k of ks) cb(k); await p.settle(); };
-  // a shell terminal stays in Terminal view
-  p.d.querySelector('#tbar [data-tsel="t00000002"]').click(); await p.settle();
-  await key("t00000002", "l", "s", "\r");
-  assert.ok(!p.d.querySelector(".tchat:not([hidden])"), "a shell command does not open the Chat");
-  assert.ok(!p.w.eval('tView["t00000002"]'), "no Chat view chosen for the shell");
-  // first message typed in the Claude terminal: switch to Chat
+  const c = () => p.d.querySelector(".tchat:not([hidden])");
+  assert.ok(c(), "the Chat is shown at once");
+  assert.ok(p.d.querySelector('#tbar [data-tview="chat"][aria-pressed="true"]'));
+  await new Promise(r => setTimeout(r, 900));
+  assert.strictEqual(p.w.__ws.length, 0, "no terminal attached behind it: its size does not follow this page");
   p.d.querySelector('#tbar [data-tsel="t00000001"]').click(); await p.settle();
-  await key("t00000001", "H", "i", "\r"); await p.settle(); await p.settle();
-  const c = p.d.querySelector(".tchat");
-  assert.ok(c && !c.hidden, "the Chat view is shown after the first message");
-  assert.ok(p.d.querySelector('#tbar [data-tview="chat"][aria-pressed="true"]'), "the Chat button is pressed");
-  assert.ok(p.d.querySelector(".termhost.chatmode"));
-  assert.ok(p.calls.some(x => x.path === "/api/term/chat?id=t00000001"), "the conversation is read");
-  // an explicit return to Terminal is kept on the next message
-  p.d.querySelector('#tbar [data-tview="term"]').click(); await p.settle();
-  await key("t00000001", "a", "g", "a", "i", "n", "\r");
-  assert.ok(c.hidden, "the chosen Terminal view stays");
+  p.d.querySelector('#tbar [data-tview="term"]').click(); await p.settle(); await p.settle();
+  assert.ok(!c(), "terminal view on request");
+  await until(() => p.w.__ws.length);
+  assert.match(p.w.__ws[0], /id=t00000001.*&claim=1/, "it takes the size of this screen");
+  p.w.__es.emit([CLAUDE({ state: "busy" }), { ...CLAUDE(), id: "t00000002", kind: "shell", chat: "", live: false }]); await p.settle();
+  assert.ok(!c(), "the choice is kept for this terminal");
+  p.d.querySelector('#tbar [data-tsel="t00000002"]').click(); await p.settle();
+  assert.ok(c(), "the others still open in the Chat");
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("Phone: a first message sent from the terminal composer opens the Chat", async () => {
-  const p = page({ phone: true, hash: "#terminals", term: [
-    { id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: true }] });
+test("Settings: terminals can open in the terminal view on this device", async () => {
+  const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE()] });
   await p.settle(); await p.settle();
-  p.w.eval('TM.get("t00000001").ws.readyState = 1');
-  const ta = p.d.querySelector(".tcomp textarea");
-  ta.value = "Hello from the composer"; ta.dispatchEvent(new p.w.Event("input", { bubbles: true }));
-  p.d.querySelector("[data-tsend]").click(); await p.settle();
-  await new Promise(r => setTimeout(r, 260)); await p.settle(); await p.settle();
-  const c = p.d.querySelector(".tchat");
-  assert.ok(c && !c.hidden, "the Chat view is shown");
-  assert.strictEqual(p.w.eval('TM.get("t00000001").term.pasted'), "Hello from the composer");
-  assert.ok(p.d.querySelector('#tbar [data-tview="chat"][aria-pressed="true"]'));
+  p.d.querySelector("#setBtn").click(); await p.settle();
+  const b = k => p.d.querySelector(`#sDlg [data-tvdef="${k}"]`);
+  assert.ok(b("chat").classList.contains("on"));
+  b("term").click(); await p.settle();
+  assert.ok(b("term").classList.contains("on") && !b("chat").classList.contains("on"));
+  assert.strictEqual(p.w.localStorage.tvdef, "term");
+  p.d.querySelector("#sDlg [data-close]").click(); p.w.eval("paintTerm()"); await p.settle(); await p.settle();
+  assert.ok(!p.d.querySelector(".tchat:not([hidden])"), "the open terminal follows");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: a question is answered in place of the composer", async () => {
+  const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE({ state: "wait", ask: true, msg: "Claude asks" })] });
+  const q = DLG({ title: "Color", body: [{ code: false, text: "Which <color>?" }], options: [OPT("Blue", { cur: true, desc: "Calm" }), OPT("Green"), OPT("Type something else", { free: true })] });
+  p.w.__chat = { session: "s1", items: [], next: 1, live: "claude", dlg: q };
+  await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), box = c.querySelector(".cask");
+  assert.ok(!box.hidden && c.classList.contains("asking"), "the card takes the place of the composer");
+  assert.strictEqual(box.querySelector(".q").textContent, "Which <color>?", "its text is escaped");
+  assert.deepStrictEqual([...box.querySelectorAll("[data-cpick] span")].map(x => x.textContent), ["BlueCalm", "Green"], "the free line is a text field");
+  p.w.__answer = { dlg: null }; p.w.__chat = { session: "s1", items: [], next: 2, live: "claude", dlg: null };
+  box.querySelector('[data-cpick="1"]').click(); await p.settle(); await p.settle();
+  assert.deepStrictEqual(answers(p), [{ id: "t00000001", sig: "s1", pick: 1 }]);
+  assert.ok(box.hidden && !c.classList.contains("asking"), "answered: the composer is back");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: own answer, draft kept apart, refused when the question changed", async () => {
+  const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE()] });
+  p.w.__chat = { session: "s1", items: [], next: 1, live: "claude", dlg: null };
+  await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), box = c.querySelector(".cask"), ta = c.querySelector(".cin textarea");
+  ta.value = "My next message"; ta.dispatchEvent(new p.w.Event("input"));
+  const q = DLG({ title: "Create file", amend: true, body: [{ code: true, text: "1 hello" }, { code: false, text: "Create it?" }], options: [OPT("Yes", { cur: true }), OPT("No")] });
+  p.w.__chat = { session: "s1", items: [], next: 2, live: "claude", dlg: q };
+  await until(() => !box.hidden);
+  c.querySelector("form").dispatchEvent(new p.w.Event("submit", { cancelable: true })); await p.settle();
+  assert.ok(!p.calls.some(x => x.path === "/api/term/say") && !answers(p).length, "what was being written does not answer the question");
+  const f = box.querySelector("[data-cfree]");
+  assert.match(f.placeholder, /refuse/);
+  f.value = "use another name"; f.dispatchEvent(new p.w.Event("input", { bubbles: true }));
+  const q2 = { ...q, sig: "s2", body: [{ code: false, text: "Another one?" }] };
+  p.w.__answer = { dlg: q2, stale: true }; p.w.__chat = { session: "s1", items: [], next: 3, live: "claude", dlg: q2 };
+  box.querySelector("[data-cfs]").click(); await p.settle();
+  assert.deepStrictEqual(answers(p), [{ id: "t00000001", sig: "s1", text: "use another name" }]);
+  assert.match(p.d.body.textContent, /question changed/);
+  assert.match(box.textContent, /Another one\?/, "the new question is shown");
+  p.w.__answer = { dlg: null }; p.w.__chat = { session: "s1", items: [], next: 4, live: "claude", dlg: null };
+  await until(() => !box.classList.contains("wait")); box.querySelector('[data-cpick="0"]').click(); await p.settle(); await p.settle();
+  assert.strictEqual(ta.value, "My next message", "the draft is still there");
+  assert.ok(!ta.disabled);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: several choices, steps, menu with two outcomes, unreadable screen", async () => {
+  const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE()] });
+  p.w.__chat = { session: "s1", items: [], next: 1, live: "claude", dlg: DLG({ tabs: [{ label: "Color", done: true, on: false }, { label: "Pages", done: false, on: true }, { label: "Submit", done: false, on: false }], back: "Left", go: { pick: 2, label: "Next" },
+    body: [{ code: false, text: "Which pages?" }], options: [OPT("Home", { check: true }), OPT("Cart", { check: false, cur: true }), OPT("Next", { next: true })] }) };
+  await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), box = c.querySelector(".cask"), idle = () => until(() => !box.classList.contains("wait"));
+  assert.deepStrictEqual([...box.querySelectorAll('[role="checkbox"]')].map(x => x.getAttribute("aria-checked")), ["true", "false"]);
+  assert.strictEqual(box.querySelector(".cat .on").textContent, "Pages");
+  p.w.__answer = { dlg: p.w.__chat.dlg };
+  box.querySelector(".cak .pri").click(); await p.settle(); await idle();
+  box.querySelector('[data-ckey="Left"]').click(); await p.settle(); await idle();
+  assert.deepStrictEqual(answers(p).map(({ pick, key }) => pick ?? key), [2, "Left"]);
+  const menu = DLG({ title: "Select model", sig: "m", hold: "Save", adjust: true, foot: "  Medium effort ←/→ to adjust", keys: [{ k: "s", label: "Use this session only" }, { k: "Escape", label: "Cancel" }], options: [OPT("Opus"), OPT("Haiku", { cur: true })] });
+  p.w.__chat = { session: "s1", items: [], next: 2, live: "claude", dlg: menu }; p.w.__answer = { dlg: menu };
+  await until(() => /Select model/.test(box.textContent));
+  assert.strictEqual(box.querySelector(".cao.on").textContent, "Haiku", "the current choice is marked");
+  box.querySelector('[data-cpick="0"]').click(); await p.settle(); await idle();
+  assert.deepStrictEqual(answers(p).pop(), { id: "t00000001", sig: "m", pick: 0, hold: true }, "picking does not save: the outcome is a button");
+  assert.match(box.querySelector(".cak").textContent, /Medium effort.*Use this session only.*Cancel.*Save/);
+  p.w.__chat = { session: "s1", items: [], next: 3, live: "claude", dlg: null, raw: "some unknown screen", lost: true }; p.w.__answer = { dlg: null };
+  box.querySelector('[data-ckey="Escape"]').click();
+  await until(() => box.querySelector(".csc"));
+  assert.strictEqual(box.querySelector(".csc").textContent, "some unknown screen", "shown as it is after a few seconds, with the keys");
+  assert.ok(box.querySelector('.ckeys [data-ckey="Enter"]'));
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: a terminal without agent shows its command line and runs what is typed", async () => {
+  const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE({ kind: "shell", chat: "", live: false })] });
+  p.w.__chat = { session: "", items: [], next: null, live: "", dlg: null, shell: { text: "~/repos $", busy: false, full: false, cmd: "" } };
+  await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), ta = c.querySelector(".cin textarea"), send = async v => { ta.value = v; ta.dispatchEvent(new p.w.Event("input")); c.querySelector("form").dispatchEvent(new p.w.Event("submit", { cancelable: true })); await p.settle() };
+  assert.strictEqual(c.querySelector(".cshell pre").textContent, "~/repos $");
+  assert.strictEqual(c.querySelectorAll(".claunch [data-launch]").length, 4, "agents one touch away, on a computer too");
+  assert.strictEqual(ta.placeholder, "Type a command");
+  await send("git status");
+  assert.deepStrictEqual(JSON.parse(p.calls.find(x => x.path === "/api/term/say").body), { id: "t00000001", text: "git status", shell: true });
+  assert.ok(!c.querySelector(".pend"), "no message bubble: the output shows the command");
+  p.w.__chat = { session: "", items: [], next: null, live: "", dlg: null, shell: { text: "~/repos $ sleep 9", busy: true, full: false, cmd: "sleep" } };
+  await until(() => c.querySelector(".csend").classList.contains("stop"));
+  c.querySelector("form").dispatchEvent(new p.w.Event("submit", { cancelable: true })); await p.settle();
+  assert.deepStrictEqual(answers(p), [{ id: "t00000001", sig: "", key: "C-c" }], "the button stops the command");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: a message written for an agent that quit is not run as a command at the first press", async () => {
+  const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE()] });
+  p.w.__chat = { session: "s1", items: [], next: 1, live: "claude", dlg: null };
+  await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), ta = c.querySelector(".cin textarea"), says = () => p.calls.filter(x => x.path === "/api/term/say").length;
+  ta.value = "rm the old files"; ta.dispatchEvent(new p.w.Event("input"));
+  p.w.__chat = { session: "s1", items: [], next: 2, live: "", dlg: null, shell: { text: "$", busy: false, full: false, cmd: "" } };
+  await until(() => c.classList.contains("shell"));
+  c.querySelector("form").dispatchEvent(new p.w.Event("submit", { cancelable: true })); await p.settle();
+  assert.strictEqual(says(), 0); assert.match(p.d.body.textContent, /No agent runs here any more/);
+  c.querySelector("form").dispatchEvent(new p.w.Event("submit", { cancelable: true })); await p.settle();
+  assert.strictEqual(says(), 1, "sent on the second press");
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -1118,8 +1221,8 @@ test("Chat: \"/\" menu (commands, model, MCP servers)", async () => {
   assert.match(pop.textContent, /needs sign-in/);
   await key("Enter"); await p.settle(); await p.settle();
   assert.strictEqual(JSON.parse(p.calls.filter(x => x.path === "/api/term/say").pop().body).text, "/mcp");
-  assert.ok(c.hidden, "/mcp opens a window: the page switches to the terminal");
-  assert.ok(p.d.querySelector('#tbar [data-tview="term"][aria-pressed="true"]'));
+  assert.ok(!c.hidden, "/mcp opens a window: it shows in the Chat");
+  assert.ok(p.d.querySelector('#tbar [data-tview="chat"][aria-pressed="true"]'));
   assert.deepStrictEqual(p.errors, []);
 });
 

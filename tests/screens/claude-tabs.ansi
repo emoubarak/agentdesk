@@ -1,0 +1,34 @@
+     [38;5;146m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [38;5;213m⛁ [39mSystem prompt: [38;5;146m5.1k (1%)[39m
+     [38;5;146m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[38;5;213m [38;5;146m⛶ ⛶ ⛶   ⛁[38;5;213m [39mSystem tools: [38;5;146m10k (2%)[39m
+[38;5;146m     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [38;5;80m⛁ [39mMCP tools: [38;5;146m8.8k (2%)[39m
+[38;5;146m     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m   [38;5;192m⛁[38;5;80m [39mMCP server instructions: [38;5;146m4.8k (1%)[39m
+[1m     [0m[38;5;146m⛶ ⛶ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝   [38;5;222m⛁ [39mCustom agents: [38;5;146m378 (0.1%)[39m
+                           [38;5;213m⛁ [39mMemory files: [38;5;146m2.7k (0.7%)[39m
+[38;5;146m                           [38;5;222m⛁ [39mSkills: [38;5;146m6.8k (2%)[39m
+     [38;5;146m                      [38;5;213m⛁ [39mMessages: [38;5;146m28.9k (7%)[39m
+                           [38;5;146m⛶ [39mFree space: [38;5;146m299.4k (75%)[39m
+[38;5;146m     [39m                      [38;5;146m⛝ Autocompact buffer: 33k (8%)[39m
+
+     [1mAuto-compact window:  [0mauto (400k tokens)
+
+     [38;5;146m311 MCP tools (loaded on-demand) · 2 agents · 1 memory file · 49 skills[39m
+     [38;5;146m/context all to expand[39m
+
+[38;5;146m[48;5;53m❯[39m [38;5;231m/memory[39m [49m
+  [38;5;146m⎿  [39mClosed memory
+
+[38;5;146m[48;5;53m❯ [38;5;231mUse your question tool to ask me exactly 2 questions in one call: 1) "Which color?" single: Blue, Green. 2) "Which [39m
+  [38;5;231mpages?" multiple: Home, Cart. Then just say thanks.[39m
+
+[49m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk  [0mColor ✔  [1;7m Pages [0m  Submit
+
+  Which pages?
+  [38;5;80m❯ [38;5;146m1. [39m[ ] [38;5;80mHome[39m
+[38;5;80m           [38;5;146mThe main landing page of the shop.[39m
+[38;5;146m    2. [39m[ ] Cart
+           [38;5;146mThe shopping cart page where users review their items.[39m
+[38;5;146m    3. [39m[ ] [38;5;146mType something else[39m
+       [1mNext[0m
+
+  [38;5;146m↑/↓ to navigate · ←/→ to switch · space to toggle · esc to cancel[39m

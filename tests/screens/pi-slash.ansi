@@ -1,0 +1,12 @@
+
+[38;5;5m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m/[7m [0m
+[38;5;5m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+→ settings              Open settings menu[39m
+  model[2m                 <provider/model> — Select model (opens selector UI)[0m
+  tree[2m                  Navigate session tree (switch branches)[0m
+  thinking[2m              <level> — Set thinking level[0m
+  scoped-models[2m         Enable/disable models for Ctrl+P cycling[0m
+[2m  (1/30)[0m
+[2m/home/dev/repos/demo/web-shop (main)[0m
+[2m0.0%/262k (auto)                                                                         (llama-swap) local-model • high

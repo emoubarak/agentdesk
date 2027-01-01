@@ -25,6 +25,11 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 
 ## Terminals
 
+Chat is the default view of every terminal; each device can choose the terminal view in Settings. What the agents ask is read
+from their screen (`dialog.py`, tested on real captures in `tests/screens`): after an agent update changes its screens, an
+unread window still shows in the Chat as raw text with keys; add a capture (`tmux -L dashboard capture-pane -p -e -t <id>`)
+and adapt `dialog.py`.
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `DASH_TMUX` | `agentdesk` | tmux server name (`tmux -L`) |

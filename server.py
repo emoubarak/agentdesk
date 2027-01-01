@@ -757,7 +757,10 @@ class Handler(BaseHTTPRequestHandler):
             bef = q.get("before", [""])[0]
             if not term.TID.match(tid) or not term.find(tid):
                 return self._msg(404, "unknown terminal")
-            return self._send(200, json.dumps(term.chat_read(tid, int(frm) if frm.isdigit() else None, int(bef) if bef.isdigit() else None), ensure_ascii=False).encode())
+            out = term.chat_read(tid, int(frm) if frm.isdigit() else None, int(bef) if bef.isdigit() else None)
+            if not bef.isdigit():
+                out.update(term.chat_window(tid, q.get("screen", [""])[0] == "1"))
+            return self._send(200, json.dumps(out, ensure_ascii=False).encode())
         if path == "/api/term/media":
             tid = q.get("id", [""])[0]
             m = term.media_path(tid, q.get("p", [""])[0], q.get("d", [])) if term.TID.match(tid) and term.find(tid) else None
@@ -1065,12 +1068,27 @@ class Handler(BaseHTTPRequestHandler):
             why = term.too_long(tid, text.strip()) if a == "say" else ""
             if why:
                 return self._msg(400, why)
+            if a == "say" and d.get("shell") is True:
+                if imgs:
+                    return self._msg(400, "no agent runs in this terminal: it cannot take a file")
+                if term.run(tid, text.strip("\n")):
+                    return self._msg(200, "sent")
+                return self._msg(409, "An agent runs in this terminal now: send your message again")
             ok = term.say(tid, text.strip(), imgs) if a == "say" else term.interrupt(tid)
             if ok:
                 return self._send(200, json.dumps({"message": "sent", **(ok if isinstance(ok, dict) else {})}, ensure_ascii=False).encode())
             if a == "say" and term.asking(tid):
-                return self._msg(409, "The agent is waiting for your answer to a question: answer in the terminal")
-            return self._msg(409, "No agent is running in the foreground of this terminal: restart it from the terminal")
+                return self._msg(409, "The agent is waiting for your answer to a question: answer it first")
+            return self._msg(409, "No agent is running in this terminal: start one first")
+        if a == "answer":
+            if not term.find(tid):
+                return self._msg(404, "unknown terminal")
+            pick, text, key, page = d.get("pick"), d.get("text"), d.get("key"), d.get("page")
+            if sum(x is not None for x in (pick, text, key, page)) != 1 or isinstance(text, str) and len(text) > term.SAY_MAX:
+                return self._msg(400, "invalid request")
+            res = term.answer(tid, str(d.get("sig") or ""), pick, text, key, page, bool(d.get("hold")))
+            term.WATCH.poke()
+            return self._send(200, json.dumps(res, ensure_ascii=False).encode())
         if a == "sendnow":
             if not term.find(tid):
                 return self._msg(404, "unknown terminal")
@@ -1079,7 +1097,7 @@ class Handler(BaseHTTPRequestHandler):
             if ok:
                 return self._msg(200, "sent")
             if term.asking(tid):
-                return self._msg(409, "The agent is waiting for your answer to a question: answer in the terminal")
+                return self._msg(409, "The agent is waiting for your answer to a question: answer it first")
             return self._msg(409, "No message is waiting: the agent has already read it")
         if a == "seen":
             term.mark_seen(tid)
@@ -1445,7 +1463,7 @@ class Handler(BaseHTTPRequestHandler):
                 _LOOP_CACHE["data"] = None
                 _LOOP_CACHE["at"] = 0.0
             return self._send(200, json.dumps({"ok": True, "message": r.stdout.strip()}).encode())
-        if self.path in ("/api/term/new", "/api/term/kill", "/api/term/seen", "/api/term/here", "/api/term/clip", "/api/term/say", "/api/term/interrupt", "/api/term/sendnow",
+        if self.path in ("/api/term/new", "/api/term/kill", "/api/term/seen", "/api/term/here", "/api/term/clip", "/api/term/say", "/api/term/interrupt", "/api/term/sendnow", "/api/term/answer",
                          "/api/term/rename", "/api/term/order", "/api/term/push"):
             return self._term_post()
         if self.path.startswith("/api/term/upload"):

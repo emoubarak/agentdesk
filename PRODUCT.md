@@ -12,7 +12,7 @@
 ## Mental Model (<= 4 objects)
 1. Issues: all open issues across accounts, triaged by owner, status, priority and due date.
 2. Calendar: deadlines, your moves, agent checks and routines, today first.
-3. Terminals: live tmux terminals for any CLI agent, with task state and Chat view.
+3. Terminals: live tmux terminals for any CLI agent, with task state; they open in the Chat view, where every decision is taken, and keep the terminal view one click away.
 4. Projects (sidebar): every GitHub account and cloned repository, searchable; settings at the foot.
 
 ## Real Volume & Constraints (measured 2026-12-28 on the live instance)

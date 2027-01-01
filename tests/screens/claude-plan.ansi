@@ -1,0 +1,48 @@
+
+  [38;5;146m⎿  /plan to preview[39m
+[38;5;222m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+   [1mReady to code?[0m
+   [38;5;146mHere is Claude's plan:[39m
+
+  [38;5;102m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌[39m
+[38;5;102m   [1;3;4m[39mPlan : mode sombre pour une petite page HTML[0m
+
+   [1mContext[0m
+
+   Ajouter un mode sombre à une page en 3 fichiers. Hypothèse (rien exploré) : [38;5;222mindex.html[39m, [38;5;222mstyle.css[39m, [38;5;222mscript.js[39m.
+   Résultat visé : thème suivant le système, avec un bouton pour le forcer et un choix mémorisé.
+
+   [1mFichiers[0m
+
+   - [38;5;222mstyle.css [39m: couleurs et thème sombre
+   - [38;5;222mindex.html [39m: bouton et script anti-flash
+   - [38;5;222mscript.js [39m: bascule et mémorisation
+
+   [1mÉtapes[0m
+
+   [1m1. CSS[0m
+
+   - Remplacer les couleurs en dur par des variables dans [38;5;222m:root [39m([38;5;222m--bg[39m, [38;5;222m--text[39m, [38;5;222m--accent[39m)
+   - Ajouter [38;5;222mcolor-scheme: light [39met les valeurs sombres sous [38;5;222m:root[data-theme="dark"][39m
+
+   [1m2. HTML[0m
+
+   - Ajouter [38;5;222m<button id="theme-toggle" type="button" aria-pressed="false">Mode sombre</button>[39m
+[38;5;222m   [39m- Dans [38;5;222m<head>[39m, un mini script pose [38;5;222mdata-theme [39mavant l'affichage ([38;5;222mlocalStorage[39m, sinon [38;5;222mprefers-color-scheme[39m)
+
+   [1m3. JavaScript[0m
+
+[1m   [0m- Au clic : inverser [38;5;222mdata-theme[39m, mettre à jour [38;5;222maria-pressed[39m, enregistrer le choix
+   - Sans choix enregistré : suivre les changements du système
+   - Protéger [38;5;222mlocalStorage [39mavec [38;5;222mtry/catch[39m
+
+[38;5;222m   [1m[39mVérification[0m                                                                                                        [38;5;146m↓
+[1m[39m  [0m[38;5;222m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[38;5;222m   [39mWould you like to proceed?
+
+   [38;5;80m❯ [38;5;146m1. [38;5;80mYes, and use auto mode
+     [38;5;146m2. [39mYes, manually approve edits
+     [38;5;146m3. Tell Claude what to change[39m
+[38;5;146m        shift+tab to approve with this feedback[39m
+
+   [38;5;146mctrl+g to edit in nano · …how-to-add-enchanted-squirrel-of-7698e46b-3204-4345-827d-414a73b1f9ce.md · esc to cancel[39m

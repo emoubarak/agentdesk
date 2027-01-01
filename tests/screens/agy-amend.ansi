@@ -1,0 +1,32 @@
+[1m[33m?[0m Which color should the button have?
+[1m[34m> Green[0m
+[1m[33m?[0m Which pages need it?
+[1m[34m> Home[0m
+
+  Tu as choisi le vert, sur la page Home uniquement. Je n'ai rien fait d'autre, comme demandé.
+
+[90m────────────────────────────────────────────────────────────
+[1m[34m> Ask me one question with your ask question tool: "What name for the shop?" options Alpha and Beta. Then run the bash[0m
+[1m[34m  command: curl -s https://example.com -o /tmp/agentdesk-test-agy[0m
+
+[1m[33m?[0m What name for the shop?
+[1m[34m> Gamma shop[0m
+
+[33m●[39m [1m[33mRan[0m [37m(rtk curl -s https://example.com -o /tmp/agentdesk-test-agy; echo exit=$?)[39m [37m(ctrl+o to expand)[39m
+
+[1m[33mCommand[0m
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+[1m[37mRequesting permission for:[0m
+[37m   rtk curl -s https://example.com -o /tmp/agentdesk-test-agy; echo exit=$?[39m
+
+[1mRun this command?[0m
+  1. Yes, run command
+  2. Yes, and always allow in this conversation for commands that start with 'rtk'
+  3. Yes, and always allow for commands that start with 'rtk' (Persist to settings.json)
+[94m> 4. No, and tell Antigravity CLI what to do differently[39m
+    [94m>[39m [7m [0m
+
+  [1m[94menter[0m[90m submit[39m
+[90mesc to cancel[39m                           [32maccept-edits[2m[39m · Claude Sonnet 5.5 · low · [0;1m[31m▁ 2%(2d)[0;2m · [0m[33m⚑ 1 needs you[2m[39m · alt+[ agents
+[0m[36mweb-shop[39m [32m(main)[39m [34mClaude Sonnet 5.5 (Low)[39m [33mctx:98%[39m

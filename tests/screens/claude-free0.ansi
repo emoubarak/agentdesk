@@ -1,0 +1,32 @@
+
+[38;5;146m✻ Crunched for 3s · done 4:31 AM[39m
+
+[38;5;146m[48;5;53m❯ [38;5;231mNow run exactly this bash command: touch /tmp/agentdesk-test-claude && curl -s https://example.com -o /dev/null[39m
+
+[49m  [38;5;146mRan [1m1 [0m[38;5;146mshell command[39m
+
+[38;5;231m● [39mCommande exécutée sans erreur : le fichier [38;5;222m/tmp/agentdesk-test-claude [39mest créé et la requête vers example.com a abouti
+  (sortie redirigée vers [38;5;222m/dev/null[39m, donc pas de contenu affiché).
+
+[38;5;146m✻ Crunched for 3s · done 4:31 AM[39m
+
+[38;5;146m[48;5;53m❯[39m [38;5;231m/model[39m [49m
+  [38;5;146m⎿  [39mKept model as [38;5;222mHaiku 5.5[39m
+
+[38;5;146m[48;5;53m❯[39m [38;5;231m/resume[39m [49m
+  [38;5;146m⎿  [39mResume cancelled
+
+[38;5;146m[48;5;53m❯ [38;5;231mUse AskUserQuestion to ask me one question: "What name for the shop?" with options Alpha and Beta. Then create the [39m
+  [38;5;231mfile notes.txt with the chosen name on the first line and ten lines of lorem ipsum.[39m
+
+[49m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk [0m[38;5;146m· [39mShop name
+
+  What name for the shop?
+  [38;5;80m❯ [38;5;146m1. [38;5;80mAlpha[39m
+       [38;5;146mUse Alpha as the shop name in notes.txt.[39m
+[38;5;146m    2. [39mBeta
+       [38;5;146mUse Beta as the shop name in notes.txt.[39m
+[38;5;146m    3. Type something else[39m
+
+  [38;5;146m↑/↓ to navigate · enter to select · esc to cancel[39m

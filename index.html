@@ -688,7 +688,7 @@ body.side-off main.tmall{padding:0}
 .termhost.chatmode .tbar .ttabs{flex-wrap:nowrap;max-height:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .termhost.chatmode .tbar .ttabs::-webkit-scrollbar{display:none}
 .termhost.chatmode .tbar .tab,.termhost.chatmode .tbar button,.termhost.chatmode .tbar a,.termhost.chatmode .tbar .tview{pointer-events:auto}
-.termhost.chatmode .tbar .tab{border-radius:999px;padding:5px 7px 5px 12px;background:var(--th-glass);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid var(--th-line);box-shadow:var(--th-glass-sh)}
+.termhost.chatmode .tbar .tab{flex:none;max-width:190px;border-radius:999px;padding:5px 7px 5px 12px;background:var(--th-glass);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid var(--th-line);box-shadow:var(--th-glass-sh)}
 .termhost.chatmode .tbar .tab.on{background:var(--th-surf2);color:var(--th-fg);border-color:var(--th-line2)}
 .termhost.chatmode .tbar .tctl button,.termhost.chatmode .tbar .tctl a,.termhost.chatmode .tbar .tview{border-radius:999px;background:var(--th-glass);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid var(--th-line);box-shadow:var(--th-glass-sh)}
 .termhost.chatmode .tbar .tctl .ghost,.termhost.chatmode .tbar .tctl .tnew{border:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--th-mut)}
@@ -878,8 +878,60 @@ body.side-off main.tmall{padding:0}
 .tchat .cst{display:flex;align-items:center;gap:7px;margin:0 auto 6px;padding:2px 4px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--th-mut);font-size:12.5px;max-width:var(--cw);width:calc(100% - 40px);min-width:0}
 .tchat .cst:empty{display:none}
 .tchat .cst span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--th-fg2)}
-.tchat .cst button{background:none;color:var(--th-warn);font-size:12px;padding:2px 6px;min-height:28px;border-radius:6px;font-weight:500;flex:none}
-@media(hover:hover) and (pointer:fine){.tchat .cst button:hover{background:var(--th-tint);color:var(--th-fg)}}
+/* window the agent opened in its terminal (question, permission, menu): it takes the place of the composer */
+.tchat .cask{position:relative;z-index:4;display:flex;flex-direction:column;margin:0 auto 16px;max-width:var(--cw);width:calc(100% - 40px);max-height:min(66vh,calc(var(--vvh,100vh) - 110px));background:var(--th-in);border-radius:20px;box-shadow:var(--th-in-sh);overflow:hidden;color:var(--th-fg);outline:none}
+.tchat .cask[hidden],.tchat.asking .cin,.tchat.asking .cst,.tchat.asking .claunch{display:none}
+.cask.wait :is(.cao,.cak,.caf,.ckeys){opacity:.55;pointer-events:none}
+.cask .cah{display:flex;align-items:center;gap:8px;padding:10px 8px 6px 16px;flex:none;min-width:0}
+.cask .cah b{flex:1;min-width:0;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cask .cah small{flex:none;font-size:12px;color:var(--th-mut);font-variant-numeric:tabular-nums}
+.cask .cah button{flex:none;min-height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--th-mut);font-size:12.5px;font-weight:500}
+.cask .cat{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 8px;flex:none}
+.cask .cat span{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:3px 10px;border-radius:99px;background:var(--th-tint);color:var(--th-mut);font-size:12px;font-weight:500}
+.cask .cat span.on{background:var(--th-surf2);color:var(--th-fg)}
+.cask .cat svg.i{width:11px;height:11px;stroke-width:2.4;color:var(--th-ok)}
+.cask .cas{overflow-y:auto;min-height:0;overscroll-behavior:contain;padding:0 12px 10px;scrollbar-width:thin;scrollbar-color:var(--th-scroll) transparent}
+.cask .cas p{margin:0 4px 10px;font-size:13.5px;line-height:1.5;color:var(--th-fg2);white-space:pre-wrap;overflow-wrap:anywhere}
+.cask .cas p.cagr{margin:8px 4px 2px;font-size:12px;font-weight:600;color:var(--th-mut)}
+.cask .cas .cm.a{margin:0 0 12px;padding:14px 16px;border-radius:14px;background:var(--th-abub);font-size:13.5px}
+.cask .cas .cm.a p{margin:0 0 10px;color:inherit;white-space:normal}
+.cask .cat{align-items:center}.cask .cat button{min-height:32px;min-width:36px;padding:0 10px;border:0;border-radius:16px;background:var(--th-surf);color:var(--th-fg);flex:none}
+.cask .cas p.q{font-size:15px;font-weight:500;color:var(--th-fg)}
+.cask pre{margin:0 0 10px;padding:10px 12px;max-height:34vh;overflow:auto;background:var(--th-code-bg);color:var(--th-code-fg);border-radius:var(--r-m);box-shadow:0 0 0 1px var(--th-line);font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.cask pre.csc{max-height:none;white-space:pre;overflow-wrap:normal;font-size:12px;line-height:1.35}
+.cask .caol{display:flex;flex-direction:column;gap:6px}
+.cask .cao{display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;width:100%;min-height:44px;padding:10px 14px;border:0;border-radius:12px;background:var(--th-surf);color:var(--th-fg);text-align:left;font-size:14px;font-weight:500;line-height:1.4;white-space:normal;touch-action:manipulation}
+.cask .cao span{min-width:0;overflow-wrap:anywhere}
+.cask .cao small{display:block;margin-top:2px;font-size:12.5px;font-weight:400;color:var(--th-mut)}
+.cask .cao.on{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.cask .cao i{flex:none;width:18px;height:18px;margin-top:1px;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--th-line2);display:grid;place-items:center}
+.cask .cao[aria-checked=true] i{background:var(--accent);box-shadow:none;color:var(--th-accent-ink)}
+.cask .cao i svg.i{width:12px;height:12px;stroke-width:2.6}
+@media(hover:hover) and (pointer:fine){.cask .cao:hover{background:var(--th-surf2)}.cask .cah button:hover{background:var(--th-tint);color:var(--th-fg)}}
+.cask .caf{display:flex;align-items:flex-end;gap:6px;padding:4px 5px 4px 14px;border-radius:22px;background:var(--th-tint);box-shadow:inset 0 0 0 1px var(--th-line2);margin:6px 0 2px}
+.cask .caol+.caf{margin-top:8px}.cask .caf.top{margin:0 0 8px}
+.cask .caf:focus-within{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.cask .caf textarea{flex:1;min-width:0;min-height:0;max-height:24vh;padding:8px 0;border:0;background:none;box-shadow:none;outline:none;resize:none;color:var(--th-fg);font:14px/1.4 var(--font)}
+.cask .caf textarea::placeholder{color:var(--th-faint)}
+.cask .caf .tmic{display:flex;justify-content:center;flex:none;width:34px;height:34px;min-height:34px;margin:0;padding:0;border:0;border-radius:50%;background:none;color:var(--th-mut)}
+.cask .caf .tmic .lb{display:none}.cask .caf .tmic.rec{width:auto;padding:0 10px;border-radius:17px;background:var(--th-bad);color:var(--th-bg)}
+.cask .cafn{font-size:12.5px!important;color:var(--th-mut)!important;margin:10px 4px 0!important}
+.cask .cak{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding:8px 12px 12px;flex:none;border-top:1px solid var(--th-line)}
+.cask .cak .sp{flex:1}
+.cask .cak button,.ckeys button{min-height:38px;padding:0 14px;border:0;border-radius:19px;background:var(--th-surf);color:var(--th-fg);font-size:13px;font-weight:500;flex:none;touch-action:manipulation}
+.cask .cak button.pri{background:var(--accent);color:var(--th-accent-ink);font-weight:600}
+.cask .cav{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;font-size:12.5px;color:var(--th-fg2)}
+.cask .cav span{min-width:0;overflow-wrap:anywhere}
+.ckeys{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 12px 12px;flex:none}
+.ckeys::-webkit-scrollbar{display:none}
+.tchat .cskeys{max-width:var(--cw);width:calc(100% - 40px);margin:0 auto}
+.tchat .cskeys[hidden]{display:none}.tchat .cskeys .ckeys{padding:0 0 8px}
+@media(pointer:coarse){.cask .cak button,.ckeys button{min-height:44px;border-radius:22px;min-width:44px}.cask :is(.cah,.cat) button{min-height:44px;min-width:44px;border-radius:22px}.cask .caf .tmic,.cask .caf .csend{width:44px;height:44px;min-height:44px}.cask .caf textarea{font-size:16px;padding:11px 0}}
+/* terminal without agent: what its command line shows */
+.tchat .cshell{max-width:var(--cw);width:100%;margin:16px auto 0}
+.tchat .cshell[hidden]{display:none}
+.tchat .cshell pre{margin:0;padding:12px 14px;background:var(--th-code-bg);color:var(--th-code-fg);border-radius:var(--r-m);box-shadow:0 0 0 1px var(--th-line);font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.tchat.shell .cin textarea{font-family:var(--mono);font-size:13.5px;padding-left:12px}.tchat.shell .cin .cadd{display:none}
 .tchat .cold{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--th-mut);font-size:12.5px;padding:6px 0 14px}
 .tchat .cqu{display:flex;align-items:center;gap:10px;margin:0 auto 8px;padding:6px 8px 6px 13px;border-radius:var(--r-m);background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);max-width:var(--cw);width:calc(100% - 40px)}
 .tchat .cqu:empty{display:none}
@@ -889,9 +941,10 @@ button.snow{background:var(--accent);color:var(--th-accent-ink);font-size:12px;p
 button.snow:disabled{opacity:.5}
 .tlaunch{display:none;gap:6px;flex-wrap:wrap}
 .tlaunch button{background:var(--th-surf);color:var(--th-fg);font-size:12.5px;font-weight:500;min-height:38px;padding:0 13px;border-radius:19px;flex:none;touch-action:manipulation}
-.tchat .claunch{display:none;max-width:var(--cw);width:calc(100% - 40px);margin:0 auto 8px}
+.tchat .claunch{max-width:var(--cw);width:calc(100% - 40px);margin:0 auto 8px}
+.tchat .claunch .tlaunch{display:flex}
 .tlaunchslot{display:none;flex:1 1 100%}
-@media(pointer:coarse){.tlaunch{display:flex}.tchat .claunch{display:block}.tlaunchslot{display:block}}
+@media(pointer:coarse){.tlaunch{display:flex}.tlaunchslot{display:block}}
 .termhost.chatmode .tband .snow{display:none}
 .tchat .cbot{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:column;align-items:center;padding:28px 0 0;pointer-events:none;border-top:0;background:linear-gradient(to top,var(--th-bg) 0%,var(--th-bg) 55%,color-mix(in srgb,var(--th-bg) 78%,transparent) 82%,transparent 100%)}
 .tchat .cbot>*{pointer-events:auto}
@@ -938,7 +991,7 @@ button.snow:disabled{opacity:.5}
 .cskel i:nth-child(odd){justify-self:end;width:46%;height:34px}
 @keyframes ckin{to{opacity:1}}
 .tchat .cempty{margin:0 auto;color:var(--th-faint);text-align:center;font-size:13.5px;max-width:420px}
-@media(max-width:700px){.tchat .cl{padding:16px 12px calc(var(--cinh,96px) + 10px)}.tchat .cin,.tchat .cst,.tchat .cqu,.tchat .cpop,.tchat .claunch{width:calc(100% - 20px)}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14px}}
+@media(max-width:700px){.tchat .cl{padding:16px 12px calc(var(--cinh,96px) + 10px)}.tchat .cin,.tchat .cst,.tchat .cqu,.tchat .cpop,.tchat .claunch,.tchat .cask,.tchat .cskeys{width:calc(100% - 20px)}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14px}}
 @media(max-width:520px){.tchat .cin{flex-wrap:wrap}}
 @media(max-width:800px){.termhost.chatmode .tbar .tctl [data-tnotif],.termhost.chatmode .tbar .tctl a.tadd{display:none}}
 @media(prefers-reduced-motion:reduce){.spin,.typing i b{animation:none}}
@@ -2950,7 +3003,7 @@ const kindName=k=>TKINDS.find(([x])=>x===k)?.[1]||"Terminal";// full name (menu,
 const AGENTN={claude:"Claude","claude-ask":"Claude",opencode:"opencode","opencode-auto":"opencode",pi:"Pi",agy:"Antigravity","agy-auto":"Antigravity"};
 const LAUNCH=[["claude-ask","Claude"],["opencode","OpenCode"],["agy","Antigravity"],["pi","Pi"]];
 // live: an agent already runs in this shell, opened by hand or from a button; the buttons come back when it quits.
-const launchHtml=s=>{if(!s||s.kind!=="shell"||s.live)return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Open an agent in this folder">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Open ${l} in this folder" title="Open ${l} in this folder">${l}</button>`).join("")}</div>`:""};
+const launchHtml=(s,quit)=>{if(!s||s.kind!=="shell"&&!quit||s.live)return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Open an agent in this folder">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Open ${l} in this folder" title="Open ${l} in this folder">${l}</button>`).join("")}</div>`:""};
 $("#iClaude").innerHTML=si("spark")+"Assign to "+(AGENTN[CFG.agent]||"agent");
 const tWho=s=>s.agent||AGENTN[s.kind]||({pi:"Pi",opencode:"opencode",agy:"Antigravity"})[s.chat]||"Claude";
 const termAuto=(s,l)=>{const n=tRepo(s.repo),same=l.filter(x=>!x.name||x.id===s.id).sort((a,b)=>a.created-b.created||(a.id<b.id?-1:1));
@@ -3014,11 +3067,11 @@ function termOf(id){let t=TM.get(id);if(t)return t;
   el.addEventListener("paste",e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith("image/"));if(!f)return;
     e.preventDefault();e.stopPropagation();pasteImage(t,f)},true);
   t={id,term,fit,el,ws:null,tries:0,claim:tClaimNew.delete(id),own:undefined,win:null};TM.set(id,t);
-  term.onData(d=>{if(Date.now()-(t.kd||0)<1000)tclaim(t);tkeyBytes(t,d);ttyped(t,d)});
+  term.onData(d=>{if(Date.now()-(t.kd||0)<1000)tclaim(t);tkeyBytes(t,d)});
   term.onResize(({cols,rows})=>{if(t.ws?.readyState===1)t.ws.send(J({cols,rows}))});
   new ResizeObserver(()=>{if(el.offsetWidth)tfit(t)}).observe(el);
   document.fonts?.ready.then(()=>tfit(t));
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!TM.has(id)||t.ws)return;tfit(t);tconnect(t)}));return t}
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!TM.has(id)||t.ws||t.off)return;tfit(t);tconnect(t)}));return t}
 const tsend=(t,b)=>{if(t.ws?.readyState===1)t.ws.send(b)};
 const tClaimNew=new Set();
 const tFont=()=>matchMedia("(max-width:700px)").matches?12:13;
@@ -3055,32 +3108,33 @@ function tconnect(t){
       if(m.own&&(m.win[0]!==t.term.cols||m.win[1]!==t.term.rows))ws.send(J({cols:t.term.cols,rows:t.term.rows}))}}catch{}};
   ws.onclose=()=>{if(t.ws!==ws||!TM.has(t.id)||document.hidden)return;t.ws=null;setTimeout(()=>{if(TM.has(t.id)&&!t.ws&&TS.some(s=>s.id===t.id))tconnect(t)},Math.min(8000,400*2**t.tries++))}}
 document.addEventListener("visibilitychange",()=>{for(const t of TM.values())if(document.hidden){const w=t.ws;t.ws=null;try{w?.close()}catch{}}
-  else if(!t.ws&&TS.some(s=>s.id===t.id)){tfit(t);tconnect(t)}});
+  else if(!t.ws&&!t.off&&TS.some(s=>s.id===t.id)){tfit(t);tconnect(t)}});
 function tdrop(id){const c=CM.get(id);if(c){chatStop(c);c.el.remove();CM.delete(id)}const t=TM.get(id);if(!t)return;TM.delete(id);try{t.ws?.close()}catch{}t.term.dispose();t.el.remove()}
 function tabShow(){const l=$("#tbar .ttabs"),on=l?.querySelector(".tab.on");if(!on)return;
   const r=on.getBoundingClientRect(),b=l.getBoundingClientRect();
   if(r.top<b.top)l.scrollTop+=r.top-b.top;else if(r.bottom>b.bottom)l.scrollTop+=r.bottom-b.bottom;
   if(r.left<b.left)l.scrollLeft+=r.left-b.left-8;else if(r.right>b.right)l.scrollLeft+=r.right-b.right+8}
 const tLate=new Set();
-function tLater(id,full){if(tLate.has(id))return;tLate.add(id);const go=()=>{const c=CM.get(id);if(c&&!c.session&&Date.now()-c.born<6000)return setTimeout(go,300);
-  loadXterm().then(()=>{tLate.delete(id);if(viewKey()===full&&selOf(full)===id&&tScreens.isConnected){const t=termOf(id);if(chatOn(id))t.el.hidden=true}}).catch(()=>tLate.delete(id))};setTimeout(go,600)}
+// Chat shown: the terminal's code is fetched for a quick switch, but nothing connects to it, so its size does not follow this page.
+function tLater(id){if(isPhone()||tLate.has(id))return;tLate.add(id);setTimeout(()=>loadXterm().catch(()=>{}),600)}
 function tshow(full){if(!tScreens.isConnected)return;const id=selOf(full);
   for(const t of TM.values())t.el.hidden=t.id!==id;if(!id){chatShow(null);return}
   tseen(id);
-  if(chatShow(id)){tabShow();if(!window.Terminal||!TM.has(id))tLater(id,full);return TM.get(id)}
+  if(chatShow(id)){tabShow();if(!window.Terminal)tLater(id);return TM.get(id)}
   if(!window.Terminal){loadXterm().then(()=>{if(viewKey()===full)tshow(full)}).catch(e=>toast(e.message));return}
   const t=termOf(id);
-  t.el.hidden=false;requestAnimationFrame(()=>tfit(t));
+  t.el.hidden=false;if(t.off){t.off=false;tconnect(t)}requestAnimationFrame(()=>tfit(t));
   tabShow();
   if(!t.took){t.took=true;const a=document.activeElement;
     if(matchMedia("(pointer:fine)").matches&&!(a&&(a.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(a.tagName))))t.term.focus()}
   return t}
 const tView=(()=>{try{return JSON.parse(localStorage.tview||"{}")}catch{return {}}})();
 function tViewSave(){for(const k of Object.keys(tView))if(TS.length&&!TS.some(s=>s.id===k))delete tView[k];try{localStorage.tview=J(tView)}catch{}}
-try{if(!localStorage.tviewMigrated){for(const k of Object.keys(tView))delete tView[k];localStorage.tviewMigrated="1";tViewSave()}}catch{}
+try{if(localStorage.tviewMigrated!=="2"){for(const k of Object.keys(tView))delete tView[k];localStorage.tviewMigrated="2";tViewSave()}}catch{}// 2: Chat became the default view
 const CAG={claude:"Claude",pi:"Pi",opencode:"opencode",agy:"Antigravity"},cWho=s=>CAG[s.chat]||tWho(s);
-const chatOn=id=>tView[id]==="chat"&&!!TS.find(s=>s.id===id)?.chat;
-function tviewSeg(id){const s=TS.find(x=>x.id===id);if(!s?.chat)return "";const c=chatOn(id);
+const tvDef=()=>{try{return localStorage.tvdef==="term"?"term":"chat"}catch{return "chat"}};// this device's choice, in Settings
+const chatOn=id=>(tView[id]||tvDef())==="chat"&&TS.some(s=>s.id===id);
+function tviewSeg(id){if(!TS.some(x=>x.id===id))return "";const c=chatOn(id);
   return `<div class="tview" role="group" aria-label="Terminal view"><button type="button" data-tview="term" aria-pressed="${!c}" aria-label="Terminal" title="The terminal">${si("term")}</button><button type="button" data-tview="chat" aria-pressed="${c}" aria-label="Chat" title="The conversation as messages, like a chat">${si("chat")}</button></div>`}
 let mdP=null,mdHook=false;
 function mdInit(){if(mdHook||!window.DOMPurify)return;mdHook=true;
@@ -3176,14 +3230,15 @@ function chatSidePaint(c){if(!c||!c.el)return;chatSideApply(c);
   if(c.sideInfo){const h=chatSideInfoHtml(c,items.length);if(c.sideInfoH!==h){c.sideInfoH=h;c.sideInfo.innerHTML=h}}}
 function chatOf(id){let c=CM.get(id);if(c)return c;
   const el=document.createElement("div");el.className="tchat";el.dataset.cid=id;el.hidden=true;
-  el.innerHTML=`<div class="cwrap"><div class="csideback" data-cside-back aria-hidden="true"></div><div class="cside" id="cside-${id}" role="complementary" aria-label="Chat info and shared media"><div class="csideh"><b>Chat info</b><button type="button" class="csidex" data-cside-close aria-label="Hide chat details" title="Hide chat details">${si("x")}</button></div><div class="csideb"><section class="csinfo" aria-label="Current chat"></section><section class="csmed" aria-label="Shared media"><h3>Shared media<span class="csmcount"></span></h3><div class="csm"></div></section></div></div><div class="cmain"><div class="cl" role="log" aria-label="Conversation with the agent"><div class="cskel" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="msgs"></div><div class="typing" hidden><i><b></b><b></b><b></b></i><span class="wt"></span><span class="tcost" title="Spent on OpenRouter in this conversation" hidden></span></div></div>
+  el.innerHTML=`<div class="cwrap"><div class="csideback" data-cside-back aria-hidden="true"></div><div class="cside" id="cside-${id}" role="complementary" aria-label="Chat info and shared media"><div class="csideh"><b>Chat info</b><button type="button" class="csidex" data-cside-close aria-label="Hide chat details" title="Hide chat details">${si("x")}</button></div><div class="csideb"><section class="csinfo" aria-label="Current chat"></section><section class="csmed" aria-label="Shared media"><h3>Shared media<span class="csmcount"></span></h3><div class="csm"></div></section></div></div><div class="cmain"><div class="cl" role="log" aria-label="Conversation with the agent"><div class="cskel" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="msgs"></div><div class="cshell" hidden><pre tabindex="0" aria-label="Command line of this terminal"></pre></div><div class="typing" hidden><i><b></b><b></b><b></b></i><span class="wt"></span><span class="tcost" title="Spent on OpenRouter in this conversation" hidden></span></div></div>
     <button type="button" class="cdown" hidden aria-label="Go to the latest message" title="Go to the latest message">${si("send")}</button>
     <div class="cpop" id="cpop-${id}" role="listbox" aria-label="Commands" hidden></div>
     <div class="cbot"><div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
-    <div class="claunch"></div>
+    <div class="claunch"></div><div class="cskeys" hidden></div>
+    <div class="cask" role="group" tabindex="-1" aria-live="polite" hidden></div>
     <form class="cin"><div class="cimgs" hidden></div><input type="file" multiple hidden><button type="button" class="cadd ghost" aria-label="Add files" title="Add files (or paste, or drop them here)">${si("clip")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form></div></div></div>`;
   tScreens.append(el);
-  c={id,el,list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
+  c={id,el,askEl:el.querySelector(".cask"),shEl:el.querySelector(".cshell"),dlg:null,shell:null,raw:"",ansN:0,freeV:"",list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
     side:el.querySelector(".cside"),sideInfo:el.querySelector(".csinfo"),sideMedia:el.querySelector(".csm"),sideCount:el.querySelector(".csmcount"),
     next:null,session:"",cost:0,tools:new Map(),seen:new Set(),group:null,timer:0,loading:false,stick:true,pop:el.querySelector(".cpop"),cmds:null,imgs:[],items:[],orph:new Map(),old:null,dirs:[],docs:new Map(),mediaSeen:new Map(),born:Date.now()};CM.set(id,c);c.kept=chatKept(c);chatSidePaint(c);
   const down=el.querySelector(".cdown"),atBottom=()=>c.list.scrollHeight-c.list.scrollTop-c.list.clientHeight<60;
@@ -3196,7 +3251,7 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
   const ro=new ResizeObserver(()=>{if(c.stick)c.list.scrollTop=c.list.scrollHeight;syncDown();el.style.setProperty("--cinh",el.querySelector(".cbot").offsetHeight+"px")});
   ro.observe(c.list);ro.observe(c.msgs);ro.observe(el.querySelector(".cbot"));
   const fit=()=>{const l=c.list,st=l.scrollTop;c.ta.style.height="auto";c.ta.style.height=Math.min(c.ta.scrollHeight,innerHeight*.4)+"px";l.scrollTop=c.stick?l.scrollHeight:st;chatBtn(c)};
-  c.ta.addEventListener("input",()=>{tDraft["c:"+id]=c.ta.value;saveDraft();fit();cpopUpdate(c)});
+  c.ta.addEventListener("input",()=>{c.forCmd=!!c.shell;tDraft["c:"+id]=c.ta.value;saveDraft();fit();cpopUpdate(c)});
   if(tDraft["c:"+id]){c.ta.value=tDraft["c:"+id];requestAnimationFrame(fit)}
   {const fi=el.querySelector("input[type=file]"),all=l=>[...(l||[])];
     c.ta.addEventListener("paste",e=>{const f=all(e.clipboardData?.files);if(f.length){if(!e.clipboardData.getData("text/plain"))e.preventDefault();f.forEach(x=>cimgAdd(c,x))}});
@@ -3213,10 +3268,11 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
   c.ta.addEventListener("keydown",e=>{
     if(!c.pop.hidden&&cpopKey(c,e))return;
     if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(pointer:fine)").matches){e.preventDefault();chatSend(c)}
-    else if(e.key==="Escape"&&TS.find(s=>s.id===c.id)?.state==="busy"){e.preventDefault();chatInt(c)}});
+    else if(e.key==="Escape"&&!c.shell&&TS.find(s=>s.id===c.id)?.state==="busy"){e.preventDefault();chatInt(c)}});
+  askInit(c);
   el.querySelector("form").addEventListener("submit",e=>{e.preventDefault();
     if(!c.pop.hidden&&c.popL?.length)return cpopPick(c,c.hot,true);
-    c.btn.classList.contains("stop")?chatInt(c):chatSend(c)});
+    c.btn.classList.contains("stop")?(c.shell?chatAns(c,{key:"C-c"}):chatInt(c)):chatSend(c)});
   el.addEventListener("click",e=>{
     const ma=e.target.closest("[data-med-all]");if(ma){const b=ma.closest(".cmed");if(b){b.classList.toggle("show-all");if(b.classList.contains("show-all"))mediaHydrate(b);mediaFit(b)}return}
     const ms=e.target.closest("[data-med-sheets]");if(ms){const b=ms.closest(".cmed");if(b){b.classList.toggle("show-sheets");if(b.classList.contains("show-sheets"))mediaHydrate(b);mediaFit(b)}return}
@@ -3795,11 +3851,12 @@ function chatShow(id){
   for(const c of CM.values())if(c.id!==id)chatStop(c);
   const back=isPhone()&&KB.on&&document.activeElement?.closest?.(".tchat"),on=!!id&&chatOn(id);document.querySelector(".termhost")?.classList.toggle("chatmode",on);
   if(!on){const c=CM.get(id);if(back)tcompTa()?.focus({preventScroll:true});if(c)chatStop(c);return false}
-  const c=chatOf(id),t=TM.get(id);if(t)t.el.hidden=true;
+  const c=chatOf(id),t=TM.get(id);if(t){t.el.hidden=true;
+    if(!t.off){t.off=true;const w=t.ws;t.ws=null;try{w?.close()}catch{}}}// its size no longer follows this page
   const was=c.el.hidden;c.el.hidden=false;
   {const tc=tcompTa();if(was&&isPhone()&&tc&&KB.on&&document.activeElement===tc){if(tc.value&&!c.ta.value){c.ta.value=tc.value;tc.value="";tDraft[id]=""}if(!c.ta.disabled)c.ta.focus({preventScroll:true});c.ta.dispatchEvent(new Event("input"))}}if(!c.timer&&!c.loading)chatPoll(c);
   chatState(c);return true}
-function chatBtn(c){const busy=TS.find(s=>s.id===c.id)?.state==="busy",stop=busy&&!c.ta.value.trim()&&!c.imgs.length&&!c.ta.disabled;
+function chatBtn(c){const busy=c.shell?c.shell.busy:TS.find(s=>s.id===c.id)?.state==="busy",stop=busy&&!c.ta.value.trim()&&!c.imgs.length&&!c.ta.disabled;
   c.btn.classList.toggle("stop",stop);c.btn.innerHTML=stop?'<i class="sq"></i>':si("send");
   c.btn.setAttribute("aria-label",stop?"Interrupt":"Send");c.btn.title=stop?"Interrupt (Esc)":"Send (Enter; Shift+Enter for a new line)"}
 const SNOW=new Set();
@@ -3807,23 +3864,96 @@ const snowBtn=s=>`<button type="button" class="snow" data-snow="${s.id}"${SNOW.h
 async function sendNow(id){if(SNOW.has(id))return;SNOW.add(id);paintTerm();try{await tpost("sendnow",{id});const s=TS.find(x=>x.id===id);if(s)s.queue=[]}catch(err){toast(err.message)}finally{SNOW.delete(id);paintTerm()}}
 const fmtUSD=n=>"$"+(n>=0.01?n.toFixed(2):n.toFixed(4));
 function chatTyping(c){const s=TS.find(x=>x.id===c.id),ty=c.el.querySelector(".typing"),who=s?cWho(s):"Claude";
-  ty.hidden=s?.state!=="busy";ty.querySelector(".wt").textContent=who+" is working…";
+  ty.hidden=s?.state!=="busy"||!!c.dlg||!!c.shell;ty.querySelector(".wt").textContent=who+" is working…";
   const tc=ty.querySelector(".tcost"),cost=+c.cost||0,show=s?.chat==="opencode"&&cost>0;
   tc.hidden=!show;tc.textContent=show?fmtUSD(cost):""}
+const askOn=c=>!!(c.dlg||c.lost);// a window of the agent is open: the composer leaves its place to it
+// An agent's own terminal, before the agent is there: not a command line yet.
+const chatStarting=(c,s)=>!!s&&s.kind!=="shell"&&!c.wasLive&&!s.chat&&Date.now()/1e3-s.created<15;
 function chatState(c){const s=TS.find(x=>x.id===c.id),st=c.el.querySelector(".cst");
-  const who=s?cWho(s):"Claude",ask=!!s?.ask;
+  const who=s?cWho(s):"Claude",ask=c.win?askOn(c):!!s?.ask,sh=!!c.shell;
   let status="";
-  if(ask)status=`${tdot("wait",tWho(s))}<span title="${esc(s.msg)}">${esc(s.msg||tWho(s)+" is waiting for your answer")}</span><button type="button" data-cgo>Answer in the terminal</button>`;
+  if(ask)status=`${tdot("wait",tWho(s))}<span title="${esc(s?.msg||"")}">${esc(s?.msg||tWho(s)+" is waiting for your answer")}</span>`;
+  else if(sh);
   else if(s?.state==="done")status=`<i class="ts ${tstate(s)}" aria-hidden="true"></i><span>Done${s.t?" "+esc(ago(new Date(s.t*1000))):""}${s.bg?" · "+bgText(s):""}</span>`;
   else if(s?.state==="wait")status=`<i class="ts wait" aria-hidden="true"></i><span>Waiting for you</span>`;
   if(st._h!==status){st.innerHTML=status;st._h=status}
-  {const q=c.el.querySelector(".cqu"),l=ask?[]:s?.queue||[],h=l.length?`<span title="${esc(l.join("\n"))}"><b>${l.length>1?l.length+" messages":"1 message"} queued</b>, ${esc(l[l.length-1]||"message")}</span>${snowBtn(s)}`:"";if(q._h!==h)q.innerHTML=q._h=h}
-  {const l=c.el.querySelector(".claunch"),h=launchHtml(s);if(l._h!==h)l.innerHTML=l._h=h}
+  {const q=c.el.querySelector(".cqu"),l=ask||sh?[]:s?.queue||[],h=l.length?`<span title="${esc(l.join("\n"))}"><b>${l.length>1?l.length+" messages":"1 message"} queued</b>, ${esc(l[l.length-1]||"message")}</span>${snowBtn(s)}`:"";if(q._h!==h)q.innerHTML=q._h=h}
+  {const l=c.el.querySelector(".claunch"),h=c.shell?.busy?"":launchHtml(s,sh);if(l._h!==h)l.innerHTML=l._h=h}
   chatTyping(c);
-  
+  c.el.classList.toggle("shell",sh);
   c.ta.disabled=ask&&!(KB.on&&document.activeElement===c.ta);
-  c.ta.placeholder=ask?"Answer its question in the terminal first":isPhone()?"Message "+who:"Write to "+who+"…"+(who==="Claude"?" ( / for commands)":"");
+  c.ta.placeholder=sh?(c.shell.busy?"Write to "+(c.shell.cmd||"the running command"):"Type a command"):isPhone()?"Message "+who:"Write to "+who+"… ( / for commands)";
   c.btn.disabled=ask;chatBtn(c);chatSidePaint(c);if(c.stick)c.list.scrollTop=c.list.scrollHeight;else if(!c.list.scrollTop&&c.top)c.list.scrollTop=c.top}
+// ---------- what the agent's terminal shows besides the conversation: open window, command line ----------
+const AKEYS=[["Esc","Escape"],["↑","Up","Up"],["↓","Down","Down"],["←","Left","Left"],["→","Right","Right"],["Space","Space"],["Tab","Tab"],["Enter","Enter"]];
+const akeysHtml=more=>`<div class="ckeys" role="group" aria-label="Keys">${[...AKEYS,...more||[]].map(([l,k,n])=>`<button type="button" data-ckey="${k}"${n?` aria-label="${n}"`:""}>${l}</button>`).join("")}</div>`;
+const askNo=o=>/^(?:no\b|reject\b|deny\b)/i.test(o.label);
+const askScreen=c=>!!c.scr||!c.dlg||!c.dlg.options.length&&!c.dlg.input&&!c.dlg.go;
+function askHtml(c,who){const d=c.dlg,scr=askScreen(c);
+  const head=`<div class="cah">${tdot("wait",who)}<b>${esc(d?.title||(d&&!scr?who+" asks":who+" shows this screen"))}</b>${d?.step?`<small>${esc(d.step)}</small>`:""}${d&&(d.options.length||d.input||d.go)?`<button type="button" data-cscr aria-pressed="${!!c.scr}">${c.scr?"Hide screen":"Show screen"}</button>`:""}</div>`;
+  if(scr)return head+`<div class="cas"><pre class="csc" tabindex="0" aria-label="Terminal screen"></pre></div>`+akeysHtml();
+  const o=d.options,free=o.findIndex(x=>x.free),say=free>=0||d.input,instead=!say&&(d.amend||d.across)&&o.some(askNo);
+  const field=(ph,top)=>`<div class="caf${top?" top":""}"><textarea rows="1" data-cfree enterkeyhint="send" aria-label="${ph}" placeholder="${ph}"></textarea><span class="cmicslot"></span><button type="button" class="csend" data-cfs aria-label="Send this answer">${si("send")}</button></div>`;
+  const last=d.body.map((b,i)=>b.code?-1:i).reduce((a,b)=>Math.max(a,b),-1),menu=d.hold||d.adjust;
+  const opts=o.map((x,i)=>x.next||x.free&&x.check===null||x.free&&!x.check?"":`${x.group?`<p class="cagr">${esc(x.group)}</p>`:""}<button type="button" class="cao${menu&&x.cur?" on":""}" data-cpick="${i}"${x.check!==null?` role="checkbox" aria-checked="${!!x.check}"`:menu?` aria-pressed="${!!x.cur}"`:""}>${x.check!==null?`<i>${x.check?si("check"):""}</i>`:""}<span>${esc(x.label)}${x.desc?`<small>${esc(x.desc)}</small>`:""}</span></button>`).join("");
+  const foot=d.foot.replace(/\s*←\/→ to adjust/,"").replace(/^\s*[◐◑◒◓○●]\s*/,"").split("\n").map(x=>x.trim()).filter(x=>x&&!/^(?:>.*|Your answer:.*|\(\d+\/\d+\))$/.test(x)).join("\n");
+  const btn=(k,l,cls)=>`<button type="button"${cls?` class="${cls}"`:""} data-ckey="${esc(k)}">${esc(l)}</button>`;
+  const ends=(d.back?btn(d.back,"Back"):"")+(d.more&&o.length?`<button type="button" data-cpage="-1">Previous</button><button type="button" data-cpage="1">More</button>`:"")
+    +(d.adjust?`<div class="cav"><button type="button" data-ckey="Left" aria-label="Lower">←</button><span>${esc(foot)}</span><button type="button" data-ckey="Right" aria-label="Higher">→</button></div>`:'<span class="sp"></span>')
+    +d.keys.map(k=>btn(k.k,k.label)).join("")+(d.hold?btn("Enter",d.hold,"pri"):"")
+    +(d.go?d.go.pick!==undefined?`<button type="button" class="pri" data-cpick="${d.go.pick}">${esc(d.go.label)}</button>`:btn(d.go.k,d.go.label,"pri"):"");
+  const plan=d.plan&&d.body.some(b=>b.code)?d.body.findIndex(b=>b.code):-1;
+  return head+(d.tabs.length>1?`<div class="cat">${d.turn?'<button type="button" data-ckey="Left" aria-label="Previous tab">←</button>':""}${d.tabs.map(t=>`<span class="${t.on?"on":""}"${t.on?' aria-current="step"':""}>${esc(t.label)}${t.done?si("check"):""}</span>`).join("")}${d.turn?'<button type="button" data-ckey="Right" aria-label="Next tab">→</button>':""}</div>`:"")
+    +`<div class="cas">${d.body.map((b,i)=>i===plan?`<div class="cm a">${chatMd(d.plan,[],c.id)}</div>`:b.code?`<pre>${esc(b.text)}</pre>`:`<p${i===last&&(o.length||d.input)&&(!menu||/\?$/.test(b.text))?' class="q"':""}>${esc(b.text)}</p>`).join("")}${d.filter?field("Type to filter the list",1):""}<div class="caol">${opts}</div>${d.filter?"":say?field(o.length?"Or write your own answer":"Write your answer"):instead?field("Or refuse and say what to do instead"):""}${foot&&!d.adjust?`<p class="cafn">${esc(foot)}</p>`:""}</div>`
+    +(ends!=='<span class="sp"></span>'?`<div class="cak">${ends}</div>`:"")}
+function askFit(t){if(!t)return;t.style.height="auto";t.style.height=Math.min(t.scrollHeight,innerHeight*.24)+"px"}
+function chatAsk(c){const box=c.askEl,on=askOn(c),s=TS.find(x=>x.id===c.id),had=!box.hidden,a=document.activeElement,fine=matchMedia("(pointer:fine)").matches;
+  c.el.classList.toggle("asking",on);
+  if(!on){box.hidden=true;c.scr=false;if(box._h){const back=box.contains(a);box.innerHTML=box._h="";c.freeV="";if(back&&fine)c.ta.focus({preventScroll:true})}return}
+  const h=askHtml(c,s?cWho(s):"The agent"),sig=c.dlg?.sig||"";
+  if(box._h!==h){const inF=a?.matches?.("[data-cfree]")&&box.contains(a),pos=inF?a.selectionStart:0,top=sig===box._sig?box.querySelector(".cas")?.scrollTop||0:0,key=box.contains(a)&&!inF?["cpick","ckey"].map(k=>a.dataset[k]!==undefined?`[data-${k}="${CSS.escape(a.dataset[k])}"]`:"").find(Boolean):"";
+    if(sig!==box._sig&&!inF)c.freeV="";
+    box.innerHTML=h;box._h=h;box._sig=sig;
+    const f=box.querySelector("[data-cfree]");if(f){f.value=c.freeV;box.querySelector(".cmicslot").outerHTML=micBtn(1);requestAnimationFrame(()=>askFit(f));if(inF){f.focus({preventScroll:true});f.setSelectionRange(pos,pos)}}
+    const sc=box.querySelector(".cas");if(sc)sc.scrollTop=top;if(key)box.querySelector(key)?.focus({preventScroll:true})}
+  const pre=box.querySelector(".csc");if(pre&&pre._t!==c.raw){const first=!pre._t&&!!c.raw;pre._t=c.raw;pre.textContent=c.raw||"Reading the screen…";if(first)pre.parentElement.scrollTop=1e6}
+  if(!had){box.hidden=false;if(pre)pre.parentElement.scrollTop=1e6}
+  if(!had&&a===c.ta)box.focus({preventScroll:true});// what is being typed stays in the composer, it must not answer the question
+  if(!had&&c.stick)c.list.scrollTop=c.list.scrollHeight}
+function chatShell(c){const s=TS.find(x=>x.id===c.id),sh=c.shell,keys=c.el.querySelector(".cskeys"),pre=c.shEl.firstChild,on=!!sh;
+  c.shEl.hidden=!on||!sh.text;keys.hidden=!on||!(sh.busy||sh.full);
+  if(!keys.hidden&&!keys.firstChild)keys.innerHTML=akeysHtml([["Ctrl+C","C-c"]]);
+  if(!on)return;
+  const t=c.items.length?sh.text.split("\n").slice(-24).join("\n"):sh.text;
+  if(pre._t!==t){pre.textContent=pre._t=t;if(c.stick)c.list.scrollTop=c.list.scrollHeight}}
+function chatEmpty(c){const e=c.msgs.querySelector(".cempty");if(!e)return;const s=TS.find(x=>x.id===c.id),who=s?cWho(s):"The agent";
+  const t=c.shell?c.shell.text.split("\n").length>4?"":"Open an agent with a button below, or type a command.":askOn(c)?"":c.win&&(!c.live||c.lostN)?`Starting ${who}…`:"The conversation will appear here. Write your message below.";
+  if(e.textContent!==t)e.textContent=t;e.hidden=!t}
+// Window read by the server with the conversation (or after an answer).
+function chatWin(c,d){const s=TS.find(x=>x.id===c.id),was=c.dlg;c.win=true;
+  if("live" in d){c.live=d.live;if(d.live)c.wasLive=true;c.shell=d.shell&&!chatStarting(c,s)?d.shell:null;c.lostN=d.lost?(c.lostN||0)+1:0;c.lost=c.lostN>2}
+  c.dlg=d.dlg||null;c.raw=d.raw||(c.scr||c.lost?c.raw:"");
+  if(c.dlg&&!was)c.msgs.querySelectorAll(".pend").forEach(x=>{if(x.textContent.trim().startsWith("/"))x.remove()});
+  chatAsk(c);chatShell(c);chatEmpty(c);chatState(c)}
+async function chatAns(c,body){if(c.ansing)return;c.ansing=true;c.ansN++;c.askEl.classList.add("wait");
+  try{const r=await tpost("answer",{id:c.id,sig:askScreen(c)?"":c.dlg?.sig||"",...body});
+    if(r.error)toast(r.error[0].toUpperCase()+r.error.slice(1)+".");else if(r.stale)toast(r.dlg?"The question changed: read it before you answer.":"Already answered.");
+    else if(body.text!==undefined){c.freeV="";const f=c.askEl.querySelector("[data-cfree]");if(f)f.value=""}
+    c.lostN=0;c.lost=c.lost&&!r.dlg&&body.key!==undefined;chatWin(c,{dlg:r.dlg})}
+  catch(err){toast(err.message)}
+  finally{c.ansing=false;c.askEl.classList.remove("wait");clearTimeout(c.timer);c.timer=setTimeout(()=>chatPoll(c),c.scr||c.lost||c.shell?60:300)}}
+function askInit(c){const box=c.askEl;
+  box.addEventListener("keydown",e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.length===1)e.stopPropagation();// no page shortcut from here
+    if(e.target.matches("[data-cfree]")&&e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&(matchMedia("(pointer:fine)").matches||c.dlg?.filter)){e.preventDefault();askFree(c)}});
+  box.addEventListener("input",e=>{if(e.target.matches("[data-cfree]")){c.freeV=e.target.value;askFit(e.target)}});
+  c.el.addEventListener("click",e=>{const b=e.target.closest("[data-cpick],[data-ckey],[data-cpage],[data-cfs],[data-cscr]");if(!b)return;const x=b.dataset;
+    if(x.cscr!==undefined){c.scr=!c.scr;c.raw="";chatAsk(c);c.again=c.loading;if(!c.loading)chatPoll(c);return}
+    if(x.cfs!==undefined)return askFree(c);
+    if(x.cpage)return chatAns(c,{page:+x.cpage});
+    if(x.ckey)return chatAns(c,{key:x.ckey});
+    chatAns(c,{pick:+x.cpick,...(c.dlg?.hold?{hold:true}:{})})})}
+function askFree(c){const t=c.freeV.trim();if(t)chatAns(c,{text:t})}
 const chatLive=c=>!c.el.hidden&&c.el.isConnected&&termTab();
 if(window.caches)for(const k of ["chat-1","chat-2"])caches.delete(k).catch(()=>{});
 const CKEY="chat-3",ckUrl=id=>"/_chat/"+id;
@@ -3831,10 +3961,10 @@ const chatKept=c=>!window.caches?Promise.resolve():Promise.race([caches.open(CKE
 function chatKeep(c){if(!window.caches||!c.session||c.next==null||!c.dirty)return;c.dirty=false;c.keptAt=Date.now();
   const b=J({session:c.session,next:c.next,items:c.items,prev:c.kprev??null});caches.open(CKEY).then(k=>k.put(ckUrl(c.id),new Response(b,{headers:{"Content-Type":"application/json"}}))).catch(()=>{})}
 function chatPrune(){if(window.caches&&TS.length)caches.open(CKEY).then(async k=>{for(const q of await k.keys())if(!TS.some(s=>q.url.endsWith("/"+s.id)))k.delete(q)}).catch(()=>{})}
-function chatPoll(c){clearTimeout(c.timer);c.timer=0;if(!chatLive(c)||c.loading)return;c.loading=true;const ac=c.ac=new AbortController(),to=setTimeout(()=>ac.abort(),c.next==null?25000:15000);c.asked=Date.now();
-  c.kept.then(()=>Promise.all([fetch(`/api/term/chat?id=${c.id}${c.next!=null?"&from="+c.next:""}`,{cache:"no-store",signal:ac.signal}).then(r=>r.ok?r.json():null),loadMd().catch(()=>{})]))
-    .then(([d])=>{if(d){const had=c.session;chatAdd(c,d);if(had&&!c.session)c.again=true;if(!c.keptAt||Date.now()-c.keptAt>20000)chatKeep(c)}}).catch(()=>{})
-    .finally(()=>{clearTimeout(to);c.loading=false;if(!c.cmdsP&&c.session)cmdsLoad(c);const base=c.again?0:document.hidden?6000:c.dtxt?500:1200,w=c.again?0:Math.min(5000,Math.max(base,Date.now()-c.asked));c.again=false;if(chatLive(c))c.timer=setTimeout(()=>chatPoll(c),w)})}
+function chatPoll(c){clearTimeout(c.timer);c.timer=0;if(!chatLive(c)||c.loading)return;c.loading=true;const ac=c.ac=new AbortController(),to=setTimeout(()=>ac.abort(),c.next==null?25000:15000);c.asked=Date.now();const ansN=c.ansN;
+  c.kept.then(()=>Promise.all([fetch(`/api/term/chat?id=${c.id}${c.next!=null?"&from="+c.next:""}${c.scr?"&screen=1":""}`,{cache:"no-store",signal:ac.signal}).then(r=>r.ok?r.json():null),loadMd().catch(()=>{})]))
+    .then(([d])=>{if(d){const had=c.session;chatAdd(c,d);if("live" in d&&ansN===c.ansN&&!c.ansing)chatWin(c,d);if(had&&!c.session)c.again=true;if(!c.keptAt||Date.now()-c.keptAt>20000)chatKeep(c)}}).catch(()=>{})
+    .finally(()=>{clearTimeout(to);c.loading=false;if(!c.cmdsP&&c.session)cmdsLoad(c);const base=c.again?0:document.hidden?6000:c.dtxt||c.scr||c.shell?.busy?500:1200,w=c.again?0:Math.min(5000,Math.max(base,Date.now()-c.asked));c.again=false;if(chatLive(c))c.timer=setTimeout(()=>chatPoll(c),w)})}
 function chatWake(){if(document.hidden){for(const c of CM.values())chatKeep(c);return}
   for(const c of CM.values())if(chatLive(c)){if(!c.loading)chatPoll(c);else if(Date.now()-c.asked>10000){c.again=true;c.ac?.abort()}}}
 document.addEventListener("visibilitychange",chatWake);addEventListener("online",chatWake);addEventListener("pageshow",e=>{if(e.persisted)chatWake()});
@@ -3867,13 +3997,13 @@ function chatAdd(c,d){
   if(d.reset||c.session&&d.session!==c.session){c.session="";c.next=null;c.cost=0;c.items=[];c.msgs.innerHTML="";c.tools.clear();c.seen.clear();c.orph.clear();c.old=null;c.gen=(c.gen||0)+1;c.group=null;c.dirs=[];c.mediaSeen.clear();chatDraft(c,"");c.cmds=c.cmdsP=null;cmdsLoad(c);chatSidePaint(c);if(!d.reset){chatTyping(c);return}}
   if("cost" in d)c.cost=+d.cost||0;
   chatTyping(c);
-  if(!d.session){c.next=null;if(!c.msgs.children.length)c.msgs.innerHTML='<p class="cempty">The conversation will appear here once the agent has started.</p>';chatSidePaint(c);return}
+  if(!d.session){c.next=null;if(!c.msgs.children.length)c.msgs.innerHTML='<p class="cempty"></p>';chatEmpty(c);chatSidePaint(c);return}
   const first=c.next==null;c.session=d.session;c.next=d.next;if(first){c.stick=true;c.old=c.kprev=d.prev??null}
   if(d.items.length)c.msgs.querySelector(".cempty")?.remove();
   chatRender(c,d.items);
   chatCopies(c);
   if(c.items.length>400){let n=c.items.length-400;while(n<c.items.length-1&&c.items[n].p===c.items[n-1].p)n++;c.items=c.items.slice(n);c.kprev=c.items[0].p}
-  if(first&&!c.msgs.children.length)c.msgs.innerHTML='<p class="cempty">The conversation will appear here. Write your message at the bottom: it goes to this terminal.</p>';
+  if(first&&!c.msgs.children.length){c.msgs.innerHTML='<p class="cempty"></p>';chatEmpty(c)}
   chatDraft(c,d.draft||"");
   if(c.stick)c.list.scrollTop=c.list.scrollHeight;
   chatSidePaint(c);
@@ -4149,12 +4279,21 @@ function chatCopies(c){
 async function chatInt(c){try{const t=(await tpost("interrupt",{id:c.id})).returned;if(!t)return;
     const b=[...c.msgs.querySelectorAll(":scope>.cm.u")].pop();if(b&&!b.nextElementSibling?.matches(".cm.a,.acts")){b.remove();for(let i=c.items.length-1;i>=0;i--)if(c.items[i].role==="user"){c.items.splice(i,1);c.dirty=true;break}}
     c.ta.value=c.ta.value.trim()?t+"\n"+c.ta.value:t;c.ta.dispatchEvent(new Event("input"))}catch(err){toast(err.message)}}
-async function chatSend(c){const text=c.ta.value.trim();if(!text&&!c.imgs.length||c.sending||c.ta.disabled||TS.find(s=>s.id===c.id)?.ask)return;c.sending=true;c.btn.disabled=true;cpopClose(c);
+// No agent in this terminal: the text runs as a command.
+async function chatRun(c,text){if(!text)return;
+  if(!c.forCmd){c.forCmd=true;return toast("No agent runs here any more: send again to run this text as a command.")}
+  c.sending=true;c.btn.disabled=true;
+  try{await tpost("say",{id:c.id,text:c.ta.value,shell:true});c.ta.value="";tDraft["c:"+c.id]="";saveDraft();c.ta.style.height="auto";c.stick=true;clearTimeout(c.timer);c.timer=setTimeout(()=>chatPoll(c),250)}
+  catch(err){toast(err.message)}
+  finally{c.sending=false;c.btn.disabled=false;chatBtn(c);if(!isPhone())c.ta.focus()}}
+async function chatSend(c){const text=c.ta.value.trim();if(!text&&!c.imgs.length||c.sending||c.ta.disabled||askOn(c))return;
+  if(c.shell)return chatRun(c,text);
+  c.sending=true;c.btn.disabled=true;cpopClose(c);
   try{const want=[...c.imgs];await Promise.all(want.map(m=>m.up));
     if(want.some(m=>m.ko))return;
     const imgs=c.imgs.filter(m=>m.path);if(!text&&!imgs.length)return;
     await tpost("say",{id:c.id,text,...(imgs.length?{images:imgs.map(m=>m.path)}:{})});c.imgs=c.imgs.filter(m=>!imgs.includes(m));cimgPaint(c);
-    if(c.ta.value.trimStart().startsWith(text))c.ta.value=c.ta.value.trimStart().slice(text.length).trimStart(); tDraft["c:"+c.id]=c.ta.value;saveDraft();const tui=cmdTui(c,text);if(tui)setTimeout(()=>chatToTerm(c,tui));c.ta.style.height="auto";c.msgs.querySelector(".cempty")?.remove();
+    if(c.ta.value.trimStart().startsWith(text))c.ta.value=c.ta.value.trimStart().slice(text.length).trimStart(); tDraft["c:"+c.id]=c.ta.value;saveDraft();c.ta.style.height="auto";c.msgs.querySelector(".cempty")?.remove();
     c.msgs.insertAdjacentHTML("beforeend",`<div class="cm u pend"><div class="bub">${chatU(text,c.id,imgs.map(m=>m.path))}</div></div>`);chatSidePaint(c);c.stick=true;c.list.scrollTop=c.list.scrollHeight;
     clearTimeout(c.timer);c.timer=setTimeout(()=>chatPoll(c),400)}
   catch(err){toast(err.message)}
@@ -4166,13 +4305,6 @@ function cmdsLoad(c){if(c.cmdsP)return c.cmdsP;
   return c.cmdsP=fetch(`/api/term/cmds?id=${c.id}`,{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{c.cmds=d;
     if(d.loading)setTimeout(()=>{c.cmdsP=null;cmdsLoad(c).then(()=>{if(!c.pop.hidden)cpopUpdate(c)})},6000);return d})
     .catch(()=>{c.cmdsP=null;c.cmds=c.cmds||{cmds:[],models:[],efforts:[],mcp:[]}})}
-function cmdTui(c,text){const m=/^\/([\w:.-]+)(\s+\S[\s\S]*)?$/.exec(text);if(!m)return "";
-  const it=c.cmds?.cmds?.find(x=>x.n===m[1]);if(!it?.ui)return "";
-  if(m[2]&&["model","effort","add-dir","output-style","color","theme"].includes(m[1]))return "";
-  return m[1]}
-function chatToTerm(c,name){tView[c.id]="term";tViewSave();paintTerm();
-  requestAnimationFrame(()=>tfocus(c.id));
-  toast(`“/${name}” opens in the terminal: choose there, then come back to Chat.`)}
 function cpopItems(c){const v=c.ta.value,d=c.cmds;
   if(!/^\/[^\n]*$/.test(v))return null;
   let m=/^\/model\s+(\S*)$/.exec(v);
@@ -4183,7 +4315,7 @@ function cpopItems(c){const v=c.ta.value,d=c.cmds;
   if(m)return {head:"Thinking effort",items:(d?.efforts?.length?d.efforts:Object.keys(EFFORTS)).filter(x=>x.startsWith(m[1].toLowerCase())).map(x=>({n:"/effort "+x,l:x,d:EFFORTS[x]||"",send:true}))};
   m=/^\/route\s+(\S*)$/.exec(v);
   if(m&&d?.cmds?.some(x=>x.n==="route"))return {head:"Model routing",items:ROUTES.filter(([x])=>x.startsWith(m[1].toLowerCase())).map(([x,t])=>({n:"/route "+x,l:x,d:t,send:true}))};
-  if(/^\/mcp\s+$/.test(v)&&d?.mcp?.length)return {head:"MCP servers: Enter opens /mcp in the terminal (connection, authentication)",
+  if(/^\/mcp\s+$/.test(v)&&d?.mcp?.length)return {head:"MCP servers: Enter opens the list (connection, sign-in)",
     items:d.mcp.map(x=>({n:"/mcp",l:x.name,d:(MCPST[x.status]||["",x.status])[1],dot:(MCPST[x.status]||[""])[0],send:true}))};
   if(/\s/.test(v))return null;
   const q=v.slice(1).toLowerCase();if(!d)return {items:[],wait:true};
@@ -4194,13 +4326,13 @@ function cpopItems(c){const v=c.ta.value,d=c.cmds;
   return {items,wait:d.loading&&!items.length}}
 function cpopClose(c){c.pop.hidden=true;c.pop.innerHTML="";c.popL=null;c.ta.setAttribute("aria-expanded","false");c.ta.removeAttribute("aria-activedescendant")}
 function cpopUpdate(c){
-  if(!/^\/[^\n]*$/.test(c.ta.value)||c.ta.disabled||cWho(TS.find(s=>s.id===c.id)||{})!=="Claude")return cpopClose(c);
+  if(!/^\/[^\n]*$/.test(c.ta.value)||c.ta.disabled||c.shell)return cpopClose(c);
   if(!c.cmds)cmdsLoad(c).then(()=>cpopUpdate(c));
   const r=cpopItems(c);if(!r)return cpopClose(c);
   c.popL=r.items;c.hot=0;
   c.pop.innerHTML=(r.head?`<div class="cph">${esc(r.head)}</div>`:"")+(r.items.length?r.items.map((x,i)=>
     `<button type="button" class="cpi${i?"":" hot"}" role="option" id="cpo-${c.id}-${i}" aria-selected="${!i}" data-i="${i}" tabindex="-1">${x.dot!==undefined?`<i class="${x.dot}"></i>`:""}<b>${esc(x.l)}</b>${x.d?`<span title="${esc(x.d)}">${esc(x.d)}</span>`:""}${x.k&&x.k!=="Command"?`<small>${esc(x.k)}</small>`:""}</button>`).join("")
-    :`<div class="cpe">${!c.cmds||r.wait?"Loading Claude’s commands…":"No command matches. Enter sends the text as is."}</div>`);
+    :`<div class="cpe">${!c.cmds||r.wait?"Loading the commands…":"No command matches. Enter sends the text as is."}</div>`);
   c.pop.hidden=false;c.ta.setAttribute("aria-expanded","true");cpopHot(c,0)}
 function cpopHot(c,i){const l=c.pop.querySelectorAll(".cpi");if(!l.length)return;c.hot=(i+l.length)%l.length;
   l.forEach((b,j)=>{b.classList.toggle("hot",j===c.hot);b.setAttribute("aria-selected",j===c.hot)});
@@ -4263,7 +4395,7 @@ function paintTerm(force){if(!ready)return;renderSide();updateTitle();if($("#tSh
     setHTML($("#tbar"),termBar(k));tbandPaint(k);
     if(f)$(`#tbar [data-tsel="${f}"]`)?.focus();tshow(k)}
   if(cur.startsWith("r:")&&$('[data-rtab="term"]'))$('[data-rtab="term"]').innerHTML=termTabLabel(cur.slice(2))}
-const tfocus=id=>{if(!matchMedia("(pointer:coarse)").matches)TM.get(id)?.term.focus()};
+const tfocus=id=>{if(!matchMedia("(pointer:coarse)").matches)chatOn(id)?CM.get(id)?.ta.focus({preventScroll:true}):TM.get(id)?.term.focus()};
 function openTerm(repo,id){if(repo===TERM_HOME||isPhone()||cur==="@term"){if(id)termSel[""]=id;go("@term");return requestAnimationFrame(()=>tfocus(id))}
   repoTab[repo]="term";if(id)termSel[repo]=id;if(cur==="r:"+repo)render();else go("r:"+repo);requestAnimationFrame(()=>tfocus(termSel[repo]))}
 async function askNotif(){if(window.isSecureContext&&"Notification" in window&&Notification.permission==="default")try{await Notification.requestPermission();here(false);pushSync()}catch{}}
@@ -4373,24 +4505,7 @@ function tcompFlush(t,ta){const v=ta.value;if(!v)return false;
   t.term.paste(v);ta.value="";tDraft[t.id]="";saveDraft();tcompFit(ta);return true}
 function tcompSend(){const ta=tcompTa(),t=TM.get(ta?.dataset.id||curTid());
 if(!ta||!t)return;tclaim(t);
-  try{const v=ta.value,sent=tcompFlush(t,ta);setTimeout(()=>{tkeyBytes(t,"\r");if(sent)tchatFirst(t.id,v)},sent?150:0)}catch{}}
-function tchatFirst(id,text){if(tView[id])return false;if(String(text||"").trimStart().startsWith("/"))return false;const s=TS.find(x=>x.id===id);
-  if(!s||!(s.chat||AGENTN[s.kind])||s.ask||s.state==="wait")return false;
-  tView[id]="chat";tViewSave();paintTerm();
-  if(matchMedia("(pointer:fine)").matches)requestAnimationFrame(()=>CM.get(id)?.ta.focus({preventScroll:true}));return true}
-function ttyped(t,d){let b=t.tbuf||"",paste=!!t.tpaste,sub="";
-  for(let i=0;i<d.length;i++){const c=d[i];
-    if(c==="\x1b"){
-      if(d.startsWith("\x1b[200~",i)){paste=true;i+=5;continue}
-      if(d.startsWith("\x1b[201~",i)){paste=false;i+=5;continue}
-      const m=/^(?:\[[0-?]*[ -/]*[@-~]|O.)/.exec(d.slice(i+1));if(m){i+=m[0].length;continue}
-      b="";continue}
-    if(c==="\r"){if(paste){b+="\n";continue}if(b.trim())sub=b;b="";continue}
-    if(c==="\n"){b+="\n";continue}
-    if(c==="\x7f"||c==="\b"){b=b.slice(0,-1);continue}
-    if(c==="\x03"||c==="\x15"){b="";continue}
-    if(c>=" ")b+=c}
-  t.tbuf=b.length>10000?b.slice(-10000):b;t.tpaste=paste;if(sub)tchatFirst(t.id,sub)}
+  try{const sent=tcompFlush(t,ta);setTimeout(()=>tkeyBytes(t,"\r"),sent?150:0)}catch{}}
 document.addEventListener("input",e=>{if(!e.target.matches?.(".tcomp textarea"))return;const id=e.target.dataset.id||curTid();if(id){tDraft[id]=e.target.value;saveDraft()}tcompFit(e.target)});
 document.addEventListener("keydown",e=>{const ta=e.target;if(!ta.matches?.(".tcomp textarea"))return;const t=TM.get(curTid());if(!t)return;tclaim(t);if(e.isComposing)return;
   if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();return tcompSend()}
@@ -4411,11 +4526,11 @@ function micBtn(ic){if(!sttOK)return "";const ok=window.isSecureContext&&!!navig
   return `<button type="button" class="tmic ${s==="rec"?"rec":s?"wait":""}" data-tmic ${ok?"":"disabled"} aria-pressed="${s==="rec"}" aria-label="${s==="rec"?"Stop dictation":"Dictate"}" title="${tip}">${lab}</button>`}
 function micPaint(){for(const b of document.querySelectorAll("[data-tmic]"))micPaint1(b);micPreview()}
 function micPaint1(b){if(b&&MIC.st==="rec"&&b.classList.contains("rec")){const s=Math.floor((Date.now()-MIC.t0)/1000),tm=b.querySelector(".tm");if(tm)tm.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`}
-  else if(b){const d=document.createElement("div");d.innerHTML=micBtn(b.closest(".cin")?1:"");b.replaceWith(d.firstChild)}
+  else if(b){const d=document.createElement("div");d.innerHTML=micBtn(b.closest(".cin,.caf")?1:"");b.replaceWith(d.firstChild)}
 }
 function micPreview(){const p=$(".tband .tmicp");if(p){const show=MIC.st&&!MIC.dest;p.hidden=!show;if(show)p.innerHTML=MIC.live.trim()?esc(MIC.live.trim()):`<i>${MIC.st==="end"?"Transcribing…":"Speak, the text appears here and then goes to the terminal."}</i>`}}
 function micDest(){const id=curTid();if(!id)return null;
-  if(chatOn(id))return {id,ta:()=>CM.get(id)?.ta,chat:true};
+  if(chatOn(id))return {id,ta:()=>{const c=CM.get(id);return c&&askOn(c)&&c.askEl.querySelector("[data-cfree]")||c?.ta},chat:true};
   if(matchMedia("(pointer:coarse)").matches)return {id,ta:tcompTa};
   return null}
 function micWrite(delta){const d=MIC.dest;MIC.live+=delta;if(!d)return micPaint();
@@ -4599,7 +4714,7 @@ async function termClick(b,e){const d=b.dataset,full=cur.startsWith("r:")?cur.sl
     termSel[k]=d.tsel;paintTerm();tfocus(d.tsel);return}
   if(d.launch){const s=TS.find(x=>x.id===d.term);if(s)return newTerm(d.launch,b,s.repo,s.host||"");return}
   if(d.tnew)return newTerm(d.tnew,b);
-  if(d.tview||d.cgo!==undefined){const id=termSel[k];tView[id]=d.tview||"term";tViewSave();paintTerm();
+  if(d.tview){const id=termSel[k];tView[id]=d.tview;tViewSave();if(d.tview==="term"){const t=TM.get(id);if(t)t.claim=true;else tClaimNew.add(id)}paintTerm();
     return matchMedia("(pointer:fine)").matches&&requestAnimationFrame(()=>tView[id]==="chat"?CM.get(id)?.ta.focus():TM.get(id)?.term.focus())}
   if(d.snow)return sendNow(d.snow);
   if(d.cint!==undefined){try{await tpost("interrupt",{id:termSel[k]})}catch(err){toast(err.message)}return}
@@ -4607,6 +4722,8 @@ async function termClick(b,e){const d=b.dataset,full=cur.startsWith("r:")?cur.sl
   if(d.tkey!==undefined){if(Date.now()-tkeyAt>800)tkey(b);return}}
 function tHold(){if(tDrag&&!tDrag.el.isConnected)tDrag=null;if(tRen&&!tRen.el.isConnected)tRen=null;return !!(tDrag||tRen)}
 function tRelease(){if($("#tbar"))$("#tbar")._h=null;paintTerm();if(stale&&!busy()){stale=false;render()}}
+// One line of tabs above the Chat: the wheel moves along it.
+$("#main").addEventListener("wheel",e=>{const l=e.target.closest?.(".chatmode #tbar .ttabs");if(!l||e.deltaX||e.shiftKey||l.scrollWidth<=l.clientWidth)return;e.preventDefault();l.scrollLeft+=e.deltaY},{passive:false});
 const tabIds=()=>[...document.querySelectorAll("#tbar .ttabs .tab[data-tsel]")].map(x=>x.dataset.tsel);
 const tSort=(l,ids)=>{const p=new Map(ids.map((id,i)=>[id,i]));return l.map((s,i)=>[s,i]).sort((a,b)=>(p.get(a[0].id)??1e9)-(p.get(b[0].id)??1e9)||a[1]-b[1]).map(x=>x[0])};
 function tOrder(vis){const by=new Map(TS.map(s=>[s.id,s]));vis=vis.filter(id=>by.has(id));const set=new Set(vis),n=[...TS];
@@ -4712,7 +4829,7 @@ function render(){
 }
 const relist=()=>{const x=cur.startsWith("r:")&&findRepo(cur.slice(2));if(x&&db.ui.view[x.r.full]!=="kanban"&&$("#res")){$("#res").innerHTML=repoList(x.r);pkScan($("#res"))}else if((cur==="@all"||curOwn())&&db.ui.view[cur==="@all"?"@all":cur]!=="kanban"&&$("#res")){$("#res").innerHTML=allList();pkScan($("#res"))}else render()};
 $("#main").onclick=e=>{
-  const tb=e.target.closest("[data-tkill],[data-tsel],[data-tnew],[data-rtab],[data-tnotif],[data-tkey],[data-tview],[data-cint],[data-cgo],[data-snow],[data-launch],[data-cside],[data-cside-close],[data-cside-back]");if(tb)return termClick(tb,e);
+  const tb=e.target.closest("[data-tkill],[data-tsel],[data-tnew],[data-rtab],[data-tnotif],[data-tkey],[data-tview],[data-cint],[data-snow],[data-launch],[data-cside],[data-cside-close],[data-cside-back]");if(tb)return termClick(tb,e);
   if(e.target.closest("#allfold>summary")){e.preventDefault();const d=$("#allfold");d.open=!d.open;db.ui.allOpen=d.open;return save()}
   const t=e.target,x=t.closest("[data-x]");if(x)return openEvent(shownEvs[+x.dataset.x]);
   const pf=t.closest("[data-pf]");
@@ -4920,6 +5037,7 @@ function renderSet(){const u=db.ui,th=u.theme||"auto";
   $("#sDlg").innerHTML=`<div class="dtop"><h3>Settings</h3><button data-close class="ghost ib" aria-label="Close">${si("x")}</button></div>
     ${pushSet()}<div class="cfgcard" style="margin-top:10px"><div class="cfghead"><h4>Display</h4></div>
       <div class="themerow" style="margin-bottom:10px"><label style="margin-top:0">Theme</label><div class="seg">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button data-theme="${k}" class="${th===k?"on":""}">${l}</button>`).join("")}</div></div>
+      <div class="themerow" style="margin-bottom:10px"><label style="margin-top:0">Open terminals in</label><div class="seg" title="On this device. The switch above each terminal changes it for that one.">${[["chat","Chat"],["term","Terminal"]].map(([k,l])=>`<button data-tvdef="${k}" class="${tvDef()===k?"on":""}">${l}</button>`).join("")}</div></div>
       <label style="margin-top:4px">Accent color</label><div class="sw">${swatches(u.accent||"")}</div>
       <label class="ck" style="margin-top:12px"><input type="checkbox" id="setRicTerm" ${u.termIcons!==false?"checked":""}> Project icons in terminals</label>
       <label class="ck"><input type="checkbox" id="setRicSide" ${u.sideIcons!==false?"checked":""}> Project icons in the project list and pages</label>
@@ -4937,6 +5055,7 @@ $("#setBtn").onclick=()=>openSet();
 $("#sDlg").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.close!==undefined)return $("#sDlg").close();
   if(d.pushtest!==undefined){tpost("push",{test:PUSH.id}).then(()=>toast("Test sent"),e=>toast("Not sent: "+e.message));return}
+  if(d.tvdef){try{localStorage.tvdef=d.tvdef}catch{}for(const k of Object.keys(tView))delete tView[k];tViewSave();$("#sDlg").querySelectorAll("[data-tvdef]").forEach(x=>x.classList.toggle("on",x.dataset.tvdef===d.tvdef));stale=true;paintTerm();return}
   if(d.theme){db.ui.theme=d.theme;$("#sDlg").querySelectorAll("[data-theme]").forEach(x=>x.classList.toggle("on",x.dataset.theme===d.theme))}
   else if(d.c!==undefined){db.ui.accent=d.c;$("#sDlg").querySelectorAll(".sw [data-c]").forEach(x=>x.classList.toggle("on",x.dataset.c===d.c))}
   else return;save();applyUI()};
@@ -5045,7 +5164,7 @@ setInterval(()=>{if(!document.hidden){loadCU();cuWarm();if(OV.open&&$("#loopbody
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadCU()}});
 pkInitStatic();
 let onTerm=/^#term/.test(location.hash);try{onTerm=onTerm||!location.hash&&localStorage.cur==="@term"}catch{}
-if(onTerm&&Object.values(tView).includes("chat"))loadMd().catch(()=>{});
+if(onTerm&&(tvDef()==="chat"||Object.values(tView).includes("chat")))loadMd().catch(()=>{});
 const firstGH=onTerm?new Promise(r=>setTimeout(()=>loadGH().then(r,r),900)):loadGH();loadAgents();termInit();
 fetch("/api/data",{cache:"no-store"}).then(r=>r.json()).then(async d=>{db=d;norm();base=J(db.ui);loadCU();setTimeout(cuWarm,1500);let c;try{c=localStorage.cur}catch{}cur=location.hash?fromHash():c&&(c==="@cal"||c==="@push"||c==="@term"||c.startsWith("r:")||c.startsWith("o:"))?c:"@all";
   if(cur!=="@term")await Promise.race([firstGH,new Promise(r=>setTimeout(r,1500))]);ready=true;render()});

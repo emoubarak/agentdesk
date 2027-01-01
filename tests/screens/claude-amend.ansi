@@ -1,0 +1,32 @@
+
+[38;5;146m[48;5;53m❯ [38;5;231mUse AskUserQuestion to ask me one question: "What name for the shop?" with options Alpha and Beta. Then create the [39m
+  [38;5;231mfile notes.txt with the chosen name on the first line and ten lines of lorem ipsum.[39m
+
+[38;5;146m[49m● [39mAnswered Claude's questions:
+  [38;5;146m⎿  · What name for the shop? → Gamma shop[39m
+
+[38;5;146m● [1m[39mWrite[0m(]8;id=1cwkiw8;file:///home/dev/repos/demo/web-shop/notes.txt\notes.txt]8;;\)
+
+[38;5;222m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ [1mCreate file[0m
+[1m[38;5;222m [0m[38;5;146mnotes.txt[39m
+
+[38;5;102m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+   [2m[39m1 [0mGamma shop
+   [2m2 [0mLorem ipsum dolor sit amet, consectetur adipiscing elit.
+   [2m3 [0mSed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+   [2m4 [0mUt enim ad minim veniam, quis nostrud exercitation ullamco laboris.
+   [2m5 [0mDuis aute irure dolor in reprehenderit in voluptate velit esse.
+   [2m6 [0mExcepteur sint occaecat cupidatat non proident, sunt in culpa.
+   [2m7 [0mNisi ut aliquip ex ea commodo consequat, duis aute irure.
+   [2m8 [0mCurabitur pretium tincidunt lacus, nulla gravida orci a odio.
+   [2m9 [0mVestibulum ante ipsum primis in faucibus orci luctus et ultrices.
+  [2m10 [0mMauris in erat justo, nullam ac urna eu felis dapibus condimentum.
+[38;5;102m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+[39m Do you want to create [1mnotes.txt[0m?
+  [38;5;80m [38;5;146m1. [39mYes
+   [38;5;146m2. [39mYes, and switch to [1maccept edits (auto-approve file edits and common file commands) [0mfor this session [1m(shift+tab)[0m
+ [38;5;80m❯[1m[39m [0m[38;5;146m3. [38;5;80mNo, [2m[39mand tell Claude what to do differently[0m
+
+[2m [0m[38;5;146mctrl+x r to report unwanted prompt · esc to cancel[39m

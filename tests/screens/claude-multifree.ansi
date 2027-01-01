@@ -1,0 +1,32 @@
+       [2m6 [0mExcepteur sint occaecat cupidatat non proident, sunt in culpa.
+       [2m7 [0mNisi ut aliquip ex ea commodo consequat, duis aute irure.
+       [2m8 [0mCurabitur pretium tincidunt lacus, nulla gravida orci a odio.
+       [2m9 [0mVestibulum ante ipsum primis in faucibus orci luctus et ultrices.
+[1m[38;5;146m      [0;2m10 [0mMauris in erat justo, nullam ac urna eu felis dapibus condimentum.
+
+[38;5;192m● [1m[39mWrite[0m(]8;id=1cwkiw8;file:///home/dev/repos/demo/web-shop/notes.txt\notes.txt]8;;\)
+  [38;5;146m⎿  [39mWrote [1m2 [0mlines to [1m]8;id=1cwkiw8;file:///home/dev/repos/demo/web-shop/notes.txt\notes.txt[0m]8;;\
+      [2m1 [0mGamma shop
+      [2m2 [0mHello world
+
+[38;5;231m● [39mFait : [94m]8;id=1cwkiw8;file:///home/dev/repos/demo/web-shop/notes.txt\notes.txt[39m]8;;\ est créé à la racine du projet.
+
+  Pour info : j'ai lu « one line » comme une seule ligne de texte après le nom, donc le fichier contient deux lignes : «
+  Gamma shop » puis « Hello world ». Si tu voulais tout sur une seule ligne, dis-le et je corrige.
+
+[38;5;146m✻ Churned for 9s · done 4:34 AM[39m
+
+[38;5;146m[48;5;53m❯ [38;5;231mUse AskUserQuestion with one multiSelect question "Which pages need it?" options Home, Cart. Nothing else.[39m
+
+[49m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk [0m[38;5;146m· [39mPages
+
+  Which pages need it?
+   [38;5;80m [38;5;146m1. [39m[ ] Home
+[38;5;80m           [38;5;146mThe main landing page of the shop.[39m
+[38;5;146m    2. [39m[ ] Cart
+           [38;5;146mThe shopping cart page where users review their items.[39m
+  [38;5;80m❯[39m [38;5;146m3. [38;5;192m[✔] [39mCheckout
+[38;5;146m       [1m[39mSubmit[0m
+
+  [38;5;146m↑/↓ to navigate · enter to confirm · ctrl+g to edit in nano · esc to cancel[39m

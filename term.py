@@ -6,6 +6,7 @@ import fcntl, sys, termios
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import agy_usage
 import config
+import dialog
 
 SOCK = os.environ.get("DASH_TMUX") or "agentdesk"
 CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tmux.conf")
@@ -263,7 +264,15 @@ def seen_at(tid):
 
 
 def asking(tid):
-    """A question or permission request is open (and Claude was not interrupted since)."""
+    """A window of the agent is open (question, permission request, menu): text sent now would answer it. The screen
+    decides; the state its hook wrote (unless Claude was interrupted since) only when no window could be read."""
+    who = _live(tid)
+    if who:
+        ansi = _styled(tid)
+        if dialog.read(who, ansi):
+            return True
+        if who != "agy" and _box_shown(who, ansi):
+            return False
     s = read_state(tid)
     if bool(s.get("ask")) and stopped_at(tid) <= (s.get("t") or 0):
         return True
@@ -565,7 +574,7 @@ def create(repo, d, kind, env, cmd=None, host=""):
         opts += [";", "set-option", "-t", tid, "@host", host]
     scope = [] if os.environ.get("DASH_SCOPE") == "0" or not shutil.which("systemd-run") else ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--"]
     r = subprocess.run([*scope,
-                        "tmux", "-L", SOCK, "-f", CONF, "new-session", "-d", "-s", tid, "-c", d, "-x", "120", "-y", "32",
+                        "tmux", "-L", SOCK, "-f", CONF, "new-session", "-d", "-s", tid, "-c", d, "-x", str(CHAT_COLS), "-y", str(CHAT_ROWS),
                         "-e", "DASH_TERM=" + tid, "-e", "DASH_TERM_STATE=" + STATE, "-e", "DASH_REPO=" + repo, "-e", "DASH_OPENER=" + os.environ.get("DASH_OPENER", ""),
                         "-e", PROMPT_FIX, "-e", PI_OSC52, "-e", "PATH=" + TERMBIN + ":" + env.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
                         "-e", "BROWSER=" + os.path.join(TERMBIN, "xdg-open"), *launch, ";", *opts],
@@ -1094,6 +1103,245 @@ def _screen(tid, back=0):
     return r.stdout if r.returncode == 0 else ""
 
 
+def _styled(tid):
+    """Screen with its colors: an agent's menu may show its current line by color only."""
+    r = tmux("capture-pane", "-p", "-e", "-t", "=" + tid + ":")
+    return r.stdout if r.returncode == 0 else ""
+
+
+def _live(tid):
+    """Agent holding this terminal, "" for a shell."""
+    if host_of(tid) == REMOTE_ID:
+        return str(proc_info(tid).get("agent") or "") if remote_ok() else ""
+    pid = tmux("display-message", "-p", "-t", "=" + tid + ":", "#{pane_pid}").stdout.strip()
+    return agent_live(pid) if pid.isdigit() else ""
+
+
+def window(tid, who=None):
+    """Window the agent opened over its message box (dialog.read), or None."""
+    who = _live(tid) if who is None else who
+    return dialog.read(who, _styled(tid)) if who else None
+
+
+def _box_shown(who, ansi):
+    """The agent's own message box is on screen: nothing is waiting for a key."""
+    L = dialog.lines(ansi)
+    return agy_screen("\n".join(l.text for l in L))["box"] is not None if who == "agy" else dialog._input(who, L)
+
+
+CHAT_COLS, CHAT_ROWS = 120, 48
+
+
+def _roomy(tid):
+    """No page shows this terminal: give it a screen large enough for a whole question, whatever the phone that showed
+    it last. Its next viewer sets its own size again."""
+    with SIZES.lock:
+        if SIZES.conns.get(tid):
+            return
+    if tmux("display-message", "-p", "-t", "=" + tid + ":", "#{session_attached}").stdout.strip() not in ("", "0"):
+        return  # open in a real terminal (tmux attach)
+    win = SIZES._win(tid)
+    if win and (win[0] < 90 or win[1] < 40):
+        SIZES._manual()
+        SIZES._resize(tid, max(win[0], CHAT_COLS) if win[0] >= 90 else CHAT_COLS, CHAT_ROWS)
+
+
+def _shell(tid):
+    """What a terminal without agent shows. busy: a command runs in it; full: a program uses the whole screen."""
+    f = (tmux("display-message", "-p", "-t", "=" + tid + ":", "#{pane_pid}\t#{alternate_on}\t#{pane_current_command}").stdout.rstrip("\n").split("\t") + [""] * 3)[:3]
+    full = f[1] == "1"
+    r = tmux("capture-pane", "-p", "-J", *([] if full else ["-S", "-300"]), "-t", "=" + tid + ":")
+    busy = False
+    if host_of(tid) != REMOTE_ID:
+        try:
+            _, grp, fg = _stat(f[0])
+            busy = fg not in (grp, "-1")
+        except (OSError, IndexError):
+            pass
+    return {"text": dialog.text(r.stdout)[-40000:] if r.returncode == 0 else "", "busy": busy, "full": full, "cmd": f[2] if busy else ""}
+
+
+def chat_window(tid, screen=False):
+    """For the Chat view: the agent's open window ("dlg"), or the shell when no agent runs. screen: add the whole screen
+    as text. A screen without message box that could not be read comes as it is ("raw")."""
+    if host_of(tid) == REMOTE_ID and not remote_ok():
+        return {}
+    _roomy(tid)
+    who = _live(tid)
+    if not who:
+        return {"live": "", "dlg": None, "shell": _shell(tid)}
+    ansi = _styled(tid)
+    d = dialog.read(who, ansi)
+    out = {"live": who, "dlg": d}
+    if d and d["file"]:
+        d["plan"] = _plan(tid, d)
+    if screen or d and d["text"]:
+        out["raw"] = dialog.text(ansi) if screen else d["text"]
+    elif not d and not _box_shown(who, ansi):
+        out["raw"] = dialog.text(ansi)
+        out["lost"] = bool(out["raw"].strip())
+    return out
+
+
+def _plan(tid, d):
+    """Whole text of the plan Claude asks to approve, from its file: the window only shows the first lines."""
+    home = REMOTE_MOUNT if host_of(tid) == REMOTE_ID else os.path.expanduser("~")
+    try:
+        folder = os.path.join(home, ".claude", "plans")
+        found = [f for f in os.listdir(folder) if f.endswith(d["file"])]
+        if len(found) == 1:
+            with open(os.path.join(folder, found[0]), encoding="utf-8", errors="replace") as f:
+                return f.read(60000)
+    except OSError:
+        pass
+    return ""
+
+
+_KEYS = re.compile(r"(?:Enter|Escape|Tab|BTab|Up|Down|Left|Right|Space|BSpace|PPage|NPage|Home|End|C-[a-z]|[a-z0-9])(?: [a-z])?")
+_ANSWER = {}
+
+
+def press(tid, key):
+    """One key from the Chat view."""
+    if not isinstance(key, str) or not _KEYS.fullmatch(key):
+        return False
+    return tmux("send-keys", "-t", "=" + tid + ":", *key.split()).returncode == 0
+
+
+def _settle(tid, who, before, wait=2.0):
+    """The window once it reacted: a different one, the same with another line or box, or none."""
+    face = lambda d: d and (d["sig"], d["input"], [(o["label"], o["cur"], o["check"]) for o in d["options"]], d["foot"])
+    old, end = face(before), time.time() + wait
+    while time.time() < end:
+        time.sleep(0.12)
+        d = window(tid, who)
+        if face(d) != old:
+            time.sleep(0.15)
+            return window(tid, who)
+    return window(tid, who)
+
+
+def _point(tid, who, d, i):
+    """Bring the cursor of the window onto option i; returns the window, or None if it does not get there."""
+    want = [o["label"] for o in d["options"]]
+    for _ in range(12):
+        cur = next((k for k, o in enumerate(d["options"]) if o["cur"]), None)
+        if cur == i:
+            return d
+        if cur is None:
+            return None
+        k = ("Right" if i > cur else "Left") if d["across"] else ("Down" if i > cur else "Up")
+        tmux("send-keys", "-t", "=" + tid + ":", *[k] * abs(i - cur))
+        n = _settle(tid, who, d, 1.0)
+        if not n or not n["options"]:
+            return None
+        if [o["label"] for o in n["options"]] != want:  # the list scrolled: find the same line again
+            j = next((k for k, o in enumerate(n["options"]) if o["label"] == want[i]), None)
+            if j is None and not (len(n["options"]) == len(want) and n["options"][i].get("free") or d["options"][i].get("free")):
+                return None
+            i, want = (i if j is None else j), [o["label"] for o in n["options"]]
+        d = n
+    return None
+
+
+def answer(tid, sig="", pick=None, text=None, key=None, page=None, hold=False):
+    """Answer the window open in the terminal from the Chat view. pick: option number (hold: only move onto it); text:
+    words typed in its field, its "something else" line, or after a "no"; key: one key; page: 1 or -1, next or previous
+    lines of a long list. Returns {"dlg": window now open},
+    with "stale" when it is no longer the one that was shown, "error" when nothing was sent."""
+    lock = _ANSWER.setdefault(tid, threading.Lock())
+    with lock:
+        who = _live(tid)
+        d = window(tid, who) if who else None
+        if sig and (not d or d["sig"] != sig):
+            return {"dlg": d, "stale": True}
+        if key is not None:
+            if not press(tid, key):
+                return {"dlg": d, "error": "unknown key"}
+            n = _settle(tid, who, d, 0.9) if who else None
+            return _answered(tid, who, d, n)
+        if not d:
+            return {"dlg": None, "stale": True}
+        if pick is not None:
+            if not isinstance(pick, int) or not 0 <= pick < len(d["options"]):
+                return {"dlg": d, "error": "unknown option"}
+            if d["away"]:
+                press(tid, "Down")
+                n = _settle(tid, who, d, 0.6)
+                d = n if n and n["sig"] == d["sig"] and len(n["options"]) == len(d["options"]) else d
+            at = _point(tid, who, d, pick)
+            if not at:
+                return {"dlg": window(tid, who), "error": "this line could not be selected: use the keys"}
+            if hold or at["input"]:
+                return {"dlg": at}
+            o = next(o for o in at["options"] if o["cur"])
+            press(tid, at["toggle"] if o["check"] is not None and not o.get("free") else "Enter")
+            return _answered(tid, who, at, _settle(tid, who, at))
+        if page is not None:
+            n, cur = len(d["options"]), next((i for i, o in enumerate(d["options"]) if o["cur"]), 0)
+            if page not in (1, -1) or not n:
+                return {"dlg": d, "error": "this window has no list"}
+            tmux("send-keys", "-t", "=" + tid + ":", *["Down" if page > 0 else "Up"] * ((n - 1 - cur if page > 0 else cur) + max(1, n - 1)))
+            return {"dlg": _settle(tid, who, d)}
+        if not isinstance(text, str) or not text.strip():
+            return {"dlg": d, "error": "empty answer"}
+        text, after = re.sub(r"\s*\n\s*", " ", text.strip()), ""  # one line: these fields send on a line break
+        if not d["input"] and not d["filter"]:
+            free = next((i for i, o in enumerate(d["options"]) if o.get("free")), None)
+            no = next((i for i in range(len(d["options"]) - 1, -1, -1) if dialog._NO.match(d["options"][i]["label"])), None)
+            i = free if free is not None else no
+            if i is None or free is None and not d["amend"] and not d["across"]:
+                return {"dlg": d, "error": "this window does not take text: choose an option"}
+            at = _point(tid, who, d, i)
+            if not at:
+                return {"dlg": window(tid, who), "error": "this line could not be selected: use the keys"}
+            if not at["input"]:
+                press(tid, "Tab" if free is None and at["amend"] else "Enter")
+                n = _settle(tid, who, at)
+                if n and n["input"]:
+                    at = n
+                elif not n and free is None:  # opencode: refused without a reason, which follows as a message
+                    after = text
+                else:
+                    return {"dlg": n, "error": "the text field did not open: nothing was sent"}
+            d = at
+        if after:
+            for _ in range(20):
+                if not asking(tid) and say(tid, after):
+                    return _answered(tid, who, d, window(tid, who))
+                time.sleep(0.25)
+            return {"dlg": window(tid, who), "error": "refused, but your message was not sent: send it again"}
+        if d["filter"]:
+            press(tid, "C-u")  # replaces the previous search
+        _paste(tid, text)
+        time.sleep(0.2)
+        if not d["filter"]:
+            press(tid, "Enter")
+        return _answered(tid, who, d, _settle(tid, who, d))
+
+
+def _answered(tid, who, before, now):
+    """The last window closed: the agent works again, before its hook says so."""
+    if before and not now and who in ("claude", "agy"):
+        s = read_state(tid)
+        if s.get("state") == "wait":
+            with _AGY_LOCKED:
+                _agy_write(tid, s, {**s, "state": "busy", "ask": False, "msg": "", "t": time.time()})
+    return {"dlg": now}
+
+
+def run(tid, text):
+    """Command typed in the Chat view of a terminal without agent. Refused once an agent runs: it would read it as a
+    message."""
+    if _live(tid) or host_of(tid) == REMOTE_ID and not remote_ok():
+        return False
+    if not _shell(tid)["busy"]:
+        tmux("send-keys", "-t", "=" + tid + ":", "C-e", "C-u")  # what was typed and not run stays out
+    _paste(tid, text)
+    time.sleep(0.1)
+    return tmux("send-keys", "-t", "=" + tid + ":", "Enter").returncode == 0
+
+
 _AGY_RULE = re.compile(r"^─{10,}(?: [^─\n]+ ─{2,})?$")
 
 
@@ -1104,7 +1352,7 @@ def agy_screen(text):
     lines = [l.rstrip() for l in text.rstrip().split("\n")]
     foot = "\n".join([l for l in lines if l][-4:])
     out = {"dialog": False, "need": "", "bg": False, "box": None, "idle": False, "queue": [], "body": []}
-    if re.search(r"^\s*↑/↓ Navigate", foot, re.M) and "tab Complete" not in foot:
+    if dialog.read("agy", lines) or re.search(r"^\s*↑/↓ navigate", foot, re.M | re.I) and "tab complete" not in foot.lower():
         rules = [i for i, l in enumerate(lines) if _AGY_RULE.match(l)]
         ask = [l.strip() for l in lines[rules[-1] + 1 if rules else 0:] if l.strip()]
         want = next((ask[i + 1] for i, l in enumerate(ask[:-1]) if l.startswith("Requesting permission")), "")
@@ -2068,6 +2316,36 @@ def _cmds_refresh(key, d, conf="", host=""):
             e["t"] = e.get("t") or time.time() - CMDS_TTL + 60
 
 
+# The other agents give no list: their own commands that make sense from a page (opencode 2.7, Antigravity 1.6, Pi 1.10).
+# Anything else typed after "/" is sent as it is.
+OTHER_CMDS = {
+    "opencode": {
+        "models": "Switch model", "variants": "Switch model variant", "agents": "Switch agent", "sessions": "Switch session", "new": "New session",
+        "compact": "Compact session", "undo": "Undo previous message", "fork": "Fork session", "timeline": "Jump to message",
+        "review": "Review changes [commit|branch|pr], defaults to uncommitted", "init": "Guided AGENTS.md setup",
+        "goal": "Keep working until an objective is met [pause|resume|clear]", "btw": "Ask in a side thread, without adding to the conversation",
+        "mcps": "MCP servers", "connect": "Connect an integration", "skills": "Skills", "plugins": "Plugins", "status": "View status",
+        "stats": "Usage statistics", "usage": "View usage", "settings": "Open settings", "rename": "Rename session", "reload": "Reload configuration",
+        "help": "Help"},
+    "agy": {
+        "model": "Set a model, or run a single prompt on another model", "effort": "Set the reasoning effort", "resume": "Browse and resume past conversations",
+        "clear": "Clear conversation and start a new one", "compact": "Summarize the conversation to free up space", "rewind": "Rewind to a previous message",
+        "fork": "Create a branch of the current conversation", "plan": "Plan carefully before executing a task",
+        "goal": "Run until the specified goal is completely finished", "btw": "Ask a side question without interrupting the current task",
+        "tasks": "View background tasks", "agents": "Inspect subagents and list custom agents", "diff": "View uncommitted changes and per-turn diffs",
+        "context": "Visualize current context usage", "usage": "View model quota usage", "credits": "Show remaining credits",
+        "permissions": "Manage tool permissions", "mcp": "Manage MCP servers", "skills": "List available skills", "config": "Open settings panel",
+        "rename": "Rename the current conversation", "help": "Show available commands"},
+    "pi": {
+        "model": "Select model", "thinking": "Set thinking level", "resume": "Resume another session", "new": "Start a new session",
+        "compact": "Compact the session context", "tree": "Navigate session tree (switch branches)", "fork": "Fork from a previous message",
+        "clone": "Duplicate the current session", "session": "Show session info and stats", "name": "Set session display name",
+        "scoped-models": "Enable or disable models for cycling", "mcp": "Manage MCP servers", "login": "Configure provider authentication",
+        "settings": "Open settings menu", "trust": "Save project trust decision for future sessions",
+        "reload": "Reload extensions, skills, prompts and context files", "changelog": "Show changelog entries"},
+}
+
+
 def commands(tid):
     """The "/" menu: commands, models, efforts, MCP servers for this terminal's folder. Last list at once, refreshed in
     the background."""
@@ -2077,8 +2355,10 @@ def commands(tid):
     d = session_dir(tid)
     if not d:
         return None
-    if chat_agent(tid) in ("pi", "opencode", "agy"):
-        return {"cmds": [], "models": [], "efforts": [], "mcp": [], "model": "", "loading": False}
+    who = chat_agent(tid) or _live(tid)
+    if who in OTHER_CMDS:
+        return {"cmds": [{"n": n, "l": n, "d": t, "k": "Command", "ui": ""} for n, t in OTHER_CMDS[who].items()],
+                "models": [], "efforts": [], "mcp": [], "model": "", "loading": False}
     p = chat_file(tid)[0] or ""
     if host == REMOTE_ID:
         other = re.compile("^" + re.escape(REMOTE_MOUNT) + r"/\.local/share/claude-[A-Za-z0-9_.-]+/projects/")

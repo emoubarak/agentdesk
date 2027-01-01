@@ -1,0 +1,34 @@
+  [38;5;59m⎿  [1m[38;5;242mContext usage[0m
+[1m[38;5;242m     [0m[38;5;96m⛁ [38;5;59m⛁ ⛁ [38;5;240m⛁ ⛁ [38;5;65m⛁ [38;5;95m⛀ [38;5;96m⛀ [38;5;95m⛁ ⛀   [38;5;242mHaiku 5.5[39m
+     [38;5;96m⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ [38;5;59m⛶ ⛶ ⛶   claude-haiku-5-5[39m
+     [38;5;59m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   67.6k/400k tokens (17%)[39m
+[38;5;59m     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+[38;5;59m     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category[39m
+[38;5;146m     [38;5;59m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [38;5;96m⛁ [38;5;242mSystem prompt: [38;5;59m5.1k (1%)[39m
+[38;5;146m     [38;5;59m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[38;5;96m [38;5;59m⛶ ⛶ ⛶   ⛁ [38;5;242mSystem tools: [38;5;59m10k (2%)[39m
+     [38;5;59m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [38;5;240m⛁ [38;5;242mMCP tools: [38;5;59m8.8k (2%)[39m
+[38;5;146m     [38;5;59m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m   [38;5;65m⛁ [38;5;242mMCP server instructions: [38;5;59m4.8k (1%)[39m
+     [38;5;59m⛶ ⛶ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝   [38;5;95m⛁ [38;5;242mCustom agents: [38;5;59m378 (0.1%)[39m
+                        [38;5;59m   [38;5;96m⛁ [38;5;242mMemory files: [38;5;59m2.7k (0.7%)[39m
+     [38;5;59m                      [38;5;95m⛁[38;5;59m [38;5;242mSkills: [38;5;59m6.8k (2%)[39m
+                           [38;5;96m⛁[38;5;240m [38;5;242mMessages: [38;5;59m28.9k (7%)[39m
+     [38;5;59m                      ⛶ [38;5;242mFree space: [38;5;59m299.4k (75%)[39m
+                           [38;5;59m⛝ Autocompact buffer: 33k (8%)[39m
+
+     [1m[38;5;242mAuto-compact window:  [0m[38;5;242mauto (400k tokens)[39m
+
+     [38;5;59m311 MCP tools (loaded on-demand) · 2 agents · 1 memory file · 49 skills[39m
+     [38;5;59m/context all to expand[39m
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  [1mMemory[0m
+
+  [38;5;146m❯ [39mAuto-memory  on
+    [38;5;146mfor every project on this computer that has no setting of its own[39m
+
+  [38;5;80m❯ User instructions[39m      [38;5;146mSaved in ~/.claude/CLAUDE.md[39m
+[38;5;146m    [39mProject instructions   [38;5;146mChecked in at ./CLAUDE.md[39m
+[38;5;146m    [39mOpen auto-memory folder
+
+  [38;5;146mLearn more: ]8;id=1qzeytb;https://code.claude.com/docs/en/memory\https://code.claude.com/docs/en/memory[39m]8;;\
+
+  [38;5;146m↑/↓ to navigate · enter to select · esc to close[39m

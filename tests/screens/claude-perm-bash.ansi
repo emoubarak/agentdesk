@@ -1,0 +1,32 @@
+[48;5;53m  [38;5;231mchoice, options Blue, Green, Red, each with a one-sentence description; 2) "Which pages need it?" multiSelect true, [39m
+  [38;5;231moptions Home, Cart, Account with descriptions. Do nothing else.[39m
+
+[38;5;146m[49m● [39mAnswered Claude's questions:
+  [38;5;146m⎿  · Which color should the button have? → Green[39m
+[38;5;146m     · Which pages need it? → Home, Cart[39m
+
+[38;5;231m● [39mRéponses enregistrées : bouton vert, sur les pages Home et Cart.
+
+[38;5;146m✻ Crunched for 3s · done 4:31 AM[39m
+
+[38;5;146m[48;5;53m❯ [38;5;231mNow run exactly this bash command: touch /tmp/agentdesk-test-claude && curl -s https://example.com -o /dev/null[39m
+
+[49m [38;5;146m [39mCreating a test file in /tmp and fetching example.com
+  [38;5;146m⎿  $ touch /tmp/agentdesk-test-claude && curl -s https://example.com -o /dev/null[39m
+
+[38;5;222m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ [1mBash command[0m
+ [38;5;146mCreate a test file in /tmp and fetch example.com[39m
+
+[38;5;102m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ [39mtouch /tmp/agentdesk-test-claude && rtk curl -s https://example.com -o /dev/null
+[38;5;102m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ [39mDo you want to proceed?
+ [38;5;80m❯ [38;5;146m1. [38;5;80mYes[39m
+   [38;5;146m2. [39mYes, and don't ask again for [1mtouch /tmp/agentdesk-test-claude [0mand [1mrtk curl * [0mcommands in
+      [1m/home/dev/repos/demo/web-shop[0m
+   [38;5;146m3. [39mYes, and switch to auto mode [38;5;146m· auto mode handles these prompts for you[39m
+[38;5;146m   4. [39mNo
+
+ [38;5;146mtab to amend · ctrl+x r to report unwanted prompt · esc to cancel[39m

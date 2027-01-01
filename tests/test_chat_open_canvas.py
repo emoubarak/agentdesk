@@ -422,10 +422,10 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const ago=d=>"2 h ago"; const snowBtn=()=>""; const launchHtml=()=>"";
 const cWho=s=>s.agent||"Claude"; const tWho=s=>s.agent||"Claude";
 const tdot=(k,who)=>k?`<i class="ts ${k}"></i>`:""; const tstate=s=>s.state; const bgText=()=>"";
-const chatTyping=()=>{}; const chatBtn=()=>{}; const chatSidePaint=()=>{};
+const askOn=c=>!!(c.dlg||c.lost); const chatTyping=()=>{}; const chatBtn=()=>{}; const chatSidePaint=()=>{};
 const document={activeElement:null};
 function mk(){const st={innerHTML:"",_h:null};const q={innerHTML:"",_h:null};
-  return {id:"t1",el:{querySelector:s=>s===".cst"?st:q},ta:{disabled:false,placeholder:""},btn:{disabled:false},list:{scrollTop:0,scrollHeight:0},stick:true,st,q}}
+  return {id:"t1",el:{querySelector:s=>s===".cst"?st:q,classList:{toggle(){}}},ta:{disabled:false,placeholder:""},btn:{disabled:false},list:{scrollTop:0,scrollHeight:0},stick:true,st,q}}
 """ + func + r"""
 const out={};
 TS.length=0; TS.push({id:"t1",state:"done",t:Date.now()-7200000,agent:"Claude",kind:"claude-ask"});
@@ -446,7 +446,7 @@ console.log(JSON.stringify(out));
         self.assertIn("Waiting for you", got["quiet"])
         self.assertNotIn("opencode", got["quiet"], "quiet status does not repeat the model name")
         self.assertIn("Claude veut lancer Bash", got["ask"])
-        self.assertIn("data-cgo", got["ask"])
+        self.assertNotIn("<button", got["ask"], "answered in the chat, not in the terminal view")
 
     def test_design_doc_has_open_canvas_note(self):
         with open(os.path.join(ROOT, "DESIGN.md"), encoding="utf-8") as f:

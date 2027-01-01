@@ -1,0 +1,34 @@
+[38;5;242m     [38;5;240m[48;5;235m 3 +[38;5;243mwrite done                                                                                              [39m[49m
+
+[38;5;243m● [38;5;242mFait : la ligne « write done » est ajoutée à [38;5;23m]8;id=1cwkiw8;file:///home/dev/repos/demo/web-shop/notes.txt\notes.txt[38;5;242m]8;;\, après « Hello world ».[39m
+
+  [38;5;242mPour info : tu as répondu « Dark purple » et « Home » à la question, qui ne proposait que Blue/Green et Home/Cart. Je[39m
+[38;5;242m  n'ai rien changé au projet à partir de ces réponses. Dis-moi si tu veux que je les prenne en compte.[39m
+
+[38;5;59m✻ Cooked for 7s · done 4:40 AM
+
+[48;5;236m❯[38;5;242m [38;5;243m/model[38;5;242m [39m[49m
+  [38;5;59m⎿  [38;5;242mKept model as [38;5;95mHaiku 5.5[39m
+
+[38;5;59m[48;5;236m❯[38;5;242m [38;5;243m/resume[38;5;242m [39m[49m
+  [38;5;59m⎿  [38;5;242mResume cancelled[39m
+
+[38;5;59m[48;5;236m❯[38;5;242m [38;5;243m/agents[38;5;242m
+[39m[49m  [38;5;59m⎿  [38;5;242mThe /agents wizard has been removed.[39m
+
+     [38;5;242mAsk Claude to create or update subagents for you (e.g. "create a code-reviewer subagent that ..."),[39m
+[38;5;242m     or edit the files directly:[39m
+       [38;5;242m• .claude/agents/       (this project)[39m
+       [38;5;242m• ~/.claude/agents/[39m     [38;5;242m(all projects)[39m
+
+     [38;5;242mDocs: [38;5;23m]8;id=zu4zy1;https://code.claude.com/docs/en/sub-agents\https://code.claude.com/docs/en/sub-agents[39m]8;;\
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  [1mEffort[0m
+
+                                       Faster                             Smarter
+                                       [38;5;146m──────────[1m[39m▲[0m[38;5;146m───────────────────────────────[39m
+                                       [38;5;146mlow     [1m[38;5;192mmedium     [0m[38;5;146mhigh     xhigh      max[39m
+                                            [38;5;146mThe default effort for this model[39m
+
+
+  [38;5;146m←/→ to adjust · s to use this session only · enter to save · esc to cancel[39m
