@@ -2067,6 +2067,10 @@ def _bridge(page):
                 page.cut()  # a frozen browser would keep one of the two places
             except Exception:
                 pass
+            if state["user"].strip():
+                journal_add("user", text=state["user"].strip()[:1000])
+            if state["bot"].strip():  # hung up right after its sentence
+                journal_add("assistant", text=state["bot"].strip()[:1000])
             _journal_write({"start": journal["at"], "end": time.time(), "events": journal["events"],
                             **({"usage": state["usage"]} if state["usage"] else {})})
 
