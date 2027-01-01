@@ -1195,6 +1195,8 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 .chip svg.i{width:12px;height:12px;color:var(--muted)}
 .rtlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 8px}
 .dbtns{display:flex;gap:6px;flex-wrap:wrap}
+/* Browsie is reached from the agent loop, so the issue dialog does not offer this action. */
+#iAgents,#iAgentsForm{display:none!important}
 .nav .short{display:none}
 .chev-r{transform:rotate(-90deg)}
 .chev{transition:transform .16s var(--ease)}
@@ -1521,7 +1523,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 
 <dialog id="iDlg">
   <form method="dialog" id="iForm">
-    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">Assign to Browsie</button><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button></span></div>
+    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button></span></div>
     <div id="iRepoBox"><label for="iRepo">Project</label><div class="pick block" id="iRepo" data-pick="iRepo" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
     <label for="iTitle">Title</label><input id="iTitle" required autocomplete="off">
     <div class="lbh"><label for="iBody">Description</label><div class="seg" id="iMode"><button type="button" data-md="edit" class="on">Write</button><button type="button" data-md="prev">Preview</button></div></div>
@@ -1533,7 +1535,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
       <div><label for="iDue">Due date</label><input type="date" id="iDue"></div>
     </div>
     <p class="hint" id="iAutHint"></p>
-    <div id="iAgentsBox" class="jvbox" hidden><div class="jvst" id="iAgentsSt" aria-live="polite"></div><div id="iAgentsForm" hidden>
+    <div id="iAgentsBox" class="jvbox" hidden><button type="button" id="iAgents" class="ghost" tabindex="-1" aria-hidden="true"></button><div class="jvst" id="iAgentsSt" aria-live="polite"></div><div id="iAgentsForm" hidden>
       <div class="three">
         <div><label for="jProf">Browsie profile</label><div class="pick block" id="jProf" data-pick="jProf" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
         <div><label for="jEng">Model that runs it</label><div class="pick block" id="jEng" data-pick="jEng" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
@@ -2609,7 +2611,7 @@ function agentsSt(){const st=$("#iAgentsSt"),l=editI&&jlink(editI.repo,editI.n);
       ${l.question&&p==="human"?`<div class="hint">Browsie asks: ${esc(l.question)}</div>`:""}
       <div class="acts">${p==="human"&&l.takeover?`<a class="btn pri" href="${esc(l.takeover)}" target="_blank" rel="noopener">Take over ${si("ext")}</a>`:""}${l.url?`<a class="btn ghost" href="${esc(l.url)}" target="_blank" rel="noopener">View in Browsie ${si("ext")}</a>`:""}
       ${l.kind==="schedule"&&!l.ended?`<button type="button" class="ghost danger" id="jStop">Stop the schedule</button>`:""}</div>`}
-  $("#iAgentsBox").hidden=!l&&$("#iAgentsForm").hidden;$("#iAgents").innerHTML=si("globe")+(l&&!l.ended?"Assign to Browsie again":"Assign to Browsie");
+  $("#iAgentsBox").hidden=!l&&$("#iAgentsForm").hidden;
 }
 const DOW=[["1","Monday"],["2","Tuesday"],["3","Wednesday"],["4","Thursday"],["5","Friday"],["6","Saturday"],["0","Sunday"]];
 function agentsEngines(){const st=PK.get("jEng"),has=!!(st&&st.opts&&st.opts.length),o=jv.instances.find(x=>x.key===$("#jProf").value.split(":")[0])||agentsOK()[0];
