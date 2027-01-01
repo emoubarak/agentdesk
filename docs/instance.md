@@ -39,8 +39,9 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | `DASH_STT_SILENCE_MS` | `1000` | silence after speech that ends a dictation and triggers transcription (endpointing) |
 | `DASH_STT_VAD_RMS` | `400` | PCM16 RMS level above which audio counts as speech (16 kHz mono) |
 | `DASH_STT_MIN_SPEECH_MS` | `160` | minimum speech before silence can end the utterance |
-| `DASH_TALK_URL` | off | realtime voice model WebSocket for the Talk button (OpenAI-compatible, e.g. Qwen Omni Realtime `wss://<workspace>…/api-ws/v1/realtime?model=qwen3.8-omni-flash-realtime`); empty hides the button |
-| `DASH_TALK_VOICE` | `Tina` | voice of the spoken replies |
+| `DASH_TALK_URL` | off | realtime voice model WebSocket for the Talk button; the path picks the protocol: `…/api-ws/v1/live?model=qwen-audio-4-live` (full-duplex, billed per second while the line is open) or `…/api-ws/v1/realtime?model=qwen3.8-omni-flash-realtime` (turn based, OpenAI-compatible); empty hides the button |
+| `DASH_TALK_VOICE` | `Tina`, `zhixia` on Live | voice of the spoken replies (each model has its own list) |
+| `DASH_TALK_IDLE_MIN` | `15` | Live only: hang up after that many minutes without speech (four times longer while an agent works on a request given by voice); `0` never hangs up |
 | `DASH_TALK_KEY_FILE` | `$DASH_SECRETS/qwen-api-key` | API key file for the voice model (else `DASHSCOPE_API_KEY`) |
 | `DASH_TALK_DEFAULT_<HARNESS>_MODEL` | `opencode-go/deepseek-v4.1-flash` (opencode), `gemini-4-carbon-medium` (agy) | model used by `open_terminal` when the voice request names none |
 | `DASH_TALK_MEMORY` | `$DASH_HOME/talk-memory.md` | persistent voice rules, one per line, saved by `remember_rule` and loaded into every Talk session |

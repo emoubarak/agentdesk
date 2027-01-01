@@ -5017,7 +5017,7 @@ function talkMsg(data){
   let m;try{m=JSON.parse(data)}catch{return}
   if(m.type==="ready"){TALK.ready=true;TALK.st="on";if(TALK.ctx?.state==="suspended")TALK.ctx.resume().catch(()=>{});TALK.out?.resume().catch(()=>{});
     for(const b of TALK.q){try{TALK.ws?.send(b)}catch{}}TALK.q=[];talkPaint()}
-  else if(m.type==="reset"){talkBarge();TALK.ready=false;TALK.st="connecting";TALK.user="";TALK.bot="";TALK.tool="";TALK.notice="";TALK.busy=false;TALK.q=[];toast("New conversation");talkPaint()}
+  else if(m.type==="reset"){talkBarge();TALK.ready=false;TALK.st="connecting";TALK.user="";TALK.bot="";TALK.tool="";TALK.notice="";TALK.busy=false;TALK.q=[];if(!m.quiet)toast("New conversation");talkPaint()}
   else if(m.type==="user_delta"||m.type==="user_text"){TALK.user=m.text||"";talkPaint()}
   else if(m.type==="assistant_delta"){TALK.bot+=m.text||"";talkPaint()}
   else if(m.type==="assistant_done"){TALK.bot=m.text||TALK.bot;talkPaint()}
@@ -5032,7 +5032,7 @@ function talkMsg(data){
     else if(m.view==="calendar")go("@cal");
     else if(m.view==="push")go("@push");
     else if(m.view==="loop")go("@loop")}
-  else if(m.type==="tool_start"){const n={list_terminals:"Listing terminals",read_terminal:"Reading terminal",say_to_terminal:"Sending to terminal",open_terminal:"Opening a terminal",focus_terminal:"Showing a terminal",interrupt_terminal:"Interrupting",close_terminal:"Closing terminal",rename_terminal:"Renaming terminal",move_terminal:"Moving terminal",send_now_terminal:"Sending queued messages",answer_terminal:"Answering terminal",press_key:"Pressing key",read_chat:"Reading chat",set_terminal_view:"Switching terminal view",watch_terminal:"Watching terminal",navigate:"Opening page",find_issues:"Searching issues",close_done:"Closing done terminals",list_hosts:"Listing hosts",list_models:"Finding a model",list_projects:"Finding a project",remember_rule:"Remembering rule",forget_rule:"Forgetting rule",list_rules:"Listing rules"}[m.name]||m.name;
+  else if(m.type==="tool_start"){const n={list_terminals:"Listing terminals",read_terminal:"Reading terminal",say_to_terminal:"Sending to terminal",open_terminal:"Opening a terminal",focus_terminal:"Showing a terminal",interrupt_terminal:"Interrupting",close_terminal:"Closing terminal",confirm_close:"Closing terminal",set_model:"Changing model",start_agent:"Starting an agent",rename_terminal:"Renaming terminal",move_terminal:"Moving terminal",send_now_terminal:"Sending queued messages",answer_terminal:"Answering terminal",press_key:"Pressing key",read_chat:"Reading chat",set_terminal_view:"Switching terminal view",watch_terminal:"Watching terminal",navigate:"Opening page",find_issues:"Searching issues",close_done:"Closing done terminals",list_hosts:"Listing hosts",list_models:"Finding a model",list_projects:"Finding a project",remember_rule:"Remembering rule",forget_rule:"Forgetting rule",list_rules:"Listing rules"}[m.name]||m.name;
     TALK.tool=n+(m.args?.terminal?` · ${m.args.terminal}`:"");TALK.busy=true;talkPaint()}
   else if(m.type==="tool_result"){TALK.tool=`${TALK.tool||m.name} · ${m.summary||(m.ok?"done":"failed")}`;TALK.busy=false;talkPaint()}
   else if(m.type==="focus")talkFocus(m.id);

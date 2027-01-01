@@ -1,18 +1,25 @@
-"""Voice control of the dashboard's terminals through a realtime voice model (Qwen Omni Realtime over an
-OpenAI-compatible WebSocket). The page sends microphone audio (16 kHz PCM16, binary frames); this relay opens the
+"""Voice control of the dashboard's terminals through a realtime voice model. Two protocols, chosen from the URL:
+Live (path ending in /live, e.g. qwen-audio-4-live: natural full-duplex, the model decides when to speak, pause or be
+interrupted) and Omni (OpenAI-compatible realtime, e.g. Qwen Omni Realtime: turn based on server VAD). A new provider is
+one more class next to Omni and Live; tools, rules and journal do not depend on it. The page sends microphone audio (16 kHz PCM16, binary frames); this relay opens the
 model session, exposes the terminal tools below, plays the spoken reply back as 24 kHz PCM (binary frames) and sends
 control events as JSON: ready, user_delta/user_text, assistant_delta, tool_start/tool_result, focus, speech_started,
 done, error.
 
 Settings: DASH_TALK_URL (required, e.g. wss://<workspace>.ap-southeast-1.maas.aliyuncs.com/api-ws/v1/realtime?model=qwen3.8-omni-flash-realtime),
-DASH_TALK_VOICE (default Tina), DASH_TALK_KEY_FILE or DASHSCOPE_API_KEY, DASH_TALK_DEFAULT_<HARNESS>_MODEL.
+DASH_TALK_VOICE (default Tina, zhixia on Live), DASH_TALK_KEY_FILE or DASHSCOPE_API_KEY, DASH_TALK_DEFAULT_<HARNESS>_MODEL,
+DASH_TALK_IDLE_MIN (Live is billed while the line is open: hang up after that many minutes without speech, default 15).
 """
-import base64, difflib, json, os, re, secrets, shutil, socket, ssl, struct, subprocess, threading, time, unicodedata, urllib.parse
+import array, base64, collections, difflib, json, os, queue, re, secrets, shlex, shutil, socket, ssl, struct, subprocess, threading, time, unicodedata, urllib.parse
 
 import config, term
 
 URL = os.environ.get("DASH_TALK_URL", "")
-VOICE = os.environ.get("DASH_TALK_VOICE", "Tina")
+VOICE = os.environ.get("DASH_TALK_VOICE", "")
+try:
+    IDLE_MIN = float(os.environ.get("DASH_TALK_IDLE_MIN") or 15)
+except ValueError:
+    IDLE_MIN = 15.0
 DEFAULT_MODEL = {
     "opencode": os.environ.get("DASH_TALK_DEFAULT_OPENCODE_MODEL", "opencode-go/deepseek-v4.1-flash"),
     "agy": os.environ.get("DASH_TALK_DEFAULT_AGY_MODEL", "gemini-4-carbon-medium"),
@@ -29,17 +36,20 @@ HARNESSES = {"opencode": "opencode", "open code": "opencode", "claude": "claude"
              "terminal": "shell", "sh": "shell"}
 
 INSTRUCTIONS = """Tu es le contrôleur vocal des terminaux AgentDesk de l'utilisateur. Réponds toujours en français, une phrase courte et directe.
-Chaque appel Talk est une nouvelle session sans mémoire de l'échange précédent : ne fais jamais référence à un échange antérieur ; seules les règles persistantes apprises de l'utilisateur comptent. Chaque terminal a un numéro (champ number de list_terminals, 1 = premier onglet) et un nom : « le terminal 2 » désigne le numéro 2, passe ce numéro ou le nom à l'outil. Parle toujours des terminaux par leur numéro ou leur nom, jamais par leur identifiant technique t… sauf si l'utilisateur le demande.
+Tu es son pont vers ses agents : tu leur transmets ses demandes, tu sais qui fait quoi, et tu lui rapportes leurs réponses. Tu ne codes pas toi-même. L'état des terminaux au début de l'appel et le résumé des appels récents, s'ils figurent plus bas, servent de contexte : ne les récite pas, et vérifie avec un outil avant d'affirmer un état. Chaque terminal a un numéro (champ number de list_terminals, 1 = premier onglet) et un nom : « le terminal 2 » désigne le numéro 2, passe ce numéro ou le nom à l'outil. Parle toujours des terminaux par leur numéro ou leur nom, jamais par leur identifiant technique t… sauf si l'utilisateur le demande.
 Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement les outils ; n'invente jamais un identifiant, un état ou un résultat.
 - Pour lister les terminaux ouverts : list_terminals.
 - Si l'utilisateur dit « nouvelle conversation », « oublie tout », « repars de zéro » ou équivalent : appelle reset_conversation (une nouvelle session vierge s'ouvre sans raccrocher).
 - Si l'utilisateur dit « retiens que… », « à partir de maintenant… », « apprends que… » : appelle remember_rule avec une règle courte et durable (pas une tâche ponctuelle, pas un identifiant de terminal). Pour oublier une règle : forget_rule. Pour savoir ce que tu retiens : list_rules.
 - Pour lire l'état et la fin de l'écran d'un terminal : read_terminal.
-- Pour envoyer une instruction à un terminal existant : say_to_terminal.
+- Pour envoyer une instruction à un terminal existant : say_to_terminal. Attends que la demande soit complète : une hésitation (« euh », pause, phrase en suspens) n'est pas une fin de phrase. Transmets sa demande fidèlement, avec tous ses détails. Un message envoyé n'est pas une tâche faite : dis « c'est envoyé », jamais « c'est fait ».
+- Si un outil répond not_done, l'action n'a PAS eu lieu parce que l'utilisateur parlait encore : ne dis pas qu'elle est faite, écoute la suite, puis rappelle l'outil avec la demande corrigée.
+- Pour changer le modèle ou l'effort d'un agent déjà ouvert : set_model, jamais say_to_terminal ; n'annonce le changement que si l'outil le confirme.
+- Pour lancer un agent (claude, opencode, agy) dans un terminal shell déjà ouvert : start_agent, pas open_terminal.
 - Pour ouvrir un nouveau terminal en déléguant une tâche, avec un harness et un modèle : open_terminal ; sa consigne initiale (prompt) est déjà envoyée, n'appelle pas say_to_terminal derrière. Si aucune tâche n'est demandée (juste « ouvre un terminal opencode »), laisse prompt vide : le terminal s'ouvre prêt à l'emploi, n'invente pas de consigne. Le dossier se donne par le nom simple du projet : open_terminal retrouve le chemin tout seul, même dans une phrase comme « le projet AgentDesk » ou avec une petite erreur de transcription ; si aucun projet n'est précisé, ne demande jamais lequel : ouvre dans ~/repos (folder « repos »). Ne demande jamais le chemin exact du projet à l'utilisateur ; si un outil renvoie des projets proches, réessaie directement avec le bon nom (ou appelle list_projects). Le modèle va dans le champ model, jamais dans folder : « Gemini Hydrogen Medium » se met dans model et devient l'identifiant exact tout seul ; si le modèle est approximatif, appelle list_models ; ne devine jamais un modèle. Harness possibles : opencode, claude, agy, shell.
 - Pour afficher un terminal à l'écran : focus_terminal.
 - Pour interrompre un terminal : interrupt_terminal, seulement si l'utilisateur le demande.
-- Pour fermer un terminal : close_terminal, seulement si l'utilisateur demande explicitement de le fermer ; ne ferme jamais un terminal de toi-même. Pour fermer tous les terminaux terminés (état done) d'un projet : close_done, seulement sur demande explicite.
+- Pour fermer un terminal : close_terminal, seulement si l'utilisateur demande explicitement de le fermer ; ne ferme jamais un terminal de toi-même. Appelle-le tout de suite. S'il répond needs_confirmation (l'agent travaille encore), pose la question ; dès que l'utilisateur dit oui, appelle confirm_close. Pour fermer tous les terminaux terminés (état done) d'un projet : close_done, seulement sur demande explicite.
 - Pour renommer un terminal : rename_terminal. Pour envoyer tout de suite les messages en attente d'un agent occupé : send_now_terminal. Pour déplacer un onglet en premier ou en dernier : move_terminal.
 - Pour ouvrir un simple terminal shell (sans agent) : open_terminal avec harness « shell ». Pour ouvrir sur la Surface : open_terminal avec host « surface ».
 - Quand un terminal attend une réponse ou une permission : answer_terminal (oui = valide le choix par défaut, non = Échap, sinon texte ou numéro) ou press_key (enter, escape, tab, up, down, left, right, y, n, 1-9, ctrl+c…). Lis d'abord read_terminal si tu doutes de la question.
@@ -47,7 +57,7 @@ Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement le
 - Pour être prévenu quand un terminal finit : watch_terminal. Les annonces vocales de fin ou d'attente arrivent seules pendant l'appel.
 - Pour naviguer dans le dashboard : navigate (terminals, issues, calendar, push, loop, project, issue) ; pour chercher un ticket : find_issues.
 - Si plusieurs terminaux correspondent ou si le dossier/harness est ambigu, nomme brièvement les choix et demande lequel.
-Après un outil, confirme le résultat exactement tel que l'outil le renvoie (harness, modèle, dossier) ; ne prétends jamais qu'un modèle a été appliqué s'il n'a pas été passé, ni qu'un terminal est déjà ouvert sans avoir appelé list_terminals. N'annonce jamais qu'une action est faite (ouvrir, renommer, fermer, envoyer, déplacer, retenir une règle) sans avoir appelé l'outil et reçu ok : si tu dis « je retiens », appelle remember_rule dans le même tour. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande. Les messages préfixés [Notification AgentDesk] sont des annonces système : lis-les à voix haute en une phrase, sans appeler d'outil."""
+Après un outil, confirme le résultat exactement tel que l'outil le renvoie (harness, modèle, dossier) ; ne prétends jamais qu'un modèle a été appliqué s'il n'a pas été passé, ni qu'un terminal est déjà ouvert sans avoir appelé list_terminals. N'annonce jamais un échec ou une erreur qu'aucun outil n'a renvoyé. N'annonce jamais qu'une action est faite (ouvrir, renommer, fermer, envoyer, déplacer, retenir une règle) sans avoir appelé l'outil et reçu ok : si tu dis « je retiens », appelle remember_rule dans le même tour. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande. Les messages préfixés [Notification AgentDesk] sont des annonces système : rapporte-les à voix haute en une ou deux phrases, avec l'essentiel de la réponse de l'agent (résultat, question ou décision attendue), sans appeler d'outil."""
 
 TOOLS = [
     {"type": "function", "function": {
@@ -82,6 +92,21 @@ TOOLS = [
             "message": {"type": "string", "description": "Message à envoyer, dans la langue de l'utilisateur."}},
             "required": ["terminal", "message"]}}},
     {"type": "function", "function": {
+        "name": "start_agent", "description": "Lance un agent (claude, opencode ou agy) dans un terminal shell déjà ouvert, où aucun agent ne tourne.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "harness": {"type": "string", "enum": ["opencode", "claude", "agy"], "description": "Agent à lancer."},
+            "model": {"type": "string", "description": "Modèle (optionnel), nom lisible ou identifiant exact."},
+            "prompt": {"type": "string", "description": "Première tâche à lui donner (optionnel)."}},
+            "required": ["terminal", "harness"]}}},
+    {"type": "function", "function": {
+        "name": "set_model", "description": "Change le modèle et/ou l'effort de raisonnement d'un agent Claude déjà ouvert, et vérifie que c'est appliqué.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "model": {"type": "string", "description": "Modèle voulu, ex. « Sonnet 5.6 » ou « opus » (optionnel si seul l'effort change)."},
+            "effort": {"type": "string", "enum": ["low", "medium", "high", "xhigh", "max"], "description": "Effort de raisonnement (optionnel)."}},
+            "required": ["terminal"]}}},
+    {"type": "function", "function": {
         "name": "open_terminal", "description": "Ouvre un nouveau terminal AgentDesk et lui donne une instruction initiale, avec le harness et le modèle demandés.",
         "parameters": {"type": "object", "properties": {
             "harness": {"type": "string", "enum": ["opencode", "claude", "agy", "shell"], "description": "Harness de l'agent : opencode, claude, agy (Antigravity) ou shell (terminal simple sans agent)."},
@@ -100,6 +125,11 @@ TOOLS = [
         "name": "interrupt_terminal", "description": "Interrompt l'agent qui travaille dans un terminal (touche Échap).",
         "parameters": {"type": "object", "properties": {
             "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."}},
+            "required": ["terminal"]}}},
+    {"type": "function", "function": {
+        "name": "confirm_close", "description": "Ferme pour de bon un terminal occupé, quand l'utilisateur vient de répondre oui à la question de confirmation posée après close_terminal.",
+        "parameters": {"type": "object", "properties": {
+            "terminal": {"type": "string", "description": "Le même terminal que dans close_terminal."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "close_terminal", "description": "Ferme un terminal AgentDesk (arrête tout ce qui tourne dedans). Uniquement si l'utilisateur demande explicitement de fermer ce terminal.",
@@ -255,8 +285,8 @@ def connect(url=None, key=None, timeout=8):
     return Upstream(r, raw.makefile("wb"), raw)
 
 
-def _err(msg):
-    return json.dumps({"ok": False, "error": msg}, ensure_ascii=False)
+def _err(msg, **kw):
+    return json.dumps({"ok": False, "error": msg, **kw}, ensure_ascii=False)
 
 
 def _ok(**kw):
@@ -608,7 +638,118 @@ def _tool_say(args, ctx):
     ok = term.say(tid, msg)
     if not ok:
         return _err(f"l'envoi dans {tid} a été refusé (agent occupé ou en attente)")
-    return _ok(terminal=tid, sent=msg)
+    _task(ctx, tid)
+    return _ok(terminal=tid, sent=msg, note="message transmis ; la réponse de l'agent sera annoncée quand il aura fini")
+
+
+def _task(ctx, tid):
+    """The user gave work to this terminal during the call: its end is always announced."""
+    t = getattr(ctx, "tasked", None)
+    if t is not None:
+        t[tid] = time.time()
+
+
+def _claude_model(text):
+    """(model id, effort) from a spoken name such as "Claude Sonnet 5.6 max"."""
+    low = re.sub(r"(\d)\s*(?:point|virgule|\.|,|-)\s*(\d)", r"\1-\2", _deaccent(text))
+    fam = re.search(r"\b(opus|sonnet|haiku|fable)\b(?:\s*-?\s*(\d+(?:-\d+)?))?", low)
+    eff = re.search(r"\b(low|medium|high|xhigh|max)\b", low)
+    if not fam:
+        return "", eff.group(1) if eff else ""
+    return (f"claude-{fam.group(1)}-{fam.group(2)}" if fam.group(2) else fam.group(1)), eff.group(1) if eff else ""
+
+
+def _tool_set_model(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    s = term.find(tid)
+    if not s:
+        return _err("terminal introuvable")
+    raw = str(args.get("model") or "").strip()
+    model, effort = _claude_model(raw)
+    effort = str(args.get("effort") or "").strip().casefold() or effort
+    if raw and not model and not effort:
+        return _err(f"modèle Claude inconnu : « {raw} »")
+    if effort and effort not in ("low", "medium", "high", "xhigh", "max"):
+        return _err("effort inconnu : low, medium, high, xhigh ou max")
+    if not model and not effort:
+        return _err("précise le modèle ou l'effort")
+    if not term.agent_running(tid, ("claude",)):
+        return _err("changement de modèle en cours de session possible seulement dans un terminal Claude : "
+                    "propose d'ouvrir un nouveau terminal avec ce modèle")
+    if s.get("state") in ("busy", "wait") or term.asking(tid):
+        return _err("l'agent travaille ou attend une réponse : changement NON fait, réessaie quand il aura fini")
+    done = {}
+    for cmd, val, rx in (("/model", model, r"^(?:Model: |Model unchanged: |Set model to )(.+)"), ("/effort", effort, r"^(?:Effort: |Set effort level to )(.+)")):
+        if not val:
+            continue
+        seen = {x.get("id") for x in _chat_items(tid)}
+        if not term.say(tid, f"{cmd} {val}"):
+            return _err(f"{cmd} refusé par le terminal", applied=done)
+        answer = ""
+        for _ in range(16):
+            time.sleep(0.25)
+            new = [str(x.get("text") or "") for x in _chat_items(tid) if x.get("id") not in seen and x.get("role") == "system"]
+            hit = next((m for m in (re.search(rx, t) for t in new) if m), None)
+            if hit:
+                answer = hit.group(1).splitlines()[0][:120]
+                break
+            if any(re.search(r"not found|invalid|unknown|error", t, re.I) for t in new):
+                return _err("refusé par Claude : " + new[-1][:200], applied=done)
+        if not answer:
+            return _err(f"{cmd} {val} envoyé, mais aucune confirmation lue : dis que ce n'est pas vérifié", applied=done)
+        done[cmd[1:]] = answer
+    return _ok(terminal=tid, applied=done)
+
+
+def _tool_start_agent(args, ctx):
+    tid, err = _resolve(args.get("terminal"))
+    if err:
+        return _err(err)
+    s = term.find(tid)
+    if not s:
+        return _err("terminal introuvable")
+    harness = _normal_harness(args.get("harness"))
+    if harness not in ("opencode", "claude", "agy"):
+        return _err("agent obligatoire : opencode, claude ou agy")
+    if s.get("host"):
+        return _err("terminal distant : ouvre plutôt un nouveau terminal avec host surface")
+    if term.agent_running(tid):
+        return _err("un agent tourne déjà dans ce terminal : utilise say_to_terminal")
+    fg = term.tmux("display-message", "-p", "-t", "=" + tid + ":", "#{pane_current_command} #{pane_pid}").stdout.split()
+    fg, pid = (fg + ["", ""])[:2]
+    try:
+        _, grp, front = term._stat(pid)
+        script = grp != front  # a running script is also named bash
+    except (OSError, ValueError, IndexError):
+        script = False
+    if fg not in ("bash", "zsh", "fish", "sh") or script:
+        return _err(f"ce terminal exécute déjà « {fg} » : agent NON lancé")
+    model, err = _pick_model(harness, args.get("model"))
+    if err:
+        return _err(err)
+    prompt = str(args.get("prompt") or "").strip()
+    if len(prompt) > 4000:
+        return _err("consigne trop longue")
+    if harness == "opencode":
+        cmd = _opencode_interactive_cmd(prompt, model)
+    elif harness == "agy":
+        cmd = _agy_cmd(term.session_dir(tid) or os.path.expanduser("~/repos"), prompt, model)
+    else:
+        cmd = ["claude", *term.bypass_args(), *(["--model", _claude_model(model)[0] or model] if model else []), *([prompt] if prompt else [])]
+    term.tmux("send-keys", "-t", "=" + tid + ":", "C-e", "C-u")  # a command typed but not run stays out (Ctrl+Y brings it back)
+    term._paste(tid, shlex.join(cmd))
+    time.sleep(0.15)
+    term.tmux("send-keys", "-t", "=" + tid + ":", "Enter")
+    for _ in range(40):
+        time.sleep(0.25)
+        if term.agent_running(tid):
+            if prompt:
+                _task(ctx, tid)
+            ctx.focus(tid)
+            return _ok(terminal=tid, harness=harness, model=model or "par défaut", started=True)
+    return _err(f"{harness} n'a pas démarré après 10 s : lis l'écran avec read_terminal")
 
 
 def _opencode_interactive_cmd(prompt, model):
@@ -632,7 +773,7 @@ def _open_opencode(folder, prompt, name, model):
     return tid
 
 
-def _shell_later(tid, cmd):
+def _shell_later(tid, cmd, ctx=None):
     def go():
         time.sleep(0.8)
         try:
@@ -640,36 +781,39 @@ def _shell_later(tid, cmd):
                 term._paste(tid, cmd)
                 time.sleep(0.15)
                 term.tmux("send-keys", "-t", "=" + tid + ":", "Enter")
+                return
         except Exception:
             pass
+        if getattr(ctx, "notify", None):
+            ctx.notify("La commande n'est PAS partie dans le nouveau terminal shell. Elle est à relancer.")
     threading.Thread(target=go, daemon=True).start()
 
 
-def _say_when_ready(tid, text, tries=25):
+def _say_when_ready(tid, text, tries=25, ctx=None):
     def go():
+        label = _display_name(term.find(tid) or {})
         for _ in range(tries):
             time.sleep(1)
             try:
                 if not term.find(tid):
-                    return
+                    break
                 if term.asking(tid):
                     continue
                 if term.agent_running(tid):
                     if term.say(tid, text):
+                        _task(ctx, tid)
                         return
             except Exception:
                 pass
+        if getattr(ctx, "notify", None):
+            ctx.notify(f"La consigne n'est PAS partie dans le terminal {label} : l'agent n'était pas prêt après {tries} secondes. Elle est à renvoyer.")
     threading.Thread(target=go, daemon=True).start()
 
 
 def _open_agy_direct(folder, prompt, name, model):
     """Antigravity terminal with the requested model, bypassing term.agy_task's fallback chain."""
     d = os.path.realpath(os.path.expanduser(folder))
-    cmd = [shutil.which("agy") or os.path.expanduser("~/.local/bin/agy"), *term.bypass_args(),
-           "--settings", json.dumps({"trustedWorkspaces": [d]})]
-    if model:
-        cmd += ["--model", model]
-    cmd += ["-i", prompt]
+    cmd = _agy_cmd(d, prompt, model)
     env = dict(os.environ)
     for k in ("TMUX", "TMUX_PANE", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
         env.pop(k, None)
@@ -677,6 +821,14 @@ def _open_agy_direct(folder, prompt, name, model):
     if name:
         term.rename(tid, name)
     return tid
+
+
+def _agy_cmd(d, prompt, model):
+    cmd = [shutil.which("agy") or os.path.expanduser("~/.local/bin/agy"), *term.bypass_args(),
+           "--settings", json.dumps({"trustedWorkspaces": [d]})]
+    if model:
+        cmd += ["--model", model]
+    return cmd + (["-i", prompt] if prompt else [])
 
 
 def _tool_open(args, ctx):
@@ -693,6 +845,7 @@ def _tool_open(args, ctx):
     if err:
         return _err(err)
     prompt = str(args.get("prompt") or "").strip()
+    asked = bool(prompt)
     if not prompt and harness in ("claude", "agy"):
         prompt = "Présente-toi en une phrase puis attends mes ordres."
     if len(prompt) > 4000:
@@ -728,15 +881,16 @@ def _tool_open(args, ctx):
             return _err(f"ouverture impossible : {e}")
         if prompt:
             if harness == "shell":
-                _shell_later(tid, prompt)
+                _shell_later(tid, prompt, ctx)
             else:
-                _say_when_ready(tid, prompt)
+                _say_when_ready(tid, prompt, ctx=ctx)
         try:
             term.WATCH.poke()
         except Exception:
             pass
         ctx.focus(tid)
-        return _ok(id=tid, harness=harness, model="", folder=folder, name=name, host=host)
+        return _ok(id=tid, harness=harness, model="", folder=folder, name=name, host=host,
+                   **({"note": "consigne en cours d'envoi : un échec sera annoncé"} if prompt and harness != "shell" else {}))
     if harness == "shell":
         model = ""
     name = term.clean_name(str(args.get("name") or "")) if hasattr(term, "clean_name") else str(args.get("name") or "")
@@ -749,7 +903,7 @@ def _tool_open(args, ctx):
             if name:
                 term.rename(tid, name)
             if prompt:
-                _shell_later(tid, prompt)
+                _shell_later(tid, prompt, ctx)
         elif harness == "opencode":
             tid = _open_opencode(folder, prompt, name, model)
         elif harness == "agy":
@@ -762,8 +916,11 @@ def _tool_open(args, ctx):
         term.WATCH.poke()
     except Exception:
         pass
+    if asked and harness != "shell":
+        _task(ctx, tid)
     ctx.focus(tid)
     return _ok(id=tid, harness=harness, model=model, folder=folder, name=name)
+
 
 def _tool_focus(args, ctx):
     tid, err = _resolve(args.get("terminal"))
@@ -823,7 +980,26 @@ def _tool_models(args, ctx):
     return _ok(harness=harness, default=DEFAULT_MODEL.get(harness, ""), models=models)
 
 
-def _tool_close(args, ctx):
+def _tool_confirm_close(args, ctx):
+    pending = {t: at for t, at in getattr(ctx, "close_asked", {}).items() if time.time() - at < 90 and term.find(t)}
+    if not pending:
+        return _err("aucune confirmation en attente : appelle d'abord close_terminal")
+    tid = _resolve(args.get("terminal"))[0]
+    if len(pending) == 1:  # the one asked about, even if its number changed since
+        tid = next(iter(pending))
+    elif tid not in pending:
+        return _err("plusieurs fermetures en attente : " + ", ".join(pending) + ". Précise laquelle.")
+    asked = ctx.close_asked.pop(tid)
+    said = _deaccent(ctx.heard[1]) if ctx.heard[0] > asked else ""
+    if max(ctx.mic.last, ctx.heard[0]) <= asked:
+        ctx.close_asked[tid] = asked
+        return _err("NON fermé : l'utilisateur n'a pas encore répondu. Attends sa réponse.")
+    if re.search(r"\b(non|annule|laisse|attends|pas|garde)\b", said) and not re.search(r"\boui\b", said):
+        return _ok(terminal=tid, closed=False, note="l'utilisateur a refusé : le terminal reste ouvert")
+    return _tool_close(args, ctx, confirmed=True)
+
+
+def _tool_close(args, ctx, confirmed=False):
     tid, err = _resolve(args.get("terminal"))
     if err:
         return _err(err)
@@ -831,6 +1007,13 @@ def _tool_close(args, ctx):
     if not s:
         return _err("terminal introuvable")
     label = s.get("name") or os.path.basename(str(s.get("repo", ""))) or tid
+    asked = getattr(ctx, "close_asked", None)
+    if s.get("state") in ("busy", "wait") and not confirmed:
+        if asked is not None:
+            asked[tid] = time.time()
+        what = "travaille encore" if s.get("state") == "busy" else "attend une réponse"
+        return _ok(terminal=tid, name=label, closed=False, needs_confirmation=True, question=f"L'agent du terminal {label} {what}. Le fermer quand même ?",
+                   next="si l'utilisateur dit oui, appelle confirm_close")
     term.kill(tid)
     try:
         term.WATCH.poke()
@@ -1128,6 +1311,7 @@ def _tool_answer(args, ctx):
                 term.WATCH.poke()
             except Exception:
                 pass
+            _task(ctx, tid)
             return _ok(terminal=tid, sent=answer)
         return _err(f"l'envoi dans {tid} a été refusé")
     low = re.sub(r"[^a-z ]+", " ", _deaccent(answer)).strip()
@@ -1149,6 +1333,7 @@ def _tool_answer(args, ctx):
         term.WATCH.poke()
     except Exception:
         pass
+    _task(ctx, tid)
     return _ok(terminal=tid, answered=action, keys=keys)
 
 
@@ -1189,6 +1374,79 @@ def _write_rules(rules):
         os.chmod(p, 0o600)
     except OSError:
         pass
+
+
+def _chat_items(tid):
+    try:
+        return term.chat_read(tid).get("items") or []
+    except Exception:
+        return []
+
+
+def _last_answer(tid, limit=900):
+    """Text of the agent's last message of its last turn, else ""."""
+    for x in reversed(_chat_items(tid)):
+        if x.get("role") == "user":
+            return ""
+        if x.get("role") == "assistant" and str(x.get("text") or "").strip():
+            t = re.sub(r"\s+", " ", str(x["text"])).strip()
+            return t if len(t) <= limit else t[:limit] + "…"
+    return ""
+
+
+def _situation(budget=1.5):
+    """Who does what when the call starts: each terminal with its state and the last request it received."""
+    end, out = time.time() + budget, []
+    try:
+        rows = _visible_terminals()
+    except Exception:
+        return ""
+    for n, s in enumerate(rows[:20], 1):
+        line = f"{n}. {_display_name(s)} ({s.get('agent') or s.get('kind') or 'shell'}, {s.get('state') or 'idle'})"
+        if time.time() < end and (s.get("agent") or s.get("chat")):
+            ask = next((x for x in reversed(_chat_items(s["id"])) if x.get("role") == "user" and str(x.get("text") or "").strip()), None)
+            if ask:
+                line += " : dernière demande « " + re.sub(r"\s+", " ", str(ask["text"])).strip()[:140] + " »"
+        out.append(line)
+    return "\n".join(out)
+
+
+def _recent_calls(hours=24, keep=14, current=()):
+    """What was asked and really done in the previous calls, from the journal. Not the model's own sentences: it
+    repeats them as if they had just happened (a past "there was an error" became a new one)."""
+    try:
+        with open(config.path("DASH_TALK_JOURNAL", "talk-journal.jsonl"), "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 400000))
+            lines = f.read().decode("utf-8", "ignore").splitlines()
+    except OSError:
+        lines = []
+    out = []
+    for l in [*lines, json.dumps({"start": time.time(), "events": list(current)})]:
+        try:
+            d = json.loads(l)
+            if time.time() - float(d["start"]) > hours * 3600:
+                continue
+            for e in d["events"]:
+                if e.get("type") == "user" and e.get("text"):
+                    out.append("Demande : " + re.sub(r"\s+", " ", e["text"])[:160])
+                elif e.get("type") == "tool" and e.get("name") in ACTIONS and e.get("ok"):
+                    out.append("Action faite : " + e["name"] + " " + json.dumps(e.get("args") or {}, ensure_ascii=False)[:160])
+        except (ValueError, KeyError, TypeError):
+            continue
+    return "\n".join(out[-keep:])
+
+
+def _full_instructions(fresh=False, current=()):
+    """Instructions of a call: rules, then who does what and the recent calls (not after "new conversation")."""
+    txt = _instructions()
+    now = _situation()
+    if now:
+        txt += "\n\nTerminaux au début de l'appel :\n" + now
+    old = "" if fresh else _recent_calls(current=current)
+    if old:
+        txt += "\n\nFin des appels récents (contexte seulement, rien à refaire) :\n" + old
+    return txt
 
 
 def _instructions():
@@ -1243,9 +1501,9 @@ def _tool_rules(args, ctx):
     return _ok(count=len(rules), rules=rules)
 
 
-TOOL_FUNCS = {"list_terminals": _tool_list, "read_terminal": _tool_read, "say_to_terminal": _tool_say,
+TOOL_FUNCS = {"list_terminals": _tool_list, "read_terminal": _tool_read, "say_to_terminal": _tool_say, "set_model": _tool_set_model, "start_agent": _tool_start_agent,
               "open_terminal": _tool_open, "focus_terminal": _tool_focus, "interrupt_terminal": _tool_interrupt,
-              "close_terminal": _tool_close, "rename_terminal": _tool_rename, "send_now_terminal": _tool_send_now,
+              "close_terminal": _tool_close, "confirm_close": _tool_confirm_close, "rename_terminal": _tool_rename, "send_now_terminal": _tool_send_now,
               "move_terminal": _tool_move, "answer_terminal": _tool_answer, "press_key": _tool_press_key,
               "read_chat": _tool_chat, "set_terminal_view": _tool_set_view, "watch_terminal": _tool_watch, "navigate": _tool_navigate,
               "find_issues": _tool_find_issues, "close_done": _tool_close_done, "list_hosts": _tool_list_hosts,
@@ -1270,6 +1528,13 @@ class Context:
     def __init__(self, page):
         self.page = page
         self.watches = set()
+        self.tasked = {}         # terminal -> time of the last work given by voice during this call
+        self.close_asked = {}    # busy terminal -> when the user was asked to confirm its closing
+        self.heard = (0.0, "")   # last words of the user
+        self.order = (0.0, [])   # terminal numbers as they were when the current request began
+        self.notify = None
+        self.mic = Mic()
+        self.unsure = {}         # action refused because the user was still talking -> times
 
     def send_json(self, obj):
         try:
@@ -1281,27 +1546,138 @@ class Context:
         self.send_json({"type": "focus", "id": tid})
 
 
+class Mic:
+    """Is the user talking? Level of the microphone frames against the room noise."""
+
+    def __init__(self):
+        self.last, self.lows = 0.0, collections.deque(maxlen=25)  # quietest 20 ms of each frame, about 4 s
+
+    def feed(self, pcm):
+        a = array.array("h", pcm[:len(pcm) // 2 * 2])
+        rms = [(sum(x * x for x in w) / len(w)) ** .5 for w in (a[i:i + 320] for i in range(0, len(a), 320))]
+        if not rms:
+            return
+        # Speech always has short gaps, a fan or music does not: the room noise is the quietest moment of the last seconds.
+        floor = min(self.lows) if len(self.lows) == self.lows.maxlen else min([150.0, *self.lows])
+        if max(rms) > max(350.0, 3 * min(floor, 1500.0)):
+            self.last = time.time()
+        self.lows.append(min(rms))
+
+    def quiet(self, secs):
+        return time.time() - self.last >= secs
+
+
+# Actions with an effect: never run on a sentence the user is still saying ("… no wait, the third one").
+ACTIONS = {"say_to_terminal", "answer_terminal", "press_key", "interrupt_terminal", "close_terminal", "confirm_close", "close_done",
+           "open_terminal", "start_agent", "set_model", "send_now_terminal"}
+REFUSALS = 2  # in a noisy room the action still runs at the third request
+
+
+def _still_talking(name, args, ctx, wait=0.5):
+    """The user speaks right after the model called this action: refuse it, the model hears the rest first. The same
+    request again is a confirmation, and noise cannot refuse more than REFUSALS times in a row."""
+    key, now = name + json.dumps(args, sort_keys=True, ensure_ascii=False), time.time()
+    past = [x for x in ctx.unsure.get(name, []) if now - x[0] < 20]
+    if len(past) < REFUSALS and key not in [k for _, k in past]:
+        while time.time() - now < wait:
+            if ctx.mic.last > now - 0.05:
+                ctx.unsure[name] = past + [(time.time(), key)]
+                return True
+            time.sleep(0.03)
+    ctx.unsure.pop(name, None)
+    return False
+
+
+def _freeze_number(args, ctx):
+    """"Close 2 and 3": numbers keep their meaning for the whole request, although closing 2 renumbers the tabs."""
+    num = _number_ref(args.get("terminal") or "")
+    if num is None:
+        return args, ""
+    at, ids = ctx.order
+    if not ids or ctx.mic.last > at or ctx.heard[0] > at + 3 or time.time() - at > 30:
+        ids = [s["id"] for s in _visible_terminals()]
+        ctx.order = (time.time(), ids)
+    if not 1 <= num <= len(ids):
+        return args, f"le terminal {num} n'existe pas : {len(ids)} terminal(aux) ouvert(s)"
+    if not term.find(ids[num - 1]):
+        return args, f"le terminal {num} est déjà fermé"
+    return {**args, "terminal": ids[num - 1]}, ""
+
+
 def run_tool(name, args, ctx):
     fn = TOOL_FUNCS.get(name)
     if not fn:
         return _err(f"outil inconnu : {name}")
+    args = args if isinstance(args, dict) else {}
+    real = isinstance(ctx, Context)
+    if real and name in ACTIONS and _still_talking(name, args, ctx):
+        return _err("action NON faite : l'utilisateur parlait encore. Écoute ce qu'il vient de dire, puis rappelle l'outil "
+                    "avec la demande corrigée, ou la même si rien ne change.", not_done=True)
     try:
-        return fn(args if isinstance(args, dict) else {}, ctx)
+        if real and not (name == "confirm_close" and len(ctx.close_asked) == 1):
+            args, err = _freeze_number(args, ctx)
+            if err:
+                return _err(err)
+        return fn(args, ctx)
     except Exception as e:
         return _err(f"erreur de l'outil {name} : {e}")
 
 
-def _session_update():
-    return {"type": "session.update", "session": {
-        "modalities": ["text", "audio"],
-        "instructions": _instructions(),
-        "turn_detection": {"type": "server_vad", "threshold": 0.3, "prefix_padding_ms": 300, "silence_duration_ms": 600},
-        "audio": {"input": {"format": {"type": "pcm", "sample_rate": 16000, "sample_format": "s16le", "channels": 1,
-                                       "packing": "interleaved", "channel_layout": "mono"}},
-                  "output": {"voice": VOICE, "format": {"type": "pcm", "sample_rate": 24000}}},
-        "input_audio_transcription": {"model": "qwen3-asr-flash-realtime"},
-        "tools": TOOLS,
-    }}
+class Omni:
+    """OpenAI-compatible realtime protocol (Qwen Omni Realtime): turns cut by the server VAD."""
+    live = False
+
+    def setup(self, instructions):
+        return {"type": "session.update", "session": {
+            "modalities": ["text", "audio"],
+            "instructions": instructions,
+            "turn_detection": {"type": "server_vad", "threshold": 0.3, "prefix_padding_ms": 300, "silence_duration_ms": 600},
+            "audio": {"input": {"format": {"type": "pcm", "sample_rate": 16000, "sample_format": "s16le", "channels": 1,
+                                           "packing": "interleaved", "channel_layout": "mono"}},
+                      "output": {"voice": VOICE or "Tina", "format": {"type": "pcm", "sample_rate": 24000}}},
+            "input_audio_transcription": {"model": "qwen3-asr-flash-realtime"},
+            "tools": TOOLS,
+        }}
+
+    def audio(self, pcm):
+        return {"type": "input_audio_buffer.append", "audio": base64.b64encode(pcm).decode("ascii")}
+
+    def text(self, text):
+        return [{"type": "conversation.item.create", "item": {
+            "type": "message", "role": "user", "content": [{"type": "input_text", "text": text}]}}, {"type": "response.create"}]
+
+    def result(self, call_id, output):
+        return {"type": "conversation.item.create", "item": {"type": "function_call_output", "call_id": call_id, "output": output}}
+
+
+class Live:
+    """Full-duplex protocol (qwen-audio-4-live): audio flows both ways all the time, the model chooses its turns."""
+    live = True
+
+    def setup(self, instructions):
+        return {"type": "session.update", "event_id": secrets.token_hex(8), "session": {
+            "model": "beta", "modalities": ["text", "audio"], "voice": VOICE or "zhixia", "delegation": {"type": "none"},
+            "instructions": instructions, "tools": [{"type": "function", **t["function"]} for t in TOOLS]}}
+
+    def audio(self, pcm):
+        return {"type": "session.input_audio.append", "audio": base64.b64encode(pcm).decode("ascii")}
+
+    def text(self, text):
+        return [{"type": "session.item.create", "event_id": secrets.token_hex(8), "item": {
+            "type": "message", "role": "user", "content": [{"type": "input_text", "text": text}]}}]
+
+    def result(self, call_id, output):
+        return {"type": "session.item.create", "event_id": secrets.token_hex(8), "item": {
+            "type": "function_call_output", "call_id": call_id, "output": output}}
+
+
+def _protocol(url):
+    return Live() if urllib.parse.urlparse(url or "").path.rstrip("/").endswith("/live") else Omni()
+
+
+def _loud(pcm, level=250):
+    a = array.array("h", pcm[:len(pcm) // 2 * 2])
+    return bool(a) and max(max(a), -min(a)) > level
 
 
 def bridge(page):
@@ -1348,9 +1724,14 @@ def _bridge(page):
         page.close()
         return
     conn = {"up": first}
+    proto = _protocol(URL)
+    fresh = {"on": False}
     stop, ready = threading.Event(), threading.Event()
     state = {"responding": False, "calls": [], "last_audio": 0.0, "last_audio_in": 0.0, "notices": [],
-             "notice_lock": threading.Lock()}
+             "notice_lock": threading.Lock(), "user": "", "user_at": 0.0, "bot": "", "bot_at": 0.0, "voice_at": 0.0,
+             "alive": time.time(), "usage": None, "tools": 0, "seen": set(), "grace": 0.0, "resp_at": 0.0, "retries": [],
+             "opened": time.time()}
+    swap, jobs = threading.Lock(), queue.Queue()
     journal = {"at": time.time(), "events": []}
 
     def journal_add(kind, **kw):
@@ -1367,46 +1748,210 @@ def _bridge(page):
             pass
 
     def flush_notices():
-        if not ready.is_set() or state["responding"] or not conn["up"]:
+        if not ready.is_set() or not conn["up"] or not state["notices"]:
             return
-        if time.time() - state["last_audio_in"] < 1.2:
+        if state["responding"] and time.time() - state["resp_at"] < 30:
+            return
+        late = time.time() - state["notices"][0][0]  # background noise delays an announcement, it never silences it
+        if late < 20 and (not ctx.mic.quiet(0.4 if late > 8 else 1.2) or state["tools"]):
+            return
+        if proto.live and time.time() - max(state["voice_at"], state["bot_at"], state["user_at"]) < 1.2:
             return
         with state["notice_lock"]:
             if not state["notices"]:
                 return
-            txt = state["notices"].pop(0)
-        state["responding"] = True
-        up_send({"type": "conversation.item.create", "item": {
-            "type": "message", "role": "user",
-            "content": [{"type": "input_text", "text": "[Notification AgentDesk] " + txt + " Annonce-le à voix haute en une phrase courte, sans appeler d'outil."}]}})
-        up_send({"type": "response.create"})
+            _, txt, given = state["notices"].pop(0)
+        if given:
+            state["grace"] = time.time() + 120  # time to hear the answer to a request before an automatic hang-up
+        state["voice_at"] = state["resp_at"] = time.time()  # leave it time to speak before the next one
+        state["responding"] = not proto.live
+        journal_add("notice", text=txt[:300])
+        for m in proto.text("[Notification AgentDesk] " + txt + " Rapporte-le à voix haute en une ou deux phrases courtes, sans appeler d'outil."):
+            up_send(m)
 
-    def queue_notice(text):
+    def queue_notice(text, given=True):
         ctx.send_json({"type": "notice", "text": text})
         with state["notice_lock"]:
-            state["notices"].append(text)
+            state["notices"].append((time.time(), text, bool(given)))
         flush_notices()
 
-    def reconnect():
+    ctx.notify = queue_notice
+
+    def reconnect(quiet=False):
         """Fresh model conversation, same page call: closes the old socket and opens a new session."""
-        ready.clear()
-        old = conn["up"]
-        conn["up"] = None
-        ctx.send_json({"type": "reset"})
-        try:
-            if old:
-                old.close()
-                old.cut()
-        except Exception:
-            pass
-        try:
-            u = connect()
-        except Exception as e:
-            ctx.send_json({"type": "error", "message": f"Modèle vocal injoignable : {e}"})
-            stop.set()
+        with swap:
+            ready.clear()
+            state.update(user="", bot="", responding=False, opened=time.time())
+            old, conn["up"] = conn["up"], None
+            ctx.send_json({"type": "reset", "quiet": quiet})
+            try:
+                if old:
+                    if proto.live:
+                        old.send(json.dumps({"type": "session.close", "event_id": secrets.token_hex(8)}).encode(), 1)
+                    old.close()
+                    old.cut()
+            except Exception:
+                pass
+            if stop.is_set():
+                return False
+            try:
+                u = connect()
+            except Exception as e:
+                ctx.send_json({"type": "error", "message": f"Modèle vocal injoignable : {e}"})
+                stop.set()
+                return False
+            if stop.is_set():  # hung up meanwhile: never leave a billed line behind
+                try:
+                    u.close()
+                    u.cut()
+                except Exception:
+                    pass
+                return False
+            conn["up"] = u
+            return True
+
+    def resume():
+        """The service ended the session by itself: carry on, at most 3 times in 10 minutes, waiting longer each time."""
+        now = time.time()
+        state["retries"] = [x for x in state["retries"] if now - x < 600]
+        if len(state["retries"]) >= 3:
+            ctx.send_json({"type": "error", "message": "The voice service keeps dropping the line: Talk hung up."})
             return False
-        conn["up"] = u
+        stop.wait(2 ** len(state["retries"]) - .5)
+        state["retries"].append(now)
+        fresh["on"] = False
+        return not stop.is_set() and reconnect(quiet=True)
+
+    def call_tool(name, raw, call_id, u=None):
+        """Run one tool and show it on the page; returns False when the conversation must restart."""
+        try:
+            args = json.loads(raw or "{}")
+        except ValueError:
+            args = {}
+        ctx.send_json({"type": "tool_start", "name": name, "args": args})
+        result = run_tool(name, args, ctx)
+        try:
+            summary = json.loads(result)
+        except ValueError:
+            summary = {"ok": False, "error": "résultat illisible"}
+        ok = bool(summary.get("ok"))
+        journal_add("tool", name=name, args=args, ok=ok and not summary.get("needs_confirmation"), **({} if ok else {"error": str(summary.get("error"))[:200]}))
+        shown = ("still listening" if summary.get("not_done") else "asking to confirm" if summary.get("needs_confirmation") else "failed" if not ok else
+                 f"{summary.get('count')} terminals" if name == "list_terminals" and "count" in summary else
+                 f"{summary.get('count')} rules" if name == "list_rules" and "count" in summary else "done")
+        ctx.send_json({"type": "tool_result", "name": name, "ok": ok, "summary": shown})
+        if name == "reset_conversation":
+            return False
+        if u is None or conn["up"] is u:  # not into a session that never made this call
+            up_send(proto.result(call_id, result))
         return True
+
+    def restart():
+        fresh["on"] = True
+        return reconnect()
+
+    def live_tools():
+        """One tool at a time, in the order asked: keys and closings depend on it."""
+        while not stop.is_set():
+            try:
+                u, it = jobs.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            try:
+                if conn["up"] is u and not call_tool(it.get("name", ""), it.get("arguments"), it.get("call_id", ""), u):
+                    restart()
+            finally:
+                state["tools"] -= 1
+
+    def live_event(t, ev):
+        """Live protocol: no turns, only continuous audio, captions and tool calls. False ends the call."""
+        now = time.time()
+        if t == "session.output_audio.delta":
+            pcm = base64.b64decode(ev.get("delta", ""))
+            if _loud(pcm):
+                state["voice_at"] = now
+            # The model also streams its silences: past a short pause they would only delay the next sentence.
+            if now - state["voice_at"] < 0.35:
+                try:
+                    page.send(pcm, 2)
+                except Exception:
+                    pass
+        elif t == "session.output_transcript.delta":
+            if not state["bot"]:
+                flush_user()
+                ctx.send_json({"type": "responding"})
+            d = ev.get("delta", "")
+            if state["bot"] and now - state["bot_at"] > 0.8 and not state["bot"][-1].isspace():
+                d = " " + d.lstrip()  # a new sentence after a pause
+            state["bot"] += d
+            state["bot_at"] = now
+            ctx.send_json({"type": "assistant_delta", "text": d})
+        elif t == "session.input_transcript.delta":
+            state["user"] += ev.get("delta", "")
+            state["user_at"] = state["alive"] = now
+            ctx.heard = (now, state["user"])
+            ctx.send_json({"type": "user_delta", "text": state["user"].strip()})
+        elif t == "session.event":
+            e = ev.get("event") or {}
+            it = e.get("item") or {}
+            if e.get("type") == "response.output_item.done" and it.get("type") == "function_call" and it.get("call_id") not in state["seen"]:
+                state["seen"].add(it.get("call_id"))
+                state["tools"] += 1
+                jobs.put((conn["up"], it))
+        elif t == "session.usage.updated":
+            state["usage"] = ev.get("usage")
+        elif t == "session.closed":
+            state["usage"] = ev.get("usage") or state["usage"]
+            if stop.is_set() or ev.get("reason") == "close_requested":
+                return False
+            if ev.get("reason") in ("expired", "connection_lost", "remote_hangup"):
+                return resume()
+            ctx.send_json({"type": "error", "message": f"The voice service ended the call ({ev.get('reason') or 'no reason given'})."})
+            return False
+        return True
+
+    def flush_user():
+        text, state["user"] = state["user"].strip(), ""
+        if text:
+            ctx.send_json({"type": "user_text", "text": text})
+            journal_add("user", text=text[:1000])
+        return text
+
+    def live_ticker():
+        """Closes the captions after a pause, keeps audio flowing when muted and hangs up a forgotten line."""
+        while not stop.is_set():
+            time.sleep(0.1)
+            now = time.time()
+            if not ready.is_set():
+                if conn["up"] and now - state["opened"] > 20:
+                    hang_up("The voice service did not accept the session: Talk hung up.")
+                continue
+            if now - state["last_audio_in"] > 0.35:
+                up_send(proto.audio(bytes(3200)))
+            if state["user"] and now - state["user_at"] > 1.5 and _reset_phrase(flush_user()):
+                restart()
+                continue
+            if state["bot"] and now - max(state["bot_at"], state["voice_at"]) > 1.2:
+                text, state["bot"] = state["bot"].strip(), ""
+                ctx.send_json({"type": "assistant_done", "text": text})
+                ctx.send_json({"type": "done"})
+                if text:
+                    journal_add("assistant", text=text[:1000])
+            flush_notices()
+            idle = now - state["alive"]
+            if IDLE_MIN > 0 and idle > IDLE_MIN * 60 and now > state["grace"] and (idle > IDLE_MIN * 240 or not state.get("working")):
+                hang_up(f"Talk hung up after {int(idle // 60)} min without speech (the line is billed while open).")
+
+    def hang_up(why):
+        ctx.send_json({"type": "error", "message": why})
+        up_send({"type": "session.close", "event_id": secrets.token_hex(8)})
+        time.sleep(0.5)
+        stop.set()
+        for x in (page.close, page.cut):
+            try:
+                x()
+            except Exception:
+                pass
 
     def reader():
         try:
@@ -1420,7 +1965,11 @@ def _bridge(page):
                 except Exception:
                     if stop.is_set():
                         break
+                    if conn["up"] is not u:  # replaced by a new conversation
+                        continue
                     raise
+                if conn["up"] is not u:  # last words of a conversation already replaced
+                    continue
                 if op == 8:
                     break
                 if op != 1:
@@ -1431,7 +1980,7 @@ def _bridge(page):
                     continue
                 t = ev.get("type", "")
                 if t == "session.created":
-                    up_send(_session_update())
+                    up_send(proto.setup(_full_instructions(fresh["on"], () if fresh["on"] else journal["events"])))
                 elif t == "session.updated":
                     ready.set()
                     ctx.send_json({"type": "ready"})
@@ -1440,6 +1989,11 @@ def _bridge(page):
                     e = ev.get("error") or {}
                     msg = e.get("message") if isinstance(e, dict) else str(e)
                     ctx.send_json({"type": "error", "message": str(msg or "erreur du modèle vocal")})
+                    if proto.live and not ready.is_set():  # refused settings: the line would stay open for nothing
+                        break
+                elif proto.live:
+                    if not live_event(t, ev):
+                        break
                 elif t == "response.audio.delta":
                     try:
                         page.send(base64.b64decode(ev.get("delta", "")), 2)
@@ -1459,16 +2013,18 @@ def _bridge(page):
                 elif t == "conversation.item.input_audio_transcription.completed":
                     text = ev.get("transcript", "")
                     if _reset_phrase(text):
-                        if not reconnect():
+                        if not restart():
                             break
                         continue
                     ctx.send_json({"type": "user_text", "text": text})
+                    ctx.heard = (time.time(), text)
                     if text:
                         journal_add("user", text=text[:1000])
                 elif t == "input_audio_buffer.speech_started":
+                    ctx.heard = (time.time(), "")
                     ctx.send_json({"type": "speech_started"})
                 elif t == "response.created":
-                    state["responding"] = True
+                    state["responding"], state["resp_at"] = True, time.time()
                     state["calls"] = []
                     ctx.send_json({"type": "responding"})
                 elif t == "response.function_call_arguments.done":
@@ -1479,29 +2035,10 @@ def _bridge(page):
                     reset_now = False
                     if calls:
                         for c in calls:
-                            name = c.get("name", "")
-                            try:
-                                args = json.loads(c.get("arguments") or "{}")
-                            except ValueError:
-                                args = {}
-                            ctx.send_json({"type": "tool_start", "name": name, "args": args})
-                            journal_add("tool", name=name, args=args)
-                            result = run_tool(name, args, ctx)
-                            try:
-                                summary = json.loads(result)
-                            except ValueError:
-                                summary = {"ok": False, "error": "résultat illisible"}
-                            shown = ("failed" if not summary.get("ok") else
-                                     f"{summary.get('count')} terminals" if name == "list_terminals" and "count" in summary else
-                                     f"{summary.get('count')} rules" if name == "list_rules" and "count" in summary else "done")
-                            ctx.send_json({"type": "tool_result", "name": name, "ok": bool(summary.get("ok")), "summary": shown})
-                            if name == "reset_conversation":
+                            if not call_tool(c.get("name", ""), c.get("arguments"), c.get("call_id", "")):
                                 reset_now = True
-                                continue
-                            up_send({"type": "conversation.item.create", "item": {
-                                "type": "function_call_output", "call_id": c.get("call_id", ""), "output": result}})
                         if reset_now:
-                            if not reconnect():
+                            if not restart():
                                 break
                             continue
                         state["responding"] = True
@@ -1525,13 +2062,18 @@ def _bridge(page):
                     u.cut()
             except Exception:
                 pass
-            _journal_write({"start": journal["at"], "end": time.time(), "events": journal["events"]})
+            time.sleep(0.2)
+            try:
+                page.cut()  # a frozen browser would keep one of the two places
+            except Exception:
+                pass
+            _journal_write({"start": journal["at"], "end": time.time(), "events": journal["events"],
+                            **({"usage": state["usage"]} if state["usage"] else {})})
 
     def watcher():
         prev = None
         while not stop.is_set():
-            if not ready.is_set():
-                prev = None
+            if not ready.is_set():  # prev is kept: what ends during a reconnection is announced after it
                 time.sleep(0.4)
                 continue
             try:
@@ -1546,18 +2088,22 @@ def _bridge(page):
                 st = s.get("state") or "idle"
                 ask = bool(s.get("ask"))
                 label = s.get("name") or os.path.basename(str(s.get("repo", ""))) or s.get("agent") or s.get("kind") or tid
-                cur[tid] = (st, ask, label, str(s.get("msg") or ""))
+                cur[tid] = (st, ask, label, str(s.get("msg") or ""), s.get("t") or 0)
+            state["working"] = any(cur[x][0] == "busy" for x in ctx.tasked if x in cur)
             if prev is not None:
-                for tid, (st, ask, label, msg) in cur.items():
+                for tid, (st, ask, label, msg, t) in cur.items():
                     p = prev.get(tid)
+                    given = ctx.tasked.get(tid)
+                    follow = given or not ctx.watches or tid in ctx.watches
                     if ask and not (p and p[1]):
-                        queue_notice(f"Le terminal {label} attend une réponse" + (f" : {msg[:140]}" if msg else "."))
-                    elif st == "done" and p and p[0] == "busy":
-                        if not ctx.watches or tid in ctx.watches:
-                            queue_notice(f"Le terminal {label} a terminé.")
+                        queue_notice(f"Le terminal {label} attend une réponse" + (f" : {msg[:140]}" if msg else "."), given)
+                    elif st == "done" and ((p and p[0] == "busy") or (given and t > given and (not p or p[4] != t))):
+                        if follow:
+                            answer = _last_answer(tid)
+                            queue_notice(f"Le terminal {label} a terminé." + (f" Réponse de l'agent : « {answer} »." if answer else ""), given)
                     elif st == "wait" and p and p[0] != "wait" and not ask:
-                        if not ctx.watches or tid in ctx.watches:
-                            queue_notice(f"Le terminal {label} est en attente.")
+                        if follow:
+                            queue_notice(f"Le terminal {label} est en attente.", given)
                 flush_notices()
             prev = cur
             time.sleep(2)
@@ -1570,12 +2116,13 @@ def _bridge(page):
                     break
                 if op == 2:
                     state["last_audio_in"] = time.time()
+                    ctx.mic.feed(data)
                     if not ready.is_set():
                         continue
                     for i in range(0, len(data), 3200):
                         chunk = data[i:i + 3200]
                         if chunk:
-                            up_send({"type": "input_audio_buffer.append", "audio": base64.b64encode(chunk).decode("ascii")})
+                            up_send(proto.audio(chunk))
                 elif op == 1:
                     try:
                         m = json.loads(data)
@@ -1584,12 +2131,16 @@ def _bridge(page):
                     if m.get("type") == "text" and str(m.get("text") or "").strip():
                         if not ready.is_set():
                             continue
-                        up_send({"type": "conversation.item.create", "item": {
-                            "type": "message", "role": "user", "content": [{"type": "input_text", "text": str(m["text"])}]}})
-                        up_send({"type": "response.create"})
+                        state["alive"] = time.time()
+                        ctx.heard = (time.time(), str(m["text"]))
+                        for x in proto.text(str(m["text"])):
+                            up_send(x)
         except Exception:
             pass
         finally:
+            if proto.live and ready.is_set() and not stop.is_set():
+                up_send({"type": "session.close", "event_id": secrets.token_hex(8)})  # stops the billing now
+                stop.wait(1.5)
             stop.set()
             u = conn.get("up")
             try:
@@ -1605,6 +2156,9 @@ def _bridge(page):
 
     threading.Thread(target=reader, daemon=True).start()
     threading.Thread(target=watcher, daemon=True).start()
+    if proto.live:
+        threading.Thread(target=live_ticker, daemon=True).start()
+        threading.Thread(target=live_tools, daemon=True).start()
     t = threading.Thread(target=client, daemon=True)
     t.start()
     t.join()

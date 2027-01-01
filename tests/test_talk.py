@@ -132,6 +132,140 @@ class Relay(unittest.TestCase):
         self.assertIn("tool_result", types)
         self.assertIn("focus", types)
 
+    LIVE = "wss://example.test/api-ws/v1/live?model=x"
+    VOICE = (b"\x00\x20" * 2400)
+
+    def live(self, script, rows=(), url=None, items=()):
+        page, up = FakeWS(), FakeUp([(1, b'{"type":"session.created"}')], script)
+        rows = list(rows)
+        for target, kw in (("connect", {"return_value": up}), ("URL", {"new": url or self.LIVE})):
+            p = mock.patch.object(talk, target, **kw); p.start(); self.addCleanup(p.stop)
+        for target, kw in (("sessions", {"side_effect": lambda: [dict(r) for r in rows]}),
+                           ("find", {"side_effect": lambda x: next((r for r in rows if r["id"] == x), None)}),
+                           ("chat_read", {"side_effect": lambda *a, **k: {"items": list(items)}})):
+            p = mock.patch.object(talk.term, target, **kw); p.start(); self.addCleanup(p.stop)
+        t = threading.Thread(target=talk.bridge, args=(page,)); t.start()
+        self.assertTrue(wait_for(lambda: any(m["type"] == "ready" for m in msgs(page))))
+        return page, up, t, rows
+
+    def test_live_setup_audio_silence_and_tool(self):
+        call = {"type": "function_call", "name": "list_terminals", "arguments": "{}", "call_id": "c1"}
+        loud, quiet = base64.b64encode(self.VOICE).decode(), base64.b64encode(bytes(4800)).decode()
+        page, up, t, _ = self.live({"session.update": [
+            {"type": "session.updated"},
+            {"type": "session.output_audio.delta", "delta": quiet},
+            {"type": "session.output_transcript.delta", "delta": "Bonjour"},
+            {"type": "session.output_audio.delta", "delta": loud},
+            {"type": "session.event", "event": {"type": "response.output_item.added", "item": call}},
+            {"type": "session.event", "event": {"type": "response.output_item.done", "item": call}},
+            {"type": "session.event", "event": {"type": "response.output_item.done", "item": call}}],
+            "session.close": [{"type": "session.closed", "reason": "close_requested", "usage": {"seconds": 4}}]})
+        page.q.put((2, b"\x10\x00" * 1600))
+        self.assertTrue(wait_for(lambda: any(m["type"] == "assistant_done" for m in msgs(page)), 5))
+        self.finish(t, page)
+        sent = msgs(up)
+        conf = sent[0]["session"]
+        self.assertEqual(conf["delegation"], {"type": "none"})
+        self.assertIn("say_to_terminal", [x["name"] for x in conf["tools"]])
+        self.assertIn(base64.b64encode(b"\x10\x00" * 1600).decode(), [x.get("audio") for x in sent])
+        self.assertEqual([d for op, d in page.sent if op == 2], [self.VOICE], "a leading silence is not played")
+        self.assertEqual(len([x for x in sent if (x.get("item") or {}).get("type") == "function_call_output"]), 1, "one result per call")
+        self.assertFalse([x for x in sent if x["type"] == "response.create"])
+        self.assertEqual(sent[-1]["type"], "session.close", "billing stops with the call")
+
+    def test_live_announces_the_answer_with_the_microphone_open(self):
+        row = {"id": "t00000001", "name": "widgets", "repo": "acme/widgets", "agent": "claude", "kind": "claude", "state": "busy", "t": 1}
+        page, up, t, rows = self.live({"session.update": [{"type": "session.updated"}]}, [row],
+                                      items=[{"role": "user", "text": "compte"}, {"role": "assistant", "text": "Il y a 12 tickets."}])
+        end = threading.Event()
+        def mic():
+            while not end.is_set():
+                page.q.put((2, bytes(5120))); time.sleep(.1)
+        threading.Thread(target=mic, daemon=True).start()
+        time.sleep(2.2)
+        rows[0].update(state="done", t=2)
+        said = lambda: [x for x in msgs(up) if x["type"] == "session.item.create"]
+        self.assertTrue(wait_for(said, 6), "the end of the agent is announced while the microphone streams")
+        end.set()
+        self.assertIn("Il y a 12 tickets.", said()[0]["item"]["content"][0]["text"])
+        self.finish(t, page)
+
+    def test_action_refused_once_while_the_user_still_talks(self):
+        ctx = talk.Context(FakeWS())
+        ctx.mic.feed(b"\x00\x20" * 1600)
+        fn = mock.Mock(return_value=talk._ok())
+        with mock.patch.dict(talk.TOOL_FUNCS, {"say_to_terminal": fn, "read_terminal": fn}):
+            args = {"terminal": "x", "message": "x"}
+            self.assertTrue(json.loads(talk.run_tool("say_to_terminal", args, ctx))["not_done"])
+            fn.assert_not_called()
+            self.assertTrue(json.loads(talk.run_tool("read_terminal", {"terminal": "x"}, ctx))["ok"])
+            self.assertTrue(json.loads(talk.run_tool("say_to_terminal", args, ctx))["ok"], "the same request again is a confirmation")
+            got = []
+            for n in range(3):
+                ctx.mic.last = time.time()
+                got.append(json.loads(talk.run_tool("say_to_terminal", {"terminal": "x", "message": str(n)}, ctx))["ok"])
+            self.assertEqual(got, [False, False, True], "noise does not block an action for ever")
+
+    def test_numbers_keep_their_meaning_during_a_request(self):
+        rows = [{"id": f"t0000000{n}", "name": f"n{n}", "state": ""} for n in range(1, 6)]
+        kill = lambda tid: rows.remove(next(r for r in rows if r["id"] == tid))
+        ctx = talk.Context(FakeWS())
+        with mock.patch.object(talk.term, "sessions", side_effect=lambda: list(rows)), mock.patch.object(talk.term, "kill", side_effect=kill), \
+             mock.patch.object(talk.term, "find", side_effect=lambda x: next((r for r in rows if r["id"] == x), None)), \
+             mock.patch.object(talk.term, "WATCH", mock.Mock()), mock.patch.object(talk, "_still_talking", return_value=False):
+            for n in ("2", "3"):
+                talk.run_tool("close_terminal", {"terminal": n}, ctx)
+            self.assertEqual([r["name"] for r in rows], ["n1", "n4", "n5"])
+            ctx.mic.last = time.time() + .01  # a new request: the numbers on screen now
+            talk.run_tool("close_terminal", {"terminal": "2"}, ctx)
+            self.assertEqual([r["name"] for r in rows], ["n1", "n5"])
+
+    def test_live_refused_settings_end_the_call(self):
+        page, up = FakeWS(), FakeUp([(1, b'{"type":"session.created"}')], {"session.update": [{"type": "error", "error": {"message": "bad voice"}}]})
+        with mock.patch.object(talk, "connect", return_value=up), mock.patch.object(talk, "URL", self.LIVE), mock.patch.object(talk.term, "sessions", return_value=[]):
+            t = threading.Thread(target=talk.bridge, args=(page,)); t.start(); t.join(4)
+            self.assertFalse(t.is_alive(), "no line left open")
+        self.assertIn("bad voice", [m.get("message") for m in msgs(page)])
+
+    def test_live_reconnections_are_bounded(self):
+        made = []
+        def connect():
+            up = FakeUp([(1, b'{"type":"session.created"}')], {"session.update": [{"type": "session.updated"}, {"type": "session.closed", "reason": "connection_lost"}]})
+            made.append(up)
+            return up
+        page = FakeWS()
+        with mock.patch.object(talk, "connect", side_effect=connect), mock.patch.object(talk, "URL", self.LIVE), mock.patch.object(talk.term, "sessions", return_value=[]):
+            t = threading.Thread(target=talk.bridge, args=(page,)); t.start(); t.join(12)
+            self.assertFalse(t.is_alive())
+        self.assertEqual(len(made), 4)
+
+    def test_live_tools_run_in_order(self):
+        keys = ["down", "tab", "enter", "up", "left"]
+        calls = [{"type": "session.event", "event": {"type": "response.output_item.done", "item": {
+            "type": "function_call", "name": "press_key", "arguments": json.dumps({"key": k}), "call_id": k}}} for k in keys]
+        got = []
+        def press(args, ctx):
+            time.sleep(.02 if args["key"] != "down" else .2)
+            got.append(args["key"])
+            return talk._ok()
+        with mock.patch.dict(talk.TOOL_FUNCS, {"press_key": press}), mock.patch.object(talk, "_still_talking", return_value=False):
+            page, up, t, _ = self.live({"session.update": [{"type": "session.updated"}, *calls]})
+            self.assertTrue(wait_for(lambda: len(got) == 5))
+            self.finish(t, page)
+        self.assertEqual(got, keys)
+
+    def test_microphone_level_ignores_room_noise(self):
+        m = talk.Mic()
+        for _ in range(50):
+            m.feed(b"\x40\x00" * 2560)
+        self.assertTrue(m.quiet(1))
+        m.feed(b"\x00\x20" * 2560)
+        self.assertFalse(m.quiet(1))
+        for _ in range(100):  # 16 s of speech with its short gaps: still heard as speech
+            m.last = 0
+            m.feed(b"\x00\x20" * 2200 + b"\x10\x00" * 360)
+            self.assertFalse(m.quiet(1))
+
     def test_missing_settings_reports_error(self):
         page = FakeWS()
         with mock.patch.object(talk, "URL", ""):
@@ -172,7 +306,21 @@ class Tools(unittest.TestCase):
              mock.patch.object(talk.term, "asking", return_value=False), mock.patch.object(talk.term, "reorder", side_effect=lambda ids: order.extend(ids)), \
              mock.patch.object(talk.term, "WATCH", mock.Mock()):
             r = json.loads(talk.run_tool("close_terminal", {"terminal": "widgets"}, None))
-            self.assertTrue(r["ok"]); kill.assert_called_with("t00000001")
+            self.assertTrue(r["needs_confirmation"]); kill.assert_not_called()
+            ctx = talk.Context(FakeWS())
+            r = json.loads(talk.run_tool("confirm_close", {"terminal": "widgets"}, ctx))
+            self.assertFalse(r["ok"], "nothing was asked"); kill.assert_not_called()
+            r = json.loads(talk.run_tool("close_terminal", {"terminal": "widgets"}, ctx))
+            self.assertTrue(r["needs_confirmation"])
+            r = json.loads(talk.run_tool("confirm_close", {"terminal": "widgets"}, ctx))
+            self.assertFalse(r["ok"], "the user has not answered yet"); kill.assert_not_called()
+            ctx.heard = (time.time(), "non, laisse")
+            r = json.loads(talk.run_tool("confirm_close", {"terminal": "widgets"}, ctx))
+            self.assertFalse(r["closed"]); kill.assert_not_called()
+            talk.run_tool("close_terminal", {"terminal": "widgets"}, ctx)
+            ctx.heard = (time.time(), "oui vas-y")
+            r = json.loads(talk.run_tool("confirm_close", {"terminal": "1"}, ctx))
+            self.assertTrue(r["closed"]); kill.assert_called_with("t00000001")
             r = json.loads(talk.run_tool("rename_terminal", {"terminal": "widgets", "name": "new name"}, None))
             self.assertTrue(r["ok"]); ren.assert_called_with("t00000001", "new name")
             r = json.loads(talk.run_tool("send_now_terminal", {"terminal": "widgets"}, None))
@@ -181,6 +329,54 @@ class Tools(unittest.TestCase):
             self.assertTrue(r["ok"]); self.assertEqual(order, ["t00000002", "t00000001"])
             self.assertEqual(talk._normal_harness("shell"), "shell")
             self.assertEqual(talk._normal_harness("terminal"), "shell")
+
+    def test_set_model_is_confirmed_by_claude(self):
+        self.assertEqual(talk._claude_model("Claude Sonnet 5.6 max"), ("claude-sonnet-5-6", "max"))
+        self.assertEqual(talk._claude_model("sonnet cinq"), ("sonnet", ""))
+        self.assertEqual(talk._claude_model("opus 5 point 5"), ("claude-opus-5-5", ""))
+        row = {"id": "t00000001", "name": "w", "agent": "claude", "state": "done"}
+        items, said = [], []
+        def say(tid, text):
+            said.append(text)
+            if answer:
+                items.append({"id": len(items), "role": "system", "text": answer.pop(0)})
+            return True
+        answer = ["Model: Sonnet 5.6", "Effort: max"]
+        with mock.patch.object(talk.term, "sessions", return_value=[row]), mock.patch.object(talk.term, "find", return_value=row), \
+             mock.patch.object(talk.term, "asking", return_value=False), mock.patch.object(talk.term, "agent_running", return_value=True) as run, \
+             mock.patch.object(talk.term, "say", side_effect=say), mock.patch.object(talk.term, "chat_read", side_effect=lambda *a: {"items": list(items)}), \
+             mock.patch.object(talk.time, "sleep"):
+            r = json.loads(talk.run_tool("set_model", {"terminal": "w", "model": "Claude Sonnet 5.6 max"}, None))
+            self.assertEqual(r["applied"], {"model": "Sonnet 5.6", "effort": "max"})
+            self.assertEqual(said, ["/model claude-sonnet-5-6", "/effort max"])
+            r = json.loads(talk.run_tool("set_model", {"terminal": "w", "model": "opus"}, None))
+            self.assertFalse(r["ok"]); self.assertIn("aucune confirmation", r["error"])
+            run.return_value = False
+            self.assertFalse(json.loads(talk.run_tool("set_model", {"terminal": "w", "model": "opus"}, None))["ok"])
+
+    def test_start_agent_only_in_a_free_shell(self):
+        row = {"id": "t00000001", "name": "w", "kind": "shell", "state": ""}
+        ctx = talk.Context(FakeWS())
+        with mock.patch.object(talk.term, "sessions", return_value=[row]), mock.patch.object(talk.term, "find", return_value=row), \
+             mock.patch.object(talk.term, "agent_running", side_effect=[False, False, True]), mock.patch.object(talk.term, "_paste") as paste, \
+             mock.patch.object(talk.term, "tmux") as tmux, mock.patch.object(talk.time, "sleep"):
+            tmux.return_value.stdout = "vim\n"
+            self.assertFalse(json.loads(talk._tool_start_agent({"terminal": "w", "harness": "claude"}, ctx))["ok"])
+            paste.assert_not_called()
+            tmux.return_value.stdout = "bash\n"
+            r = json.loads(talk._tool_start_agent({"terminal": "w", "harness": "claude", "model": "Sonnet 5.6", "prompt": "l'état ?"}, ctx))
+            self.assertTrue(r["ok"], r)
+            self.assertIn("--model claude-sonnet-5-6", paste.call_args[0][1])
+            self.assertIn("t00000001", ctx.tasked)
+
+    def test_late_prompt_failure_is_announced(self):
+        ctx, got = talk.Context(FakeWS()), []
+        ctx.notify = got.append
+        with mock.patch.object(talk.term, "find", return_value={"id": "t1", "name": "pc"}), mock.patch.object(talk.term, "asking", return_value=False), \
+             mock.patch.object(talk.term, "agent_running", return_value=False), mock.patch.object(talk.time, "sleep"):
+            talk._say_when_ready("t1", "x", tries=2, ctx=ctx)
+            self.assertTrue(wait_for(lambda: got))
+        self.assertIn("pc", got[0])
 
     def test_answer_press_key_and_chat_tools(self):
         rows = [{"id": "t00000001", "name": "widgets", "repo": "acme/widgets", "agent": "claude", "kind": "claude-ask", "state": "wait", "ask": True}]
@@ -251,6 +447,26 @@ class Tools(unittest.TestCase):
                     full = json.loads(talk.run_tool("remember_rule", {"rule": "Troisième règle."}, None))
                     self.assertFalse(full["ok"])
                     self.assertIn("limite", full["error"])
+
+    def test_call_context_holds_requests_and_real_actions_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            j = os.path.join(d, "j.jsonl")
+            with open(j, "w") as f:
+                f.write(json.dumps({"start": time.time() - 60, "events": [
+                    {"type": "user", "text": "Ferme le terminal 2."}, {"type": "assistant", "text": "Il y a eu une erreur."},
+                    {"type": "tool", "name": "close_terminal", "args": {"terminal": "2"}, "ok": True},
+                    {"type": "tool", "name": "close_terminal", "args": {"terminal": "9"}, "ok": False}]}) + "\n")
+                f.write(json.dumps({"start": time.time() - 3 * 86400, "events": [{"type": "user", "text": "vieux"}]}) + "\n")
+            row = {"id": "t00000001", "name": "widgets", "agent": "claude", "state": "busy"}
+            with mock.patch.object(talk.config, "path", return_value=j), mock.patch.object(talk.term, "sessions", return_value=[row]), \
+                 mock.patch.object(talk.term, "chat_read", return_value={"items": [{"role": "user", "text": "corrige le logo"}]}):
+                txt = talk._full_instructions()
+                self.assertIn("1. widgets (claude, busy) : dernière demande « corrige le logo »", txt)
+                self.assertIn("Demande : Ferme le terminal 2.", txt)
+                self.assertIn('Action faite : close_terminal {"terminal": "2"}', txt)
+                for no in ("une erreur.\n", "Il y a eu une erreur", '"9"', "vieux"):
+                    self.assertNotIn(no, txt.split("Terminaux au début")[1])
+                self.assertNotIn("Ferme le terminal 2.", talk._full_instructions(fresh=True))
 
     def test_reset_phrases(self):
         for phrase in ("Nouvelle conversation.", "nouvelle conversation", "Oublie tout", "on repart de zéro", "recommence à zéro", "reset", "efface le contexte", "oublie ce qu'on a dit"):
