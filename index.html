@@ -1610,7 +1610,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 <script>
 const PAL=["#e5484d","#f76b15","#ffb224","#30a46c","#12a594","#0090ff","#8e4ec6","#d6409f","#8d8d8d"];
 // instance settings, injected by the server (defaults here for tests and static use)
-const CFG=Object.assign({labels:{},due:"Due:",bypass:false,agent:"claude-ask",remote:null,hub:"",loop:false,feed:"",usage:false},/*CFG*/{});
+const CFG=Object.assign({labels:{},due:"Due:",bypass:false,agent:"claude-ask",remote:null,hub:"",hubOpen:"",loop:false,feed:"",usage:false},/*CFG*/{});
 const L=Object.assign({ai:"ai-only",ai_me:"ai-then-me",me:"mine",doing:"status:in-progress",review:"status:to-review",high:"prio:high",low:"prio:low"},CFG.labels);
 const AUT=[["","To be decided","Nobody has decided yet who handles it."],[L.ai,"AI only","An AI can do it and finish it alone: reversible, within the project's scope."],
   [L.ai_me,"AI then me","An AI does it, you approve before it goes live."],[L.me,"Me","For you to do: money, production release, publishing, accounts, 2FA."]];
@@ -4328,7 +4328,7 @@ async function tnotify(s){
   const text=wait?[s.msg||who+" is waiting for your answer."]:[note.ask,note.result].filter(Boolean);
   if(!text.length)text.push("Open the terminal to see the result.");
   if(note.subject)text.push(who+" · "+name);
-  const o={body:text.join("\n"),icon:tnotifIcon(s.repo),tag:s.id,renotify:true,requireInteraction:wait,data:{id:s.id,t:s.t,url:s.repo===TERM_HOME?`/#terminals/${s.id}`:`/#${s.repo}/terminal/${s.id}`}};
+  const o={body:text.join("\n"),icon:tnotifIcon(s.repo),tag:s.id,renotify:true,requireInteraction:wait,data:{id:s.id,t:s.t,hub:isPhone()?CFG.hubOpen:"",url:s.repo===TERM_HOME?`/#terminals/${s.id}`:`/#${s.repo}/terminal/${s.id}`}};
   const show=async()=>{
     try{const reg=await navigator.serviceWorker?.getRegistration();if(reg){
       if((await reg.getNotifications({tag:s.id})).some(n=>n.data?.t===s.t))return;// another page of this browser did it
@@ -4681,7 +4681,10 @@ function termInit(){
     if(location.hash==="#phone-notifications"){history.replaceState(null,"","#terminals");openSet();$("#setPush")?.scrollIntoView({block:"center"})}
     navigator.serviceWorker.addEventListener("message",e=>{const u=String(e.data?.open||""),m=/(?:#terminals|\/terminal)\/(t[0-9a-f]{8})$/.exec(u);
       if(m&&isPhone()&&TS.some(s=>s.id===m[1])){if($("#tSheet").open)shClose();const a=document.activeElement;if(a?.matches?.(".tcomp textarea, .tchat textarea"))a.blur();return openTerm(TERM_HOME,m[1])}
-      if(u.includes("#"))location.hash=u.split("#")[1]})}
+      if(u.includes("#"))location.hash=u.split("#")[1]})
+    // the hub opened from a notification: where to go was left by sw.js
+    if(inHub&&window.caches)caches.open("open").then(async c=>{const r=await c.match("/pending-open");if(!r)return;await c.delete("/pending-open");
+      const p=await r.json();if(Date.now()-p.at<60000&&p.url.includes("#"))location.hash=p.url.split("#")[1]}).catch(()=>{})}
   const look=()=>{if(!document.hidden&&termTab())tseen(termSel[viewKey()])};addEventListener("visibilitychange",look);addEventListener("focus",look);
   const act=()=>here(true);for(const k of ["pointerdown","click","keydown"])addEventListener(k,act,true);addEventListener("focus",e=>{if(e.target===window)act()});document.addEventListener("visibilitychange",act);
   // turned on in another tab, from the hub: noticed when coming back

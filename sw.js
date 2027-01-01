@@ -14,7 +14,7 @@ self.addEventListener("push", e => e.waitUntil((async () => {
     else if (d.pending && !d.pending.includes(n.data.id)) n.close();
   }
   await self.registration.showNotification(d.title, {body: d.body, icon: "/icons/icon-192.png", tag: d.tag, renotify: !again && !seen.length, silent: !!seen.length,
-    requireInteraction: !!d.wait, data: {id: d.test ? "" : d.tag, t: d.t, url: d.url}});
+    requireInteraction: !!d.wait, data: {id: d.test ? "" : d.tag, t: d.t, url: d.url, hub: d.hub}});
 })()));
 self.addEventListener("message", e => {
   const keep = e.data?.keep;
@@ -22,9 +22,12 @@ self.addEventListener("message", e => {
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
-  const url = e.notification.data?.url || "/";
+  const url = e.notification.data?.url || "/", hub = e.notification.data?.hub;
   e.waitUntil(self.clients.matchAll({type: "window", includeUncontrolled: true}).then(cs => {
-    const c = cs[0];
+    // With a hub (its address in data.hub), its frame is used, else the hub is opened: never AgentDesk alone in the browser.
+    const c = hub ? cs.find(x => x.frameType === "nested") : cs[0];
+    if (!c && hub) // the frame about to load reads where to go
+      return caches.open("open").then(s => s.put("/pending-open", new Response(JSON.stringify({url, at: Date.now()})))).then(() => self.clients.openWindow(hub));
     if (c) { c.postMessage({open: url}); return c.focus(); }
     return self.clients.openWindow(url);
   }));

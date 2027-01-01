@@ -175,7 +175,7 @@ def message(s, note, pending=()):
         title = f"{who} is waiting for you ({name})" if wait else f"{who} has finished ({name})"
     text = [s.get("msg") or who + " is waiting for your answer."] if wait else [x for x in (note["ask"], note["result"]) if x]
     text = (text or ["Open the terminal to see the result."]) + ([f"{who} · {name}"] if note["subject"] else [])
-    return {"title": title, "body": "\n".join(text), "tag": s["id"], "t": s["t"], "wait": wait, "pending": list(pending),
+    return {"title": title, "body": "\n".join(text), "tag": s["id"], "t": s["t"], "wait": wait, "pending": list(pending), "hub": os.environ.get("DASH_HUB_OPEN", ""),
             "url": f"/#terminals/{s['id']}" if home else f"/#{s['repo']}/terminal/{s['id']}"}
 
 

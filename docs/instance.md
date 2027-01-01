@@ -105,6 +105,7 @@ Settings → Project icons edits them. The clone is rescanned at most every two 
   (default `~/.config/agentdesk/agents.json`): `{"instances": [{"key", "label", "dir"}]}`.
   `DASH_AGENTS_LINKS` keeps the issue to task links, `DASH_RESULT_MARKS` older result headers.
 - `DASH_HUB_ORIGIN`: origin of a page that embeds the dashboard in an iframe and sends it a theme.
+- `DASH_HUB_OPEN`: address that opens that page on the dashboard; a click on a phone notification opens it (installed app) instead of the dashboard alone.
 - Agent loop: `DASH_LOOP_CMD` reads a JSON list of repositories on stdin and prints
   `{"repos": {name: {"default_off", "locked", "candidates", "source", "added"}}, "loop": {"candidates",
   "candidate_list", "last_run": {"running", "started", "ended"}, "week": {"rejected"}}}`.

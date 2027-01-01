@@ -529,7 +529,7 @@ def page():
     """index.html with the instance settings injected."""
     html = readf(os.environ.get("DASH_HTML") or os.path.join(DIR, "index.html"))
     cfg = {"labels": config.LABELS, "due": config.DUE_LABEL, "bypass": config.flag("DASH_BYPASS"),
-           "agent": os.environ.get("DASH_AGENT") or "claude-ask", "remote": term.remote_config(), "hub": os.environ.get("DASH_HUB_ORIGIN", ""),
+           "agent": os.environ.get("DASH_AGENT") or "claude-ask", "remote": term.remote_config(), "hub": os.environ.get("DASH_HUB_ORIGIN", ""), "hubOpen": os.environ.get("DASH_HUB_OPEN", ""),
            "loop": bool(LOOP_CMD), "check": CHECK_MARKER, "feed": caldav.FEED_CAL if caldav.FEED_CMD else "", "usage": config.flag("DASH_USAGE"),
            "aliases": dict(p.split("=", 1) for p in os.environ.get("DASH_HASH_ALIASES", "").split(",") if "=" in p)}
     name = NAME.replace("<", "").replace('"', "").replace("\\", "").encode()
