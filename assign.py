@@ -46,17 +46,15 @@ def default_tier(agent):
 
 
 def signals(repo, n, prs, blocked):
-    """What says an attempt on this issue failed, as {fingerprint: text}. prs: the agent's open pull requests
-    (github.agent_prs); blocked: the loop's blocked and failed tickets. A red CI is known by its commit and a request
+    """What says an attempt on this issue failed, as {fingerprint: text}. prs: its open pull requests
+    (github.issue_prs); blocked: the loop's blocked and failed tickets. A red CI is known by its commit and a request
     for changes by its date: a comment or a label on the pull request is not a new failure, a new push still red is
     one. What an agent says about itself is never read."""
     out = {}
     for p in prs or []:
-        if str(p.get("repo", "")).lower() != repo.lower() or p.get("fixes") != n:
-            continue
         if p.get("ci") in ("failure", "error"):
             out[f"ci:{p.get('url')}@{p.get('head')}"] = f"CI is red on PR #{p.get('n')}"
-        if p.get("review") == "CHANGES_REQUESTED":
+        if p.get("asked"):
             out[f"review:{p.get('url')}@{p.get('asked')}"] = f"changes requested on PR #{p.get('n')}"
     for b in blocked or []:
         if str(b.get("key", "")).lower() == f"{repo}#{n}".lower():

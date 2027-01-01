@@ -77,10 +77,12 @@ by Auto. The loop reads the others too ([syntax](https://github.com/mahdidaemon/
 except a `claude` entry without a model. With no tier at all, Auto opens the `DASH_AGENT` agent.
 
 A first assignment takes the first tier. Assigning the same issue again with Auto goes one tier up only after a new
-failure: CI red or changes requested on an open pull request of the agent (label `DASH_AGENT_LABEL`, `Fixes #n` in its
-body), or the issue listed as blocked or failed by the loop (which is how it reports too many failed attempts). An issue
-that already has such a failure starts on the second tier. A red CI counts once per commit and a request for changes
-once per review: a comment or a label on the pull request changes nothing, a new push that is still red does. What an agent says about the difficulty is never read.
+failure: CI red or changes requested on an open pull request that fixes the issue (`Fixes #n` in its body, which the
+agent is told to write), or the issue listed as blocked or failed by the loop (which is how it reports too many failed
+attempts). Only pull requests of your account or labelled `DASH_AGENT_LABEL` count, and reviews from people who can write
+to the repository. An issue that already has such a failure starts on the second tier. A red CI counts once per commit
+and a request for changes once per review: a comment or a label on the pull request changes nothing, a new push that is
+still red does. What an agent says about the difficulty is never read.
 
 ## GitHub conventions
 

@@ -38,12 +38,17 @@ OTHER = "other"
 ORG = "query($l:String!){organization(login:$l){login name avatarUrl viewerCanCreateRepositories " + REPOS % "" + "}}"
 SEARCH = "query($q:String!,$c:String){search(query:$q,type:ISSUE,first:100,after:$c){issueCount pageInfo{hasNextPage endCursor} nodes{... on Issue{" + ISSUE + "}}}}"
 PRF = """number title url isDraft createdAt updatedAt author{login} repository{nameWithOwner} reviewDecision
-  commits(last:1){nodes{commit{oid statusCheckRollup{state}}}}"""
+  commits(last:1){nodes{commit{statusCheckRollup{state}}}}"""
 PRS = "query($q:String!){search(query:$q,type:ISSUE,first:50){nodes{... on PullRequest{" + PRF + "}}}}"
 PRS_EVERY = 300
 AGENT_LABEL = os.environ.get("DASH_AGENT_LABEL") or "agent-local"
 APPROVAL_LABEL = os.environ.get("DASH_APPROVAL_LABEL") or "needs-approval"
-AGENT_PRS = "query($q:String!){search(query:$q,type:ISSUE,first:50){nodes{... on PullRequest{body reviews(last:1,states:CHANGES_REQUESTED){nodes{submittedAt}} " + PRF + "}}}}"
+AGENT_PRS = "query($q:String!){search(query:$q,type:ISSUE,first:50){nodes{... on PullRequest{body " + PRF + "}}}}"
+# open pull requests GitHub links to an issue ("Fixes #n"), with what says an attempt failed
+ISSUE_PRS = """query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){
+  closedByPullRequestsReferences(first:20,includeClosedPrs:false){nodes{number url viewerDidAuthor labels(first:20){nodes{name}}
+    latestOpinionatedReviews(first:20,writersOnly:true){nodes{state submittedAt}}
+    commits(last:1){nodes{commit{oid statusCheckRollup{state}}}}}}}}}"""
 CLOSED = "query($q:String!){search(query:$q,type:ISSUE,first:100){issueCount nodes{... on Issue{number title url createdAt closedAt stateReason author{login} repository{nameWithOwner} labels(first:10){nodes{name color}}}}}}"
 CLOSED_EVERY = 60
 REPOS_EVERY = 600
@@ -133,7 +138,7 @@ def _pr(p):
     c = (p["commits"]["nodes"] or [{}])[0].get("commit") or {}
     return {"n": p["number"], "title": p["title"], "url": p["url"], "draft": p["isDraft"], "created": p["createdAt"],
             "updated": p["updatedAt"], "repo": p["repository"]["nameWithOwner"], "author": (p["author"] or {}).get("login", ""),
-            "review": p["reviewDecision"] or "", "head": c.get("oid") or "", "ci": ((c.get("statusCheckRollup") or {}).get("state") or "").lower()}
+            "review": p["reviewDecision"] or "", "ci": ((c.get("statusCheckRollup") or {}).get("state") or "").lower()}
 
 
 # lines the agent loop writes in a pull request body; override to match your own loop
@@ -149,8 +154,7 @@ def _agent_pr(p):
     fix = re.search(r"(?im)^\s*(?:fixes|closes|resolves)\s+#(\d+)", b)
     mod = re.search(AGENT_MODEL_RE, b)
     rev = re.search(AGENT_REVIEW_RE, b)
-    asked = ((p.get("reviews") or {}).get("nodes") or [{}])[0].get("submittedAt") or ""
-    return {**_pr(p), "fixes": int(fix[1]) if fix else None, "asked": asked, "model": mod[1].strip()[:80] if mod else "",
+    return {**_pr(p), "fixes": int(fix[1]) if fix else None, "model": mod[1].strip()[:80] if mod else "",
             "reviewModel": rev[1].strip()[:80] if rev and rev[1] else "", "verdict": rev[2].strip()[:600] if rev else "",
             "checks": [c.strip()[:400] for c in re.findall(AGENT_CHECK_RE, b)][:10]}
 
@@ -263,6 +267,21 @@ class GitHub:
         d = gql(q, {k: f"{v} label:{AGENT_LABEL} {scope}" for k, v in qs.items()})
         self.astats = (time.time(), {k: d[k]["issueCount"] for k in qs})
         return self.astats[1]
+
+    def issue_prs(self, repo, n):
+        """Open pull requests that fix issue n, written by this account or carrying the agent label: someone else's is
+        not an attempt. asked: date of the last request for changes that still stands, from someone who can write."""
+        owner, name = repo.split("/")
+        found = ((gql(ISSUE_PRS, {"o": owner, "r": name, "n": n}).get("repository") or {}).get("issue") or {})
+        out = []
+        for p in (found.get("closedByPullRequestsReferences") or {}).get("nodes") or []:
+            if not p or not (p["viewerDidAuthor"] or AGENT_LABEL in [x["name"] for x in p["labels"]["nodes"]]):
+                continue
+            c = (p["commits"]["nodes"] or [{}])[0].get("commit") or {}
+            asked = [r["submittedAt"] for r in p["latestOpinionatedReviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"]
+            out.append({"n": p["number"], "url": p["url"], "head": c.get("oid") or "", "asked": max(asked, default=""),
+                        "ci": ((c.get("statusCheckRollup") or {}).get("state") or "").lower()})
+        return out
 
     def agent_prs(self):
         owners = self.tree()["owners"]
