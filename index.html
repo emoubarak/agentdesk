@@ -545,6 +545,8 @@ dialog label.ck input{width:auto;margin:0}
 .dtop{display:flex;align-items:center;gap:8px;justify-content:space-between}.dtop p{margin:0}
 .dtop button{font-size:12.5px;padding:4px 9px;color:var(--muted)}
 .dtop>.dacts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.split{display:inline-flex}.dtop #iPickB{padding:4px 5px}
+.tag.run{text-decoration:none}.tspec{font-style:normal;font-size:11.5px;color:var(--th-mut);flex:none}
 .lbh{display:flex;align-items:center;gap:8px;margin:12px 0 5px}.lbh label{margin:0;flex:1}
 #iBody{min-height:180px;resize:vertical;line-height:1.5;font-size:13.5px}
 #iPrev{background:var(--zone);border-radius:var(--r-s);padding:10px 12px;min-height:180px;max-height:50vh;overflow:auto}
@@ -594,6 +596,7 @@ dialog label.ck input{width:auto;margin:0}
 .chainrow .cdot.h-opencode-go{background:var(--accent)}
 .chainrow .cdot.h-openrouter{background:var(--vio)}
 .chainrow .cdot.h-agy{background:var(--warn)}
+.chainrow .cdot.h-claude{background:var(--text)}
 @media(max-width:520px){.chainrow .ord{display:none}.chainrow{flex-wrap:wrap}.chainrow .pick[data-chain-h],.chainrow .pick[data-chain-p],.chainrow .pick[data-chain-m],.chainrow .pick[data-chain-t]{flex:1 1 42%;width:auto}}
 .stabs{margin:10px 0 14px;max-width:100%;overflow-x:auto;scrollbar-width:none}
 
@@ -1577,7 +1580,17 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 
 <dialog id="iDlg">
   <form method="dialog" id="iForm">
-    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">Assign to Browsie</button><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button></span></div>
+    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">Assign to Browsie</button><span class="split"><button type="button" id="iClaude" class="ghost" title="Auto: a terminal on the harness, model and effort of the Auto policy, with the issue instructions">Assign to agent</button><button type="button" id="iPickB" class="ghost" aria-label="Choose the harness, model and effort" title="Choose the harness, model and effort" aria-expanded="false" aria-controls="iPickBox" hidden></button></span></span></div>
+    <p class="hint" id="iRun" hidden></p>
+    <div id="iPickBox" class="jvbox" hidden>
+      <div class="three">
+        <div><label for="aHar">Harness</label><div class="pick block" id="aHar" data-pick="aHar" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
+        <div id="aModBox"><label for="aMod">Model</label><div class="pick block" id="aMod" data-pick="aMod" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
+        <div id="aEffBox"><label for="aEff">Effort</label><div class="pick block" id="aEff" data-pick="aEff" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
+      </div>
+      <p class="hint" id="aHint" aria-live="polite"></p>
+      <div style="text-align:right;margin-top:8px"><button type="button" id="aTiers" class="ghost">Edit Auto tiers</button> <button type="button" class="pri" id="aGo">Assign</button></div>
+    </div>
     <div id="iRepoBox"><label for="iRepo">Project</label><div class="pick block" id="iRepo" data-pick="iRepo" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
     <label for="iTitle">Title</label><input id="iTitle" required autocomplete="off">
     <div class="lbh"><label for="iBody">Description</label><div class="seg" id="iMode"><button type="button" data-md="edit" class="on">Write</button><button type="button" data-md="prev">Preview</button></div></div>
@@ -1924,7 +1937,7 @@ function md(src){
 }
 
 let inflight=false,pending=false,saveT;const dirtyNotes=new Set();
-function norm(){db.rev??=0;db.ui||={};db.notes||={};const u=db.ui;u.hide||={owners:[],repos:[]};u.hide.owners||=[];u.hide.repos||=[];u.show||=[];u.fold||={};u.view||={};u.afold||={};u.allOpen=!!u.allOpen;u.agents||={};u.repoIcons||={};u.loop||={on:[],off:[],repos:{}};u.loop.on||=[];u.loop.off||=[];u.loop.repos||={};u.loop.fix_chain??="";u.loop.review_first_chain??="";u.loop.review_second_chain??="";u.loop.frontier_daily_limit??=5;u.loop.external_pr_review||="private";
+function norm(){db.rev??=0;db.ui||={};db.notes||={};const u=db.ui;u.hide||={owners:[],repos:[]};u.hide.owners||=[];u.hide.repos||=[];u.show||=[];u.fold||={};u.view||={};u.afold||={};u.allOpen=!!u.allOpen;u.agents||={};u.assign||={};u.repoIcons||={};u.loop||={on:[],off:[],repos:{}};u.loop.on||=[];u.loop.off||=[];u.loop.repos||={};u.loop.fix_chain??="";u.loop.review_first_chain??="";u.loop.review_second_chain??="";u.loop.frontier_daily_limit??=5;u.loop.external_pr_review||="private";
   for(const k of ["projects","folders","tags","templates","defTpl"])delete db[k]}
 const J=JSON.stringify;
 function mergeList(s=[],l=[],b=[]){const add=l.filter(x=>!b.includes(x)),del=b.filter(x=>!l.includes(x));return [...new Set([...s,...add])].filter(x=>!del.includes(x))}
@@ -2136,7 +2149,7 @@ function issRow(i,repo,showRepo){
   const cls=pr===L.high||late?" is-hi":st==="doing"?" is-doing":st==="review"?" is-rev":(a===L.ai||i.labels.some(l=>l.name.toLowerCase()===READY))?" is-ok":"";
   return `<div class="iss${cls}" data-i="${i.n}" data-repo="${esc(repo)}"><button class="chk" data-close title="Close as done" aria-label="Close as done"></button><div class="tt">
     <div class="t" role="button" tabindex="0">${esc(i.title)}<small>#${i.n}</small></div>
-    <div class="mt">${stSel(i,repo)}${autSel(i,repo)}${prioTag(i)}${dueTag(i)}${agentsTag(i,repo)}${showRepo?`<span class="tag" title="${esc(repo)}">${esc(repo.split("/")[1])}</span>`:""}${otherTags(i)}
+    <div class="mt">${stSel(i,repo)}${autSel(i,repo)}${prioTag(i)}${dueTag(i)}${agentsTag(i,repo)}${runTag(i,repo)}${showRepo?`<span class="tag" title="${esc(repo)}">${esc(repo.split("/")[1])}</span>`:""}${otherTags(i)}
     ${byTag(i)}<span title="Updated ${ago(i.updated)}">${agoS(i.updated)}</span>${i.comments?`<span title="${i.comments} comment${i.comments>1?"s":""}">${si("chat")}${i.comments}</span>`:""}</div></div></div>`;
 }
 const STALE=30*DAY;
@@ -2255,12 +2268,12 @@ async function localAct(b,extra){
   const a=b.dataset.loc,repo=b.dataset.repo,t=b.innerHTML;if(a==="terminal"&&isPhone()){closeNav();if(rQ){rQ="";const q=$("#rq");if(q)q.value="";renderSide()}return newTerm("shell",b,repo)}
   b.disabled=true;if(a==="clone")b.style.opacity=.4;
   try{
-    if(a==="terminal"||a==="claude"){
-      askNotif();const k=a==="terminal"?"shell":CFG.agent;const r=await tpost("new",{repo,kind:k,...extra});tClaimNew.add(r.id);
-      if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind:k,created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false}];
+    if(a==="terminal"){
+      askNotif();const r=await tpost("new",{repo,kind:"shell",...extra});tClaimNew.add(r.id);
+      if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind:"shell",created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false}];
       if($("#iDlg").open)$("#iDlg").close();
-      if(a==="terminal"&&rQ){rQ="";const q=$("#rq");if(q)q.value="";renderSide()}
-      if(a==="terminal"){termSel[""]=r.id;go("@term");requestAnimationFrame(()=>tfocus(r.id))}else openTerm(repo,r.id);return}
+      if(rQ){rQ="";const q=$("#rq");if(q)q.value="";renderSide()}
+      termSel[""]=r.id;go("@term");requestAnimationFrame(()=>tfocus(r.id));return}
     const r=await fetch("/api/local/"+a,{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J({repo,...extra})}),d=await r.json();
     if(!r.ok)throw new Error(d.message||"error");
     if(a==="clone"){toast(d.message==="already cloned"?"Already cloned.":"Cloned into "+d.message);await loadGH(true)}
@@ -2341,7 +2354,11 @@ function loopSw(full,small){if(!CFG.loop)return "";const s=loopOf(full);
   return `<button class="loopsw${small?" s":""}" role="switch" aria-checked="${s.on}" data-loop="${esc(full)}" ${s.lock?"disabled":""} title="${esc(t)}" aria-label="Agent loop for ${esc(full)}">${small?"<i></i>":`<i></i>Agent loop<small>${s.on?(s.mode==="pr-only"?"PR only":"On"):"Off"}</small>`}</button>`}
 function loopToggle(full){const s=loopOf(full);if(!s||s.lock)return;loopModeSet(full,s.on?"off":(s.v.manual_merge?"pr-only":"auto-merge"))}
 let loopTab="activity";
+const tierCard=()=>`<div class="cfgcard"><div class="cfghead"><span class="cbadge">Fix</span><h4>Coding chain</h4><small>Auto tiers of “Assign to agent”, cheapest first</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">${si("plus")}Add fallback</button></div></div>`;
 function renderLoop(){
+  if(!CFG.loop){  // without the agent loop, only the tiers Auto uses
+    $("#main").innerHTML=`<div class="head"><h2>Auto policy</h2></div>${tierCard()}<div class="row"><button type="button" data-loop-save class="pri">Save tiers</button></div><p class="hint" id="loopCfgMsg" role="status"></p>`;
+    if(chainModels.agy.length||Object.keys(chainModels.opencode).length)chainPaint();else loadChain();return}
   prsLoad();loopLoad();
   const rp=repairTerms();
   const tabs=[["activity","Activity"],["projects","Projects"],["models","Models"],["repairs","Repairs"+(rp.length?` (${rp.length})`:"")]];
@@ -2370,7 +2387,7 @@ function renderLoop(){
     const lu=db.ui.loop||{};
     body=`<div id="loopModelsBox" class="lgridm">
       <div>
-        <div class="cfgcard"><div class="cfghead"><span class="cbadge">Fix</span><h4>Coding chain</h4><small>Diff 1-2 local, 3-4 frontier</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">${si("plus")}Add fallback</button></div></div>
+        ${tierCard()}
         <div class="cfgcard"><div class="cfghead"><span class="cbadge">Review</span><h4>PR review chains</h4><small>1st pass, 2nd pass escalation</small></div>
           <label style="margin:4px 0 2px;font-size:12px">1st pass (fast)</label><div id="loopR1Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r1" class="ghost">${si("plus")}Add 1st pass</button></div>
           <label style="margin:10px 0 2px;font-size:12px">2nd pass (deep)</label><div id="loopR2Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r2" class="ghost">${si("plus")}Add 2nd pass</button></div></div>
@@ -2467,7 +2484,7 @@ function card(i,repo,done,showRepo){
   return `<div class="kc ${done?"done":""}" draggable="true" data-kn="${i.n}" data-krepo="${esc(repo)}" data-kdone="${done?1:0}">
     <button class="kx" data-kdel title="Delete this issue" aria-label="Delete this issue">${si("x")}</button><div class="t" role="button" tabindex="0">${esc(i.title)}<small>#${i.n}</small></div>
     ${done?`<div class="mt">${showRepo?`<span class="tag">${esc(repo.split("/")[1])}</span>`:""}${byTag(i)}<span>${i.reason==="not_planned"?"abandoned":"done"} ${agoS(i.closed)}</span><button class="lnk" data-reopen="${i.n}" data-repo="${esc(repo)}">Reopen</button></div>`
-      :`<div class="mt">${stSel(i,repo)}${autSel(i,repo)}${prioTag(i)}${dueTag(i)}${agentsTag(i,repo)}${showRepo?`<span class="tag">${esc(repo.split("/")[1])}</span>`:""}${otherTags(i)}${byTag(i)}${i.comments?`<span title="Comments">${si("chat")}${i.comments}</span>`:""}</div>`}</div>`;
+      :`<div class="mt">${stSel(i,repo)}${autSel(i,repo)}${prioTag(i)}${dueTag(i)}${agentsTag(i,repo)}${runTag(i,repo)}${showRepo?`<span class="tag">${esc(repo.split("/")[1])}</span>`:""}${otherTags(i)}${byTag(i)}${i.comments?`<span title="Comments">${si("chat")}${i.comments}</span>`:""}</div>`}</div>`;
 }
 const BCAP=25;
 function board(issues,done,note,showRepo,doneLabel){
@@ -2537,7 +2554,9 @@ function openIssue(repo,i,preset){
   pkSet("iAut",AUT.map(([k,l])=>({v:k,l})),av);pkSet("iSt",STAT.map(([k,l])=>({v:k,l})),i?statOf(i):"");pkSet("iPrio",PRI.map(([k,l])=>({v:k,l})),i?prioOf(i):"");autHint();
   $("#iInfo").textContent=i?`${repo} #${i.n}, opened by ${i.author||"?"} ${ago(i.created)}`:"New issue";
   $("#iCloseBox").hidden=!i;$("#iLink").hidden=!i;if(i)$("#iLink").href=i.url;$("#iSave").textContent=i?"Save":"Create issue";$("#iSave").disabled=false;
-  $("#iClaude").hidden=!(i&&findRepo(repo)?.r.local&&i.author===owners().find(o=>o.me)?.login);
+  $("#iClaude").hidden=$("#iPickB").hidden=!(i&&findRepo(repo)?.r.local&&i.author===owners().find(o=>o.me)?.login);
+  $("#iClaude").innerHTML=si("spark")+"Assign to "+(CFG.loop||db.ui.loop.fix_chain?"agent":AGENTN[CFG.agent]||"agent");
+  $("#iPickBox").hidden=true;$("#iPickB").setAttribute("aria-expanded","false");iRunPaint();
   $("#iAgents").hidden=!canAgents(repo,i);$("#iAgentsForm").hidden=true;agentsSt();
   $("#iLblBox").hidden=$("#iCmtBox").hidden=!i;
   dlgLabels=i?i.labels.filter(l=>!OURS.includes(l.name)).map(l=>({...l})):[];dlgRepoLabels=[];$("#iLbls").innerHTML=lblHTML();
@@ -2563,7 +2582,43 @@ $("#iLbls").onkeydown=e=>{if(e.target.id!=="iLblIn"||e.key!=="Enter")return;e.pr
 $("#iCmtB").onclick=async()=>{const t=$("#iCmt").value.trim();if(!t||!editI)return;const {repo,n}=editI,b=$("#iCmtB");b.disabled=true;
   try{await ghPost("comment",{repo,n,body:t});$("#iCmt").value="";const i=findIssue(repo,n);if(i)i.comments++;await loadComments(repo,n);toast("Comment posted on GitHub.")}
   catch(e){toast("Comment not posted: "+e.message)}b.disabled=false};
-$("#iClaude").onclick=()=>{if(!editI)return;const b=$("#iClaude");b.dataset.loc="claude";b.dataset.repo=editI.repo;localAct(b,{n:editI.n})};
+// ---------- assign an issue: Auto, or a harness, model and effort ----------
+const AHARN={auto:"Auto",claude:"Claude",agy:"Antigravity",opencode:"opencode"};
+const assignText=a=>[AHARN[a.harness]||a.harness,a.model||"default model",a.effort&&a.effort+" effort"].filter(Boolean).join(", ");
+const runsOf=(repo,n)=>TS.filter(s=>s.repo===repo&&s.issue===n&&s.assign&&s.live!==false);
+const runLink=(s,text)=>`<a class="tag run" href="#terminals/${esc(s.id)}" title="Open the terminal of this agent">${esc(text)}</a>`;
+const runTag=(i,repo)=>runsOf(repo,i.n).map(s=>runLink(s,assignText(s.assign))).join("");
+const runSig=()=>TS.filter(s=>s.assign&&s.live!==false).map(s=>s.id).join();
+let runShown="";
+function iRunPaint(){const p=$("#iRun"),l=editI?runsOf(editI.repo,editI.n):[];p.hidden=!l.length;p.innerHTML=l.length?"Running: "+l.map(s=>runLink(s,assignText(s.assign))).join(" "):""}
+$("#iRun").onclick=e=>{if(e.target.closest("a"))$("#iDlg").close()};
+let aSel={harness:"auto",model:"",effort:""},aData=null;
+function assignPaint(){const h=aSel.harness,o=aData?.harnesses?.[h],auto=h==="auto",withNow=(l,v)=>v&&!l.includes(v)?[...l,v]:l,noModel=h==="opencode"&&!aSel.model;
+  pkSet("aHar",Object.entries(AHARN),h,{cb:v=>{aSel={harness:v,model:"",effort:""};assignPaint()}});
+  $("#aModBox").hidden=$("#aEffBox").hidden=auto;
+  if(!auto){
+    pkSet("aMod",[["","Default"],...withNow(o?.models||[],aSel.model).map(m=>[m,m])],aSel.model,{cb:v=>{aSel.model=v;if(h==="opencode"&&!v)aSel.effort="";assignPaint()}});
+    pkSet("aEff",[["","Default"],...withNow(o?.efforts||[],aSel.effort).map(x=>[x,x])],aSel.effort,{cb:v=>{aSel.effort=v},disabled:noModel})}
+  const a=aData?.auto;
+  $("#aHint").textContent=!auto?(noModel?"Choose a model to set the effort.":""):a?`Auto now: ${assignText(a)}${a.tiers>1?` (tier ${a.tier} of ${a.tiers}${a.signals.length?", "+a.signals.join(", "):""})`:""}.`:aData===false?"The Auto policy could not be read.":"Reading the Auto policy…"}
+$("#iPickB").onclick=async()=>{if(!editI)return;const {repo,n}=editI,box=$("#iPickBox");
+  box.hidden=!box.hidden;$("#iPickB").setAttribute("aria-expanded",String(!box.hidden));if(box.hidden)return;
+  aData=null;aSel={harness:"auto",model:"",effort:"",...db.ui.assign[repo]};assignPaint();
+  const d=await fetch(`/api/assign?repo=${encodeURIComponent(repo)}&n=${n}`).then(r=>r.ok?r.json():false).catch(()=>false);
+  if(editI?.repo!==repo||editI?.n!==n)return;
+  aData=d?.auto?d:false;assignPaint()};
+async function assignIssue(choice){if(!editI)return;const {repo,n}=editI,bs=[$("#iClaude"),$("#iPickB"),$("#aGo")];
+  askNotif();bs.forEach(b=>b.disabled=true);
+  try{const r=await tpost("new",{repo,n,kind:CFG.agent,assign:choice});tClaimNew.add(r.id);
+    if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind:r.kind||CFG.agent,issue:r.issue,assign:r.assign,created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false}];
+    if(r.assign)toast("Assigned: "+assignText(r.assign));
+    $("#iDlg").close();openTerm(repo,r.id)}
+  catch(e){toast(e.message)}
+  bs.forEach(b=>b.disabled=false)}
+$("#iPickB").innerHTML=si("chev");
+$("#iClaude").onclick=()=>assignIssue({harness:"auto"});
+$("#aGo").onclick=()=>{if(!editI)return;db.ui.assign[editI.repo]={...aSel};save();assignIssue({...aSel})};
+$("#aTiers").onclick=()=>{$("#iDlg").close();loopTab="models";go("@loop")};
 $("#iCancel").onclick=()=>$("#iDlg").close();
 $("#iForm").onsubmit=async e=>{e.preventDefault();const t=$("#iTitle").value.trim();if(!t)return;$("#iSave").disabled=true;
   const body=withDue($("#iBody").value,$("#iDue").value),a=$("#iAut").value,st=$("#iSt").value,pr=$("#iPrio").value;
@@ -4367,7 +4422,8 @@ function notifBtn(){
 const selOf=full=>{const l=repoTerms(full);if(!l.some(s=>s.id===termSel[full]))termSel[full]=l[l.length-1]?.id;return termSel[full]};
 function termBar(full){const l=repoTerms(full),sel=selOf(full),where=full?"in the project folder":"in ~/repos";
   const c=l.find(s=>s.id===sel),w=l.filter(s=>s.id!==sel&&s.state==="wait").length;
-  return `<button type="button" class="tcur" data-tlist aria-haspopup="dialog" aria-label="${c?esc(termName(c,repoTerms(c.repo)))+", ":""}${l.length} terminals open: show the list">${c?ricT(c.repo,"ri-t")+tdot(tstate(c),tWho(c))+`<b>${esc(termName(c,repoTerms(c.repo)))}</b>`+hostTag(c):"<b>Terminals</b>"}${si("chev")}${l.length>1?`<small class="${w?"wait":""}" title="${w?w+" waiting for you":l.length+" open"}">${w?w+" waiting":l.length}</small>`:""}</button><div class="ttabs">`+l.map(s=>{const n=esc(termName(s,repoTerms(s.repo)));return `<div class="tab ${s.id===sel?"on":""}" role="tab" tabindex="0" draggable="true" aria-selected="${s.id===sel}" data-tsel="${s.id}" title="${esc(tProj(s)+termText(s))}${s.host===RID?`. Runs on ${RL}`:""}. Drag to move it, double-click (or F2) to rename it. On the PC: tmux -L dashboard attach -t ${s.id}">${ricT(s.repo,"ri-t")}${tdot(tstate(s),tWho(s))}<span>${n}</span>${hostTag(s)}<button type="button" class="tx ${armKill===s.id?"sure":""}" data-tkill="${s.id}" aria-label="Close ${n}" title="Close this terminal: whatever runs in it will stop">${armKill===s.id?"Close?":si("x")}</button></div>`}).join("")+`</div>`
+  const spec=s=>s.assign&&s.live!==false?`<em class="tspec" title="${esc("Assigned: "+assignText(s.assign))}">${esc([s.assign.model.split("/").pop()||AHARN[s.assign.harness],s.assign.effort].filter(Boolean).join(" "))}</em>`:"";
+  return `<button type="button" class="tcur" data-tlist aria-haspopup="dialog" aria-label="${c?esc(termName(c,repoTerms(c.repo)))+", ":""}${l.length} terminals open: show the list">${c?ricT(c.repo,"ri-t")+tdot(tstate(c),tWho(c))+`<b>${esc(termName(c,repoTerms(c.repo)))}</b>`+spec(c)+hostTag(c):"<b>Terminals</b>"}${si("chev")}${l.length>1?`<small class="${w?"wait":""}" title="${w?w+" waiting for you":l.length+" open"}">${w?w+" waiting":l.length}</small>`:""}</button><div class="ttabs">`+l.map(s=>{const n=esc(termName(s,repoTerms(s.repo)));return `<div class="tab ${s.id===sel?"on":""}" role="tab" tabindex="0" draggable="true" aria-selected="${s.id===sel}" data-tsel="${s.id}" title="${esc(tProj(s)+termText(s))}${s.host===RID?`. Runs on ${RL}`:""}. Drag to move it, double-click (or F2) to rename it. On the PC: tmux -L dashboard attach -t ${s.id}">${ricT(s.repo,"ri-t")}${tdot(tstate(s),tWho(s))}<span>${n}</span>${spec(s)}${hostTag(s)}<button type="button" class="tx ${armKill===s.id?"sure":""}" data-tkill="${s.id}" aria-label="Close ${n}" title="Close this terminal: whatever runs in it will stop">${armKill===s.id?"Close?":si("x")}</button></div>`}).join("")+`</div>`
     +`<div class="tctl"><div class="tctlr"><span class="ph">${tviewSeg(sel)}</span><button type="button" class="tadd tnew" data-tmenu aria-haspopup="menu" aria-expanded="${!!$("#tmenu")}" aria-label="Open a new terminal ${where}" title="Open a new terminal ${where}">${si("plus")}${si("term")}</button>`
     +`${c&&chatOn(c.id)?`<button type="button" class="tadd tcside ghost" data-cside="${c.id}" aria-controls="cside-${c.id}" aria-expanded="${chatSideOpen()}" aria-label="Chat info and shared media" title="Chat info and shared media">${si("cols")}</button>`:""}${notifBtn()}${talkBarBtn()}</div></div>`}
 function termView(r){
@@ -4397,8 +4453,10 @@ const termTabLabel=full=>`${ricT(full,"ri-t")}${tdot(repoState(full))}${repoStat
 const viewKey=()=>cur==="@term"&&termOK?"":cur.startsWith("r:")&&repoTab[cur.slice(2)]==="term"&&termOK!==false?cur.slice(2):null;
 const termTab=()=>viewKey()!==null;
 function paintTerm(force){if(!ready)return;renderSide();updateTitle();if($("#tSheet").open)shPaint();
+  if($("#iDlg").open)iRunPaint();
   if(tHold())return;
   const k=viewKey();
+  if(runSig()!==runShown){runShown=runSig();if(k===null){if(busy())stale=true;else render();return}}  // the tags of the issue lists
   if(force||(k!==null&&(!$("#tbar")||!!repoTerms(k).length!==!!$(".tscreens")))){if(busy())stale=true;else render();return}
   if(k!==null&&$("#tbar")){const f=document.activeElement?.closest?.("#tbar [data-tsel]")?.dataset.tsel;
     setHTML($("#tbar"),termBar(k));tbandPaint(k);
@@ -4867,7 +4925,7 @@ $("#main").onclick=e=>{
   if(b?.dataset.ltab){syncRows();loopTab=b.dataset.ltab;return renderLoop()}
   if(b?.dataset.chainAdd!==undefined){syncRows();const g=b.dataset.chainAdd||"repair",list=g==="repair"?chainRows:loopChains[g];
     const fams=agyFamilies(),m=fams.includes("gemini-4-carbon")?"gemini-4-carbon":(fams[0]||"");
-    list.push(g==="fix"&&!list.length?{h:"local",p:"",m:"local-model",t:""}:{h:"opencode",p:"opencode-go",m:(chainModels.opencode?.["opencode-go"]||[])[0]||m,t:""});
+    list.push(g==="fix"&&!CFG.loop?{h:"claude",p:"",m:"sonnet",t:""}:g==="fix"&&!list.length?{h:"local",p:"",m:"local-model",t:""}:{h:"opencode",p:"opencode-go",m:(chainModels.opencode?.["opencode-go"]||[])[0]||m,t:""});
     chainPaint();return}
   if(b?.dataset.chainSave!==undefined){saveChain();return}
   if(b?.dataset.loopSave!==undefined){saveLoopCfg();return}
@@ -4960,27 +5018,30 @@ let chainWritable=true, chainRows=[], chainModels={agy:[],opencode:{}}, setTab="
 let loopChains={fix:[],r1:[],r2:[]};
 const chainOrd=i=>["1st","2nd","3rd","4th","5th"][i]||(i+1)+"th";
 const CHAIN_HARNESSES=[["agy","Antigravity"],["opencode","OpenCode"]];
-const LOOP_HARNESSES=[["local","Local LLM"],["agy","Antigravity"],["opencode","OpenCode"]];
+const TIER_HARNESSES=[["claude","Claude"],...CHAIN_HARNESSES];  // the coding chain, also Auto's tiers
+const LOOP_HARNESSES=[["local","Local LLM"],...TIER_HARNESSES];
 const CHAIN_PROVIDERS=[["opencode-go","OpenCode Go"],["openrouter","OpenRouter"]];
 const CHAIN_THINKING=[["","Default"],["none","None"],["low","Low"],["medium","Medium"],["high","High"],["xhigh","XHigh"],["max","Max"]];
-function dotClass(r){if(r.h==="local")return "h-local";if(r.h==="agy")return "h-agy";return r.p==="openrouter"?"h-openrouter":"h-opencode-go"}
+function dotClass(r){if(r.h==="claude")return "h-claude";if(r.h==="local")return "h-local";if(r.h==="agy")return "h-agy";return r.p==="openrouter"?"h-openrouter":"h-opencode-go"}
 function suffixThinking(m){const x=/(?:-(low|medium|high|xhigh))$/.exec(m||"");return x?x[1]:""}
 function baseModel(m){return (m||"").replace(/-(low|medium|high|xhigh)$/,"")}
 function agyFamilies(){const out=[];for(const id of chainModels.agy||[]){const f=baseModel(id);if(!out.includes(f))out.push(f)}return out}
-function modelsFor(r){if(r.h==="local")return["local-model"];return r.h==="agy"?agyFamilies():(chainModels.opencode||{})[r.p]||[]}
+function modelsFor(r){if(r.h==="claude")return["opus","sonnet","haiku"];if(r.h==="local")return["local-model"];return r.h==="agy"?agyFamilies():(chainModels.opencode||{})[r.p]||[]}
 function parseEntry(e){e=(e||"").trim();
+  if(e==="claude"||e.startsWith("claude:")){const [,m="",t=""]=e.split(":");return{h:"claude",p:"",m,t}}
   if(e==="local"||e.startsWith("local:")){return{h:"local",p:"",m:e.slice(6)||"local-model",t:""}}
   if(e==="agy"||e.startsWith("agy:")){const rest=e.slice(4),i=rest.indexOf(":"),raw=i>=0?rest.slice(0,i):rest,t=i>=0?rest.slice(i+1):"";return{h:"agy",p:"",m:baseModel(raw),t:t||suffixThinking(raw)}}
   let body=e.startsWith("opencode:")?e.slice(9):e,t="";const h=body.indexOf("#");if(h>=0){t=body.slice(h+1);body=body.slice(0,h)}
   const i=body.indexOf("/");return i>0?{h:"opencode",p:body.slice(0,i),m:body.slice(i+1),t}:{h:"opencode",p:"opencode-go",m:body,t}}
 function entryStr(r){if(r.h==="local")return "local:"+(r.m||"local-model");
+  if(r.h==="claude"){const t=r.t&&r.t!=="none"?":"+r.t:"";return "claude"+(r.m||t?":"+r.m:"")+t}
   if(r.h==="agy"){const t=r.t||"none",full=chainModels.agy||[];
     if(t!=="none"&&full.includes(r.m+"-"+t))return "agy:"+r.m+"-"+t;
     const vars=full.filter(x=>x===r.m||x.startsWith(r.m+"-")),pick=vars.find(x=>x.endsWith("-medium"))||vars[0]||r.m;
     return "agy:"+pick+":"+t}
   return r.m?r.p+"/"+r.m+(r.t?"#"+r.t:""):""}
 function renderChainList(boxId,rows,group,allowLocal,writable,emptyText){const box=$("#"+boxId);if(!box)return;
-  const H=allowLocal?LOOP_HARNESSES:CHAIN_HARNESSES;
+  const H=allowLocal?(CFG.loop?LOOP_HARNESSES:TIER_HARNESSES):CHAIN_HARNESSES;
   const list=()=>group==="repair"?chainRows:loopChains[group];
   box.innerHTML=rows.length?rows.map((r,i)=>{const ms=modelsFor(r),knownP=CHAIN_PROVIDERS.some(([k])=>k===r.p),knownT=CHAIN_THINKING.some(([k])=>k===r.t),isLoc=r.h==="local";
     const hOpts=H.map(([k,l])=>({v:k,l}));if(!H.some(([k])=>k===r.h))hOpts.push({v:r.h,l:r.h});
@@ -5018,7 +5079,7 @@ function saveLoopCfg(){syncRows();const l=db.ui.loop;
   const cap=$("#loopCap"),ext=$("#loopExt");
   if(cap)l.frontier_daily_limit=Math.max(0,parseInt(cap.value||"5",10)||0);
   if(ext)l.external_pr_review=ext.value||"private";
-  save();const m=$("#loopCfgMsg");if(m)m.textContent="Saved. Active on next loop pass.";loopLoad(true)}
+  save();const m=$("#loopCfgMsg");if(m)m.textContent=CFG.loop?"Saved. Active on next loop pass.":"Saved.";loopLoad(true)}
 function ricOptions(full){
   const r=findRepo(full)?.r,meta=r?.icon||{};
   const auto=ricResolve(full,r);

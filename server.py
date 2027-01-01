@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import config  # first: loads the settings file
-import api_budget, caldav, agy_usage, claude_usage, codex_usage, grok_usage, opencode_usage, subscriptions, github, agents, routines_cal, repo_icons, term, preview, push
+import api_budget, caldav, agy_usage, claude_usage, codex_usage, grok_usage, opencode_usage, subscriptions, github, agents, routines_cal, repo_icons, term, preview, push, assign
 try:
     import stt
 except ImportError:
@@ -519,6 +519,45 @@ def loop_state(fresh=False):
 NAME = os.environ.get("DASH_NAME") or "agentdesk"  # shown in the sidebar, the tab title and the installed app
 
 
+def default_agent():
+    return os.environ.get("DASH_AGENT") or "claude-ask"
+
+
+def auto_assign(repo, n):
+    """(Auto's pick for this issue, the failures it read). The tiers are the loop's coding chain: the one saved in the
+    page, else the one the loop reports. A source that cannot be read gives no signal."""
+    with LOCK:
+        chain = ((read_db().get("ui") or {}).get("loop") or {}).get("fix_chain") or ""
+    loop = {}
+    if LOOP_CMD:
+        try:
+            loop = loop_state().get("loop") or {}
+        except (github.GitHubError, OSError, KeyError, ValueError, subprocess.SubprocessError):
+            pass
+    try:
+        prs = GH.agent_prs()["prs"]
+    except (github.GitHubError, OSError, KeyError, ValueError):
+        prs = []
+    found = assign.signals(repo, n, prs, loop.get("blocked"))
+    return assign.auto(f"{repo}#{n}", chain or loop.get("fix_chain"), default_agent(), found), found
+
+
+def assign_cmd(t, folder, pick, unattended):
+    """Command opening the picked harness on issue t."""
+    if pick["harness"] == "opencode":
+        exe = shutil.which("opencode") or os.path.expanduser("~/.local/bin/opencode")
+        return assign.opencode_cmd(exe, claude_prompt(t), pick)
+    cmd = agy_cmd(t, folder, unattended) if pick["harness"] == "agy" else claude_cmd(t, unattended)
+    return assign.with_choice(cmd, pick)
+
+
+def assign_options():
+    """Models and efforts the picker offers for each harness."""
+    agy, opencode = agent_chain_models()
+    models = {"claude": assign.CLAUDE_MODELS, "agy": agy, "opencode": [f"{p}/{m}" for p, ms in opencode.items() for m in ms]}
+    return {h: {"label": label, "models": models[h], "efforts": assign.EFFORTS[h]} for h, label in assign.HARNESSES.items()}
+
+
 def manifest():
     m = json.loads(readf(os.path.join(DIR, "manifest.webmanifest")))
     m["name"] = m["short_name"] = NAME
@@ -529,7 +568,7 @@ def page():
     """index.html with the instance settings injected."""
     html = readf(os.environ.get("DASH_HTML") or os.path.join(DIR, "index.html"))
     cfg = {"labels": config.LABELS, "due": config.DUE_LABEL, "bypass": config.flag("DASH_BYPASS"),
-           "agent": os.environ.get("DASH_AGENT") or "claude-ask", "remote": term.remote_config(), "hub": os.environ.get("DASH_HUB_ORIGIN", ""), "hubOpen": os.environ.get("DASH_HUB_OPEN", ""),
+           "agent": default_agent(), "remote": term.remote_config(), "hub": os.environ.get("DASH_HUB_ORIGIN", ""), "hubOpen": os.environ.get("DASH_HUB_OPEN", ""),
            "loop": bool(LOOP_CMD), "check": CHECK_MARKER, "feed": caldav.FEED_CAL if caldav.FEED_CMD else "", "usage": config.flag("DASH_USAGE"),
            "aliases": dict(p.split("=", 1) for p in os.environ.get("DASH_HASH_ALIASES", "").split(",") if "=" in p)}
     name = NAME.replace("<", "").replace('"', "").replace("\\", "").encode()
@@ -978,6 +1017,17 @@ class Handler(BaseHTTPRequestHandler):
         if a == "new":
             full, kind = str(d.get("repo", "")), d.get("kind")
             host = str(d.get("host") or "")
+            wanted = d.get("assign")  # an issue assigned with a harness, model and effort, or "auto": gives the kind
+            pick = found = None
+            if wanted is not None:
+                if not isinstance(wanted, dict) or type(d.get("n")) is not int or d.get("ev") is not None or host:
+                    return self._msg(400, "invalid request")
+                if wanted.get("harness") != "auto":
+                    try:
+                        pick = assign.manual(wanted)
+                    except ValueError as e:
+                        return self._msg(400, str(e))
+                kind = assign.kind(pick["harness"], default_agent()) if pick else "shell"  # Auto: known below
             if kind not in term.KINDS or host not in ("", *term.GHOSTS):
                 return self._msg(400, "invalid request")
             if host == term.REMOTE_ID:
@@ -1023,16 +1073,25 @@ class Handler(BaseHTTPRequestHandler):
                     cmd = ["env", "CLAUDE_ROUTE=auto", CLAUDE, *skip, ev_prompt]
             elif d.get("n") is not None:
                 i = next((i for o in GH.tree()["owners"] for r in o["repos"] if r["full"] == full for i in r["issues"] if i["n"] == d["n"]), None)
-                if kind not in agents_kinds or not i:
+                if not i or wanted is None and kind not in agents_kinds:
                     return self._msg(404, "issue not found in the last read")
                 t_info = {"repo": full, "n": i["n"], "title": i["title"]}
-                cmd = agy_cmd(t_info, p, unattended) if kind in ("agy", "agy-auto") else claude_cmd(t_info, unattended)
+                if wanted is None:
+                    cmd = agy_cmd(t_info, p, unattended) if kind in ("agy", "agy-auto") else claude_cmd(t_info, unattended)
+                else:
+                    if pick is None:
+                        pick, found = auto_assign(full, i["n"])
+                        kind = assign.kind(pick["harness"], default_agent())
+                    cmd = assign_cmd(t_info, p, pick, kind in ("claude", "agy-auto"))
+            meta = {"issue": d["n"], "spec": "|".join(pick[k] for k in ("harness", "model", "effort"))} if pick else None
             try:
-                tid = term.create(full, p, kind, desktop_env(), cmd, host=host)
+                tid = term.create(full, p, kind, desktop_env(), cmd, host=host, **({"meta": meta} if meta else {}))
             except (RuntimeError, OSError, subprocess.SubprocessError) as e:
                 return self._msg(502, f"could not open the terminal: {e}")
+            if found is not None:
+                assign.record(f"{full}#{d['n']}", pick, found)
             term.WATCH.poke()
-            return self._send(200, json.dumps({"id": tid}).encode())
+            return self._send(200, json.dumps({"id": tid, **({"kind": kind, "issue": d["n"], "assign": {k: pick[k] for k in ("harness", "model", "effort")}} if pick else {})}).encode())
         if a == "order":
             ids = d.get("ids")
             if not isinstance(ids, list) or len(ids) > 500:
@@ -1185,6 +1244,11 @@ class Handler(BaseHTTPRequestHandler):
             agy_models, oc_models = agent_chain_models()
             return self._send(200, json.dumps({"chain": value, "writable": target != "/dev/null" and os.path.isfile(target) and os.access(target, os.W_OK),
                                                "agyModels": agy_models, "opencodeModels": oc_models}).encode())
+        if path == "/api/assign":
+            repo, n = q.get("repo", [""])[0], q.get("n", [""])[0]
+            if not github.REPO.match(repo) or not n.isdigit():
+                return self._send(400, b"{}")
+            return self._gh(lambda: {"auto": auto_assign(repo, int(n))[0], "harnesses": assign_options()})
         if path == "/api/loop":
             return self._gh(lambda: loop_state(fresh=q.get("fresh") == ["1"]))
         if path == "/api/gh/agent-prs":

@@ -464,15 +464,32 @@ def reorder(ids):
 
 
 def _list():
-    r = tmux("list-sessions", "-F", "#{session_name}\t#{@repo}\t#{@kind}\t#{session_created}\t#{@made}\t#{pane_pid}\t#{@host}\t#{@show}")
+    r = tmux("list-sessions", "-F", "#{session_name}\t#{@repo}\t#{@kind}\t#{session_created}\t#{@made}\t#{pane_pid}\t#{@host}\t#{@show}\t#{@issue}\t#{@spec}")
     out = []
     for line in r.stdout.splitlines() if r.returncode == 0 else []:
-        tid, repo, kind, created, made, pid, host, show = (line.split("\t") + [""] * 8)[:8]
+        tid, repo, kind, created, made, pid, host, show, issue, spec = (line.split("\t") + [""] * 10)[:10]
         if TID.match(tid):
             out.append({"id": tid, "repo": repo, "kind": kind if kind in KINDS else "shell",
                         "pid": pid, "host": host if host in GHOSTS else "", **({"show": True} if show == "1" else {}),
+                        **(_assigned(issue, spec)),
                         "created": int(made) / 1e9 if made.isdigit() else int(created or 0)})
     return out
+
+
+def _assigned(issue, spec):
+    """{"issue", "assign": harness, model, effort} of a terminal opened for an issue, else {}."""
+    if not issue.isdigit() or not spec:
+        return {}
+    harness, model, effort = (spec.split("|") + ["", ""])[:3]
+    return {"issue": int(issue), "assign": {"harness": harness, "model": model, "effort": effort}}
+
+
+def _meta(t):
+    """The create() meta of a terminal of open.json, or None."""
+    a = t.get("assign")
+    if not isinstance(a, dict) or type(t.get("issue")) is not int:
+        return None
+    return {"issue": t["issue"], "spec": "|".join(str(a.get(k) or "") for k in ("harness", "model", "effort"))}
 
 
 BG_HOLD = 600   # s: a turn ended with commands still running shows at once, but only notifies if nothing resumed by then
@@ -541,9 +558,10 @@ def scrub_env(env):
     return env
 
 
-def create(repo, d, kind, env, cmd=None, host=""):
+def create(repo, d, kind, env, cmd=None, host="", meta=None):
     """New tmux session in folder d. With systemd-run --scope the tmux server lives in its own unit and survives a
-    dashboard restart. host = remote id: the program runs there, the tmux session stays here."""
+    dashboard restart. host = remote id: the program runs there, the tmux session stays here. meta: {"issue", "spec"}
+    of an assigned issue ("harness|model|effort")."""
     if host and host not in GHOSTS:
         raise RuntimeError("unknown host: " + str(host))
     tid = "t" + secrets.token_hex(4)
@@ -572,6 +590,8 @@ def create(repo, d, kind, env, cmd=None, host=""):
         opts += [";", "set-option", "-t", tid, "@show", "1"]
     if host:
         opts += [";", "set-option", "-t", tid, "@host", host]
+    if meta:
+        opts += [";", "set-option", "-t", tid, "@issue", str(meta["issue"]), ";", "set-option", "-t", tid, "@spec", meta["spec"]]
     scope = [] if os.environ.get("DASH_SCOPE") == "0" or not shutil.which("systemd-run") else ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--"]
     r = subprocess.run([*scope,
                         "tmux", "-L", SOCK, "-f", CONF, "new-session", "-d", "-s", tid, "-c", d, "-x", str(CHAT_COLS), "-y", str(CHAT_ROWS),
@@ -623,7 +643,8 @@ def snapshot():
     paths = dict(line.split("\t", 1) for line in r.stdout.splitlines() if "\t" in line) if r.returncode == 0 else {}
     tb = tabs()
     terms = [{"id": s["id"], "repo": s["repo"], "kind": s["kind"], "dir": paths.get(s["id"], ""),
-              "name": tb["names"].get(s["id"], ""), "auto": is_auto(s["id"]), "host": s.get("host", "")}
+              "name": tb["names"].get(s["id"], ""), "auto": is_auto(s["id"]), "host": s.get("host", ""),
+              **{k: s[k] for k in ("issue", "assign") if k in s}}
              for s in _sorted(_list(), tb["order"])]
     with _SNAP:
         os.makedirs(STATE, exist_ok=True)
@@ -678,11 +699,16 @@ def restore(env, snap=None, force=False):
             ap = agy_file(conv, host) if conv else ""
             if conv and ap and (host != REMOTE_ID or remote_ok()) and os.path.isfile(ap):
                 cmd = PROGRAMS[kind].split() + ["--conversation", conv]
+        meta = _meta(t) if cmd else None  # a conversation that is not resumed no longer works on the issue
+        if meta and kind.startswith(("claude", "agy")):
+            a, at = t["assign"], cmd.index(PROGRAMS[kind].split()[0]) + 1
+            cmd[at:at] = [x for k in ("model", "effort") if a.get(k) for x in ("--" + k, a[k])]
+        extra = {"meta": meta} if meta else {}
         try:
             if host:
-                new = create(str(t.get("repo") or HOME_REPOS), d, kind, env, cmd, host=host)
+                new = create(str(t.get("repo") or HOME_REPOS), d, kind, env, cmd, host=host, **extra)
             else:
-                new = create(str(t.get("repo") or HOME_REPOS), d, kind, env, cmd)
+                new = create(str(t.get("repo") or HOME_REPOS), d, kind, env, cmd, **extra)
         except (RuntimeError, OSError, subprocess.SubprocessError):
             continue
         done.append((t["id"], new))

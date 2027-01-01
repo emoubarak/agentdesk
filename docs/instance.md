@@ -35,7 +35,8 @@ and adapt `dialog.py`.
 | `DASH_TMUX` | `agentdesk` | tmux server name (`tmux -L`) |
 | `DASH_LOCAL_TERMINALS` | off | allow terminals from loopback (without Tailscale) |
 | `DASH_BYPASS` | off | offer the variants that skip the agent's permission prompts |
-| `DASH_AGENT` | `claude-ask` | kind started by the one-click run buttons |
+| `DASH_AGENT` | `claude-ask` | kind started by the one-click run buttons; for an issue, what Auto opens when no tier is set, and whether assigned agents skip permission prompts (`claude`, `agy-auto`, `opencode-auto`; OpenCode always asks) |
+| `DASH_ASSIGN` | `$DASH_HOME/assign.json` | tier Auto reached on each issue, and the failures already counted |
 | `DASH_PROGRAMS` | | replace commands: `kind=command;kind=command` |
 | `DASH_SCOPE` | on if `systemd-run` exists | `0` keeps the tmux server in the service's own cgroup |
 | `DASH_SCRUB_PREFIXES`, `DASH_SCRUB_DIR` | | variables and PATH entries that must not reach a terminal |
@@ -64,6 +65,19 @@ and adapt `dialog.py`.
 
 `DASH_REMOTE_HOST` (ssh host), `DASH_REMOTE_ID` (stored with each terminal), `DASH_REMOTE_LABEL`,
 `DASH_REMOTE_VIEW` (this home as mounted there), `DASH_REMOTE_MOUNT` (its home as mounted here).
+
+## Auto policy
+
+"Assign to agent" on an issue uses Auto. Its tiers are the agent loop's coding chain (`ui.loop.fix_chain` in `data.json`,
+else the `fix_chain` that `DASH_LOOP_CMD` reports), edited on the Agent loop page, Models tab; without a loop, "Edit Auto
+tiers" in the picker opens the same editor alone. Entries, cheapest first, comma separated:
+`claude[:model[:effort]]`, `agy[:model[:effort]]`, `provider/model[#effort]` (OpenCode). `local:…` entries belong to the
+loop and are skipped here.
+
+A first assignment takes the first tier. Assigning the same issue again with Auto goes one tier up only after a new
+failure: CI red or changes requested on an open pull request of the agent (label `DASH_AGENT_LABEL`, `Fixes #n` in its
+body), or the issue listed as blocked or failed by the loop (which is how it reports too many failed attempts). An issue
+that already has such a failure starts on the second tier. What an agent says about the difficulty is never read.
 
 ## GitHub conventions
 
