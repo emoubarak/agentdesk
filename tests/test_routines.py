@@ -1,7 +1,8 @@
-import os, unittest
+import os, sys, unittest
 from unittest import mock
 
-import routines_cal
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import routines_cal  # noqa: E402
 
 
 class Aliases(unittest.TestCase):
