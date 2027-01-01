@@ -55,6 +55,18 @@ class ClaudeAnswered(unittest.TestCase):
         self.wait()
         self.assertEqual(self.refresh(ANSWERED), ("busy", False, "", False))
 
+    def test_state_without_agent_name(self):
+        """A hook of the owner's own may not write it: same rule, and the terminal stays Claude's."""
+        self.wait()
+        p = os.path.join(term.STATE, TID + ".json")
+        with open(p) as f:
+            d = json.load(f)
+        del d["agent"]
+        with open(p, "w") as f:
+            json.dump(d, f)
+        self.assertEqual(self.refresh(ANSWERED), ("busy", False, "", False))
+        self.assertEqual(term.read_state(TID)["agent"], "Claude")
+
     def test_answered_while_the_page_is_open(self):
         self.wait()
         self.assertEqual(self.refresh(PROMPT)[:2], ("wait", True))

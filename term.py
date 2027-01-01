@@ -1132,23 +1132,86 @@ def _box_shown(who, ansi):
 CHAT_COLS, CHAT_ROWS = 120, 48
 
 
+TALL_ROWS = 2000
+_TALL = set()  # terminals made taller than usual by _whole
+
+
+def _alone(tid):
+    """Nobody looks at this terminal: no page, no real terminal (tmux attach). Its size is free."""
+    with SIZES.lock:
+        if SIZES.conns.get(tid):
+            return False
+    return tmux("display-message", "-p", "-t", "=" + tid + ":", "#{session_attached}").stdout.strip() in ("", "0")
+
+
 def _roomy(tid):
     """No page shows this terminal: give it a screen large enough for a whole question, whatever the phone that showed
     it last. Its next viewer sets its own size again."""
-    with SIZES.lock:
-        if SIZES.conns.get(tid):
-            return
-    if tmux("display-message", "-p", "-t", "=" + tid + ":", "#{session_attached}").stdout.strip() not in ("", "0"):
-        return  # open in a real terminal (tmux attach)
+    if not _alone(tid):
+        _TALL.discard(tid)
+        return
     win = SIZES._win(tid)
     if win and (win[0] < 90 or win[1] < 40):
         SIZES._manual()
         SIZES._resize(tid, max(win[0], CHAT_COLS) if win[0] >= 90 else CHAT_COLS, CHAT_ROWS)
 
 
+def _whole(tid, who, ansi, d):
+    """A window longer than the screen (file to create, long diff): what is approved must be read whole, so the terminal
+    gets the height it lacks while nobody looks at it, and its usual one back afterwards. Returns (screen, window)."""
+    if not (d["cut"] if d else not _box_shown(who, ansi) and dialog.scrolled(ansi)):
+        if not d and tid in _TALL:
+            _TALL.discard(tid)
+            if _alone(tid):
+                SIZES._resize(tid, CHAT_COLS, CHAT_ROWS)
+        return ansi, d
+    lock = _ANSWER.setdefault(tid, threading.Lock())
+    if not _alone(tid) or not lock.acquire(blocking=False):
+        return ansi, d
+    try:
+        for _ in range(5):
+            win = SIZES._win(tid)
+            if not win or win[1] >= TALL_ROWS:
+                break
+            if d and d["grow"]:
+                press(tid, d["grow"])
+            SIZES._manual()
+            _TALL.add(tid)
+            SIZES._resize(tid, win[0], win[1] + d["cut"] + 4 if d and d["cut"] > 0 else win[1] * 3, TALL_ROWS)
+            old, last, end = ansi, None, time.time() + 1.5
+            while time.time() < end:  # redrawn: another screen, twice the same
+                time.sleep(0.12)
+                ansi = _styled(tid)
+                if ansi != old and ansi == last:
+                    break
+                last = ansi
+            d = dialog.read(who, ansi)
+            if not (d["cut"] if d else dialog.scrolled(ansi)):
+                break
+    finally:
+        lock.release()
+    return ansi, d
+
+
+def _secret(tty):
+    """The running command reads something it does not show: a password."""
+    try:
+        fd = os.open(tty, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+    except OSError:
+        return False
+    try:
+        f = termios.tcgetattr(fd)[3]
+        return bool(f & termios.ICANON) and not f & termios.ECHO
+    except termios.error:
+        return False
+    finally:
+        os.close(fd)
+
+
 def _shell(tid):
-    """What a terminal without agent shows. busy: a command runs in it; full: a program uses the whole screen."""
-    f = (tmux("display-message", "-p", "-t", "=" + tid + ":", "#{pane_pid}\t#{alternate_on}\t#{pane_current_command}").stdout.rstrip("\n").split("\t") + [""] * 3)[:3]
+    """What a terminal without agent shows. busy: a command runs in it; full: a program uses the whole screen; secret: it
+    asks for a password."""
+    f = (tmux("display-message", "-p", "-t", "=" + tid + ":", "#{pane_pid}\t#{alternate_on}\t#{pane_current_command}\t#{pane_tty}").stdout.rstrip("\n").split("\t") + [""] * 4)[:4]
     full = f[1] == "1"
     r = tmux("capture-pane", "-p", "-J", *([] if full else ["-S", "-300"]), "-t", "=" + tid + ":")
     busy = False
@@ -1158,7 +1221,8 @@ def _shell(tid):
             busy = fg not in (grp, "-1")
         except (OSError, IndexError):
             pass
-    return {"text": dialog.text(r.stdout)[-40000:] if r.returncode == 0 else "", "busy": busy, "full": full, "cmd": f[2] if busy else ""}
+    return {"text": dialog.text(r.stdout)[-40000:] if r.returncode == 0 else "", "busy": busy, "full": full, "cmd": f[2] if busy else "",
+            "secret": host_of(tid) != REMOTE_ID and _secret(f[3])}
 
 
 def chat_window(tid, screen=False):
@@ -1171,7 +1235,7 @@ def chat_window(tid, screen=False):
     if not who:
         return {"live": "", "dlg": None, "shell": _shell(tid)}
     ansi = _styled(tid)
-    d = dialog.read(who, ansi)
+    ansi, d = _whole(tid, who, ansi, dialog.read(who, ansi))
     out = {"live": who, "dlg": d}
     if d and d["file"]:
         d["plan"] = _plan(tid, d)
@@ -1197,7 +1261,7 @@ def _plan(tid, d):
     return ""
 
 
-_KEYS = re.compile(r"(?:Enter|Escape|Tab|BTab|Up|Down|Left|Right|Space|BSpace|PPage|NPage|Home|End|C-[a-z]|[a-z0-9])(?: [a-z])?")
+_KEYS = re.compile(r"(?:C-End|Enter|Escape|Tab|BTab|Up|Down|Left|Right|Space|BSpace|PPage|NPage|Home|End|C-[a-z]|[a-z0-9])(?: [a-z])?")
 _ANSWER = {}
 
 
@@ -1208,22 +1272,40 @@ def press(tid, key):
     return tmux("send-keys", "-t", "=" + tid + ":", *key.split()).returncode == 0
 
 
+def _face(d):
+    """What a window shows, its cursor and its boxes included."""
+    return d and (d["sig"], d["input"], [(o["label"], o["desc"], o["cur"], o["check"]) for o in d["options"]], d["foot"])
+
+
 def _settle(tid, who, before, wait=2.0):
-    """The window once it reacted: a different one, the same with another line or box, or none."""
-    face = lambda d: d and (d["sig"], d["input"], [(o["label"], o["cur"], o["check"]) for o in d["options"]], d["foot"])
-    old, end = face(before), time.time() + wait
+    """The window once it reacted: a different one, the same with another line or box, or none. Keys sent together may be
+    drawn one by one: two reads in a row must agree."""
+    old, end = _face(before), time.time() + wait
+    d = window(tid, who)
     while time.time() < end:
         time.sleep(0.12)
-        d = window(tid, who)
-        if face(d) != old:
-            time.sleep(0.15)
-            return window(tid, who)
-    return window(tid, who)
+        last, d = d, window(tid, who)
+        if _face(d) != old and _face(d) == _face(last):
+            return d
+    return d
+
+
+def _moved(was, now, i):
+    """Index of line i in a list that scrolled: the shift for which both screens agree best. None when two lines may be it
+    (sessions of the same name)."""
+    fit = []
+    for j in range(len(now)):
+        if now[j][0] == was[i][0]:
+            both = [(was[k + i - j], now[k]) for k in range(len(now)) if 0 <= k + i - j < len(was)]
+            fit.append((sum((a[0] == b[0]) * 2 + (a == b) for a, b in both), j))
+    fit.sort(reverse=True)
+    return fit[0][1] if fit and (len(fit) == 1 or fit[0][0] > fit[1][0]) else None
 
 
 def _point(tid, who, d, i):
     """Bring the cursor of the window onto option i; returns the window, or None if it does not get there."""
-    want = [o["label"] for o in d["options"]]
+    rows = lambda w: [(o["label"], o["desc"]) for o in w["options"]]
+    want = rows(d)
     for _ in range(12):
         cur = next((k for k, o in enumerate(d["options"]) if o["cur"]), None)
         if cur == i:
@@ -1232,14 +1314,17 @@ def _point(tid, who, d, i):
             return None
         k = ("Right" if i > cur else "Left") if d["across"] else ("Down" if i > cur else "Up")
         tmux("send-keys", "-t", "=" + tid + ":", *[k] * abs(i - cur))
-        n = _settle(tid, who, d, 1.0)
+        n, end = _settle(tid, who, d, 1.0), time.time() + 1.5
+        while n and rows(n) == want and not n["options"][i]["cur"] and time.time() < end:  # a slow screen has not followed yet
+            time.sleep(0.12)
+            n = window(tid, who)
         if not n or not n["options"]:
             return None
-        if [o["label"] for o in n["options"]] != want:  # the list scrolled: find the same line again
-            j = next((k for k, o in enumerate(n["options"]) if o["label"] == want[i]), None)
+        if rows(n) != want:  # the list scrolled: find the same line again
+            j = _moved(want, rows(n), i)
             if j is None and not (len(n["options"]) == len(want) and n["options"][i].get("free") or d["options"][i].get("free")):
                 return None
-            i, want = (i if j is None else j), [o["label"] for o in n["options"]]
+            i, want = (i if j is None else j), rows(n)
         d = n
     return None
 
@@ -1247,13 +1332,13 @@ def _point(tid, who, d, i):
 def answer(tid, sig="", pick=None, text=None, key=None, page=None, hold=False):
     """Answer the window open in the terminal from the Chat view. pick: option number (hold: only move onto it); text:
     words typed in its field, its "something else" line, or after a "no"; key: one key; page: 1 or -1, next or previous
-    lines of a long list. Returns {"dlg": window now open},
+    lines of a long list. sig: the window the page shows, "raw" for a screen it could not read. Returns {"dlg": window now open},
     with "stale" when it is no longer the one that was shown, "error" when nothing was sent."""
     lock = _ANSWER.setdefault(tid, threading.Lock())
     with lock:
         who = _live(tid)
         d = window(tid, who) if who else None
-        if sig and (not d or d["sig"] != sig):
+        if d if sig == "raw" else sig and (not d or d["sig"] != sig):
             return {"dlg": d, "stale": True}
         if key is not None:
             if not press(tid, key):
@@ -1276,7 +1361,8 @@ def answer(tid, sig="", pick=None, text=None, key=None, page=None, hold=False):
                 return {"dlg": at}
             o = next(o for o in at["options"] if o["cur"])
             press(tid, at["toggle"] if o["check"] is not None and not o.get("free") else "Enter")
-            return _answered(tid, who, at, _settle(tid, who, at))
+            n = _settle(tid, who, at)
+            return {"dlg": n, "error": "the agent did not react: try again"} if _face(n) == _face(at) else _answered(tid, who, at, n)
         if page is not None:
             n, cur = len(d["options"]), next((i for i, o in enumerate(d["options"]) if o["cur"]), 0)
             if page not in (1, -1) or not n:
@@ -1311,8 +1397,8 @@ def answer(tid, sig="", pick=None, text=None, key=None, page=None, hold=False):
                     return _answered(tid, who, d, window(tid, who))
                 time.sleep(0.25)
             return {"dlg": window(tid, who), "error": "refused, but your message was not sent: send it again"}
-        if d["filter"]:
-            press(tid, "C-u")  # replaces the previous search
+        if d["filter"] or who in ("claude", "opencode"):
+            press(tid, "C-u")  # replaces the previous search, or what the field already held
         _paste(tid, text)
         time.sleep(0.2)
         if not d["filter"]:
@@ -1325,8 +1411,8 @@ def _answered(tid, who, before, now):
     if before and not now and who in ("claude", "agy"):
         s = read_state(tid)
         if s.get("state") == "wait":
-            with _AGY_LOCKED:
-                _agy_write(tid, s, {**s, "state": "busy", "ask": False, "msg": "", "t": time.time()})
+            with _AGY_LOCKED:  # "t" unchanged: refused or cancelled, the turn stops and stopped_at must see it
+                _agy_write(tid, s, {**({"agent": "Claude"} if who == "claude" else {}), **s, "state": "busy", "ask": False, "msg": ""})
     return {"dlg": now}
 
 
@@ -1428,14 +1514,14 @@ def claude_sync(tid, s):
     """No Claude hook says that a prompt was answered (PostToolUse only comes when the tool ends): its input box, which
     a permission prompt or question replaces, is back at the bottom of the screen. Returns the state, "t" unchanged so
     a later interruption is still seen. Not checked for 3 s: the hook may run before the prompt is drawn."""
-    if s.get("state") != "wait" or s.get("agent") != "Claude" or time.time() - (s.get("t") or 0) <= 3:
+    if s.get("state") != "wait" or s.get("agent", "Claude") != "Claude" or time.time() - (s.get("t") or 0) <= 3:
         return s
     lines = _screen(tid).split("\n")
     rules = [i for i, l in enumerate(lines) if re.match(r"^─{10,}", l)]
     if len(rules) < 2 or not lines[rules[-2] + 1].startswith("❯"):
         return s
     with _AGY_LOCKED:
-        _agy_write(tid, s, {**s, "state": "busy", "ask": False, "msg": ""})
+        _agy_write(tid, s, {"agent": "Claude", **s, "state": "busy", "ask": False, "msg": ""})
         return read_state(tid)
 
 
@@ -3210,9 +3296,9 @@ class Sizes:
         for page, ws, _, _ in conns:
             ws.send(json.dumps({"win": win, "own": bool(page) and page == own}).encode(), 1)
 
-    def _resize(self, tid, cols, rows):
+    def _resize(self, tid, cols, rows, most=500):
         try:
-            tmux("resize-window", "-t", "=" + tid + ":", "-x", str(max(2, min(cols, 1000))), "-y", str(max(2, min(rows, 500))))
+            tmux("resize-window", "-t", "=" + tid + ":", "-x", str(max(2, min(cols, 1000))), "-y", str(max(2, min(rows, most))))
         except (OSError, subprocess.SubprocessError):
             pass
 

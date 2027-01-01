@@ -1125,6 +1125,52 @@ test("Chat: several choices, steps, menu with two outcomes, unreadable screen", 
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Chat: an answer being written never lands in the next question", async () => {
+  const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE()] });
+  const Q = (sig, t) => DLG({ sig, body: [{ code: false, text: t }], options: [OPT("Blue", { cur: true }), OPT("Type something", { free: true })] });
+  let n = 1; const show = dlg => { p.w.__chat = { session: "s1", items: [], next: ++n, live: "claude", dlg } };
+  show(Q("q1", "Color?")); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), box = c.querySelector(".cask"), ta = c.querySelector(".cin textarea"), f = () => box.querySelector("[data-cfree]");
+  f().focus(); f().value = "dark purple"; f().dispatchEvent(new p.w.Event("input", { bubbles: true }));
+  show(Q("q2", "Pages?")); await until(() => /Pages/.test(box.textContent));
+  assert.strictEqual(f().value, "", "answered elsewhere: the field of the next question is empty");
+  assert.strictEqual(ta.value, "dark purple", "what was written is kept in the message box");
+  assert.match(p.d.body.textContent, /in the message box/);
+  show(Q("q1", "Color?")); await until(() => /Color/.test(box.textContent));
+  assert.deepStrictEqual([f().value, ta.value], ["dark purple", ""], "the same question again: back in its field");
+  p.w.__answer = { dlg: null }; show(null);
+  box.querySelector('[data-cpick="0"]').click(); await p.settle(); await p.settle();
+  assert.strictEqual(ta.value, "", "another choice was made: nothing left behind");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: a permission that does not fit says so; keys for a raw screen do not answer a question", async () => {
+  const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE()] });
+  p.w.__chat = { session: "s1", items: [], next: 1, live: "claude", dlg: DLG({ title: "Permission", cut: 55, body: [{ code: true, text: "51 print(51)" }], options: [OPT("Yes", { cur: true }), OPT("No")] }) };
+  await p.settle(); await p.settle();
+  const box = p.d.querySelector(".tchat .cask");
+  assert.match(box.querySelector(".cas").firstElementChild.textContent, /^55 lines are not shown/, "first thing read, above the text");
+  p.w.__answer = { dlg: null };
+  for (let i = 2; i < 6; i++) { p.w.__chat = { session: "s1", items: [], next: i, live: "claude", dlg: null, raw: "screen", lost: true }; await new Promise(r => setTimeout(r, 1300)) }
+  box.querySelector('[data-ckey="NPage"]').click(); await p.settle();
+  assert.deepStrictEqual(answers(p).pop(), { id: "t00000001", sig: "raw", key: "NPage" });
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: a password asked by a command is hidden and never kept", async () => {
+  const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE({ kind: "shell", chat: "", live: false })] });
+  const sh = o => ({ session: "", items: [], next: null, live: "", dlg: null, shell: { text: "Password:", busy: true, full: false, cmd: "sudo", secret: true, ...o } });
+  p.w.__chat = sh(); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), ta = c.querySelector(".cin textarea");
+  assert.ok(c.classList.contains("secret"), "masked by the style sheet"); assert.match(ta.placeholder, /Password/);
+  ta.value = "hunter2"; ta.dispatchEvent(new p.w.Event("input"));
+  assert.ok(!JSON.stringify({ ...p.w.sessionStorage, ...p.w.localStorage }).includes("hunter2"), "not in the saved drafts");
+  p.w.__chat = sh({ text: "$", busy: false, cmd: "", secret: false });
+  await until(() => !c.classList.contains("secret"));
+  assert.strictEqual(ta.value, "", "not left in clear once the prompt is over");
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Chat: a terminal without agent shows its command line and runs what is typed", async () => {
   const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE({ kind: "shell", chat: "", live: false })] });
   p.w.__chat = { session: "", items: [], next: null, live: "", dlg: null, shell: { text: "~/repos $", busy: false, full: false, cmd: "" } };

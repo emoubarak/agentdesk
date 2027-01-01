@@ -1,6 +1,8 @@
 """Windows of the agents read from their real screens (tests/screens: tmux capture-pane -e), and answered from the Chat view."""
 import os
+import pty
 import sys
+import termios
 import unittest
 from unittest import mock
 
@@ -123,6 +125,36 @@ class Read(unittest.TestCase):
         self.assertIsNotNone(read("claude-resume"))
         self.assertIsNotNone(read("pi-resume"))
 
+    def test_window_longer_than_the_screen(self):
+        """Said, with its first line never taken for a title, and no list buttons for it."""
+        d = read("claude-long")
+        self.assertEqual((d["cut"], d["title"], d["more"], d["amend"]), (55, "Permission", False, True))
+        self.assertTrue(d["body"][0]["code"] and d["body"][0]["text"].startswith("51 print(51)"))
+        self.assertEqual(d["body"][1]["text"], "Do you want to create count.py?")
+        d = read("oc-long")
+        self.assertEqual((d["cut"], d["grow"]), (-1, "C-f"))
+        self.assertTrue(d["body"][1]["text"].startswith("1 + print(1)\n2 + print(2)"), "scroll bar removed")
+        self.assertEqual((read("oc-perm-edit")["cut"], read("claude-perm-write")["cut"]), (0, 0))
+        self.assertIsNone(read("claude-scrolled"))
+        self.assertTrue(dialog.scrolled(raw("claude-scrolled")))
+
+    def test_opencode_last_line(self):
+        """"Reject" under the cursor is a button; "Type your own answer" is a field, also among boxes ("enter done")."""
+        for name in ("oc-perm", "oc-perm2", "oc-perm-edit"):
+            self.assertFalse(any(o.get("free") for o in read(name)["options"]), name)
+        rej = raw("oc-perm").split("\n")
+        i = next(i for i, l in enumerate(rej) if "Allow once" in l)
+        here, other = "48;2;250;178;131", "48;2;32;32;32"
+        rej[i] = f"\x1b[{other}m  ┃   Allow once   Always allow  \x1b[{here}m Reject \x1b[{other}m        ⇆ select  enter confirm"
+        d = dialog.read("opencode", "\n".join(rej))
+        self.assertEqual((cur(d), d["input"], any(o.get("free") for o in d["options"])), ("Reject", False, False))
+        self.assertTrue(read("oc-multifree")["input"])
+
+    def test_sessions(self):
+        d = read("claude-sessions")
+        self.assertEqual(labels(d), ["Test de questions AskUserQuestion", "Commande touch et curl vers example.com"], "their folder is not a choice")
+        self.assertIn("Rename", [k["label"] for k in d["keys"]], "keys wrapped over two lines")
+
     def test_antigravity_state(self):
         """Its dialogs changed case ("navigate"): they are seen again, and never taken for the message box."""
         for name in ("agy-q1", "agy-q2b", "agy-perm", "agy-amend"):
@@ -138,9 +170,17 @@ class Fake:
     def __init__(self, options, multi=False, amend=False):
         self.o, self.multi, self.amend = options, multi, amend
         self.cur, self.typed, self.on, self.out, self.keys, self.field = 0, "", set(), None, [], False
-        self.drift = None
+        self.late = 0  # reads before a move shows
+        self.dead = False
 
     def screen(self, tid=""):
+        if self.late and self.keys:
+            self.late -= 1
+            return self.seen
+        self.seen = self.draw()
+        return self.seen
+
+    def draw(self):
         if self.out is not None:
             return "─" * 40 + "\n❯ \n" + "─" * 40
         rows = []
@@ -162,6 +202,8 @@ class Fake:
             return r
         for key in a[3:]:
             self.keys.append(key)
+            if self.dead and key == "Enter":
+                continue
             n = len(self.o) + (1 if self.multi else 0)
             if key in ("Up", "Down"):
                 self.cur = (self.cur + (1 if key == "Down" else -1)) % n
@@ -236,6 +278,30 @@ class Answer(unittest.TestCase):
         self.assertIn("choose an option", r["error"])
         self.assertEqual((f.keys, f.typed, f.out), ([], "", None))
 
+    def test_slow_screen(self):
+        """The cursor is confirmed on the chosen line before Enter, however late it is drawn."""
+        f = Fake(["Yes", "Yes, always", "No"])
+        f.late = 9
+        self.run_on(f, pick=2)
+        self.assertEqual((f.out, f.keys), (("pick", "No", ""), ["Down", "Down", "Enter"]))
+
+    def test_no_reaction_is_said(self):
+        f = Fake(["Yes", "No"])
+        f.dead = True
+        self.assertIn("did not react", self.run_on(f, pick=0)["error"])
+
+    def test_unreadable_screen_became_a_question(self):
+        """Keys meant for a raw screen do not answer the window that replaced it."""
+        f = Fake(["Yes", "No"])
+        r = self.run_on(f, sig="raw", key="Enter")
+        self.assertEqual((f.keys, r["stale"], labels(r["dlg"])), ([], True, ["Yes", "No"]))
+
+    def test_same_name_in_a_list_that_scrolled(self):
+        was = [("Fix", "1 day"), ("Login", "2 days"), ("Fix", "3 days"), ("Cart", "4 days")]
+        self.assertEqual(term._moved(was, [("Login", "2 days"), ("Fix", "3 days"), ("Cart", "4 days"), ("Fix", "9 days")], 2), 1)
+        self.assertEqual(term._moved(was, [("Cart", "4 days"), ("Fix", "9 days"), ("Fix", "10 days")], 3), 0)
+        self.assertIsNone(term._moved([("Fix", "")], [("Fix", ""), ("Fix", "")], 0), "two candidates: nothing chosen")
+
     def test_keys(self):
         f = Fake(["Yes", "No"])
         for bad in ("rm -rf", "Enter; ls", "C-", "F1", "", 3):
@@ -244,6 +310,57 @@ class Answer(unittest.TestCase):
         self.run_on(f, key="Escape")
         self.assertEqual(f.out, ("esc",))
         self.assertIn("error", self.run_on(Fake(["Yes", "No"]), pick=7))
+
+
+class Around(unittest.TestCase):
+    def test_refused_turn_can_be_seen_as_stopped(self):
+        """After an answer the state is busy with its old time (an interruption comes later than it), and stays Claude's."""
+        s = {"state": "wait", "t": 50.0, "ask": True, "msg": "x"}
+        with mock.patch.object(term, "read_state", return_value=s), mock.patch.object(term, "_agy_write") as w:
+            self.assertEqual(term._answered("t0000000a", "claude", {"sig": "a"}, None), {"dlg": None})
+        self.assertEqual(w.call_args[0][2], {"state": "busy", "t": 50.0, "ask": False, "msg": "", "agent": "Claude"})
+
+    def whole(self, screens, alone=True, size=(120, 48)):
+        """Runs _whole on a terminal whose screen depends on its height: {minimum rows: screen}."""
+        win, keys = list(size), []
+        shown = lambda tid="": raw(screens[max(h for h in screens if h <= win[1])])
+        fake = mock.Mock(_win=lambda tid: list(win), _resize=lambda tid, c, r, most=500: win.__setitem__(slice(None), [c, min(r, most)]))
+        with mock.patch.object(term, "SIZES", fake), mock.patch.object(term, "_alone", return_value=alone), mock.patch.object(term, "_styled", shown), \
+                mock.patch.object(term, "press", lambda tid, k: keys.append(k)), mock.patch.object(term.time, "sleep"):
+            who = "opencode" if any(n.startswith("oc") for n in screens.values()) else "claude"
+            _, d = term._whole("t0000000b", who, shown(), dialog.read(who, shown()))
+            tall = list(win)
+            term._whole("t0000000b", who, "", None)
+        return d, tall, win, keys
+
+    def test_window_gets_the_height_it_lacks(self):
+        d, tall, after, _ = self.whole({0: "claude-long", 107: "claude-perm-write"})
+        self.assertEqual((d["cut"], tall, after), (0, [120, 107], [120, 48]), "and the terminal its usual one afterwards")
+        d, tall, _, keys = self.whole({0: "oc-long", 400: "oc-perm-edit"})
+        self.assertEqual((d["cut"], tall, keys), (0, [120, 432], ["C-f", "C-f"]))
+        d, _, _, _ = self.whole({0: "claude-scrolled", 100: "claude-perm-write"})
+        self.assertEqual(d["title"], "Create file")
+
+    def test_size_of_a_terminal_someone_looks_at_is_left_alone(self):
+        d, tall, after, keys = self.whole({0: "claude-long"}, alone=False)
+        self.assertEqual((d["cut"], tall, after, keys), (55, [120, 48], [120, 48], []))
+
+    def test_password_prompt(self):
+        a, b = pty.openpty()
+        try:
+            tty = os.ttyname(b)
+            self.assertFalse(term._secret(tty))
+            m = termios.tcgetattr(b)
+            m[3] &= ~termios.ECHO
+            termios.tcsetattr(b, termios.TCSANOW, m)
+            self.assertTrue(term._secret(tty), "sudo, ssh, getpass: no echo")
+            m[3] &= ~termios.ICANON
+            termios.tcsetattr(b, termios.TCSANOW, m)
+            self.assertFalse(term._secret(tty), "an editor or a shell prompt draws what is typed itself")
+            self.assertFalse(term._secret("/dev/nonexistent"))
+        finally:
+            os.close(a)
+            os.close(b)
 
 
 if __name__ == "__main__":

@@ -886,6 +886,8 @@ body.side-off main.tmall{padding:0}
 .cask .cah b{flex:1;min-width:0;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cask .cah small{flex:none;font-size:12px;color:var(--th-mut);font-variant-numeric:tabular-nums}
 .cask .cah button{flex:none;min-height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--th-mut);font-size:12.5px;font-weight:500}
+.cask .cacut{color:var(--th-warn);font-weight:500}
+.tchat.secret .cin textarea{-webkit-text-security:disc}
 .cask .cat{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 8px;flex:none}
 .cask .cat span{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:3px 10px;border-radius:99px;background:var(--th-tint);color:var(--th-mut);font-size:12px;font-weight:500}
 .cask .cat span.on{background:var(--th-surf2);color:var(--th-fg)}
@@ -3251,7 +3253,7 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
   const ro=new ResizeObserver(()=>{if(c.stick)c.list.scrollTop=c.list.scrollHeight;syncDown();el.style.setProperty("--cinh",el.querySelector(".cbot").offsetHeight+"px")});
   ro.observe(c.list);ro.observe(c.msgs);ro.observe(el.querySelector(".cbot"));
   const fit=()=>{const l=c.list,st=l.scrollTop;c.ta.style.height="auto";c.ta.style.height=Math.min(c.ta.scrollHeight,innerHeight*.4)+"px";l.scrollTop=c.stick?l.scrollHeight:st;chatBtn(c)};
-  c.ta.addEventListener("input",()=>{c.forCmd=!!c.shell;tDraft["c:"+id]=c.ta.value;saveDraft();fit();cpopUpdate(c)});
+  c.ta.addEventListener("input",()=>{c.forCmd=!!c.shell;if(c.secret)c.secT=!!c.ta.value;tDraft["c:"+id]=c.secret?"":c.ta.value;saveDraft();fit();cpopUpdate(c)});
   if(tDraft["c:"+id]){c.ta.value=tDraft["c:"+id];requestAnimationFrame(fit)}
   {const fi=el.querySelector("input[type=file]"),all=l=>[...(l||[])];
     c.ta.addEventListener("paste",e=>{const f=all(e.clipboardData?.files);if(f.length){if(!e.clipboardData.getData("text/plain"))e.preventDefault();f.forEach(x=>cimgAdd(c,x))}});
@@ -3882,8 +3884,9 @@ function chatState(c){const s=TS.find(x=>x.id===c.id),st=c.el.querySelector(".cs
   {const l=c.el.querySelector(".claunch"),h=c.shell?.busy?"":launchHtml(s,sh);if(l._h!==h)l.innerHTML=l._h=h}
   chatTyping(c);
   c.el.classList.toggle("shell",sh);
+  {const sec=!!c.shell?.secret;if(sec!==!!c.secret){c.secret=sec;c.el.classList.toggle("secret",sec);if(!sec&&c.secT){c.ta.value="";c.secT=false;c.ta.dispatchEvent(new Event("input"))}}}
   c.ta.disabled=ask&&!(KB.on&&document.activeElement===c.ta);
-  c.ta.placeholder=sh?(c.shell.busy?"Write to "+(c.shell.cmd||"the running command"):"Type a command"):isPhone()?"Message "+who:"Write to "+who+"… ( / for commands)";
+  c.ta.placeholder=sh?(c.secret?"Password (hidden, never kept)":c.shell.busy?"Write to "+(c.shell.cmd||"the running command"):"Type a command"):isPhone()?"Message "+who:"Write to "+who+"… ( / for commands)";
   c.btn.disabled=ask;chatBtn(c);chatSidePaint(c);if(c.stick)c.list.scrollTop=c.list.scrollHeight;else if(!c.list.scrollTop&&c.top)c.list.scrollTop=c.top}
 // ---------- what the agent's terminal shows besides the conversation: open window, command line ----------
 const AKEYS=[["Esc","Escape"],["↑","Up","Up"],["↓","Down","Down"],["←","Left","Left"],["→","Right","Right"],["Space","Space"],["Tab","Tab"],["Enter","Enter"]];
@@ -3892,7 +3895,7 @@ const askNo=o=>/^(?:no\b|reject\b|deny\b)/i.test(o.label);
 const askScreen=c=>!!c.scr||!c.dlg||!c.dlg.options.length&&!c.dlg.input&&!c.dlg.go;
 function askHtml(c,who){const d=c.dlg,scr=askScreen(c);
   const head=`<div class="cah">${tdot("wait",who)}<b>${esc(d?.title||(d&&!scr?who+" asks":who+" shows this screen"))}</b>${d?.step?`<small>${esc(d.step)}</small>`:""}${d&&(d.options.length||d.input||d.go)?`<button type="button" data-cscr aria-pressed="${!!c.scr}">${c.scr?"Hide screen":"Show screen"}</button>`:""}</div>`;
-  if(scr)return head+`<div class="cas"><pre class="csc" tabindex="0" aria-label="Terminal screen"></pre></div>`+akeysHtml();
+  if(scr)return head+`<div class="cas"><pre class="csc" tabindex="0" aria-label="Terminal screen"></pre></div>`+akeysHtml([["PgUp","PPage","Page up"],["PgDn","NPage","Page down"]]);
   const o=d.options,free=o.findIndex(x=>x.free),say=free>=0||d.input,instead=!say&&(d.amend||d.across)&&o.some(askNo);
   const field=(ph,top)=>`<div class="caf${top?" top":""}"><textarea rows="1" data-cfree enterkeyhint="send" aria-label="${ph}" placeholder="${ph}"></textarea><span class="cmicslot"></span><button type="button" class="csend" data-cfs aria-label="Send this answer">${si("send")}</button></div>`;
   const last=d.body.map((b,i)=>b.code?-1:i).reduce((a,b)=>Math.max(a,b),-1),menu=d.hold||d.adjust;
@@ -3905,15 +3908,17 @@ function askHtml(c,who){const d=c.dlg,scr=askScreen(c);
     +(d.go?d.go.pick!==undefined?`<button type="button" class="pri" data-cpick="${d.go.pick}">${esc(d.go.label)}</button>`:btn(d.go.k,d.go.label,"pri"):"");
   const plan=d.plan&&d.body.some(b=>b.code)?d.body.findIndex(b=>b.code):-1;
   return head+(d.tabs.length>1?`<div class="cat">${d.turn?'<button type="button" data-ckey="Left" aria-label="Previous tab">←</button>':""}${d.tabs.map(t=>`<span class="${t.on?"on":""}"${t.on?' aria-current="step"':""}>${esc(t.label)}${t.done?si("check"):""}</span>`).join("")}${d.turn?'<button type="button" data-ckey="Right" aria-label="Next tab">→</button>':""}</div>`:"")
-    +`<div class="cas">${d.body.map((b,i)=>i===plan?`<div class="cm a">${chatMd(d.plan,[],c.id)}</div>`:b.code?`<pre>${esc(b.text)}</pre>`:`<p${i===last&&(o.length||d.input)&&(!menu||/\?$/.test(b.text))?' class="q"':""}>${esc(b.text)}</p>`).join("")}${d.filter?field("Type to filter the list",1):""}<div class="caol">${opts}</div>${d.filter?"":say?field(o.length?"Or write your own answer":"Write your answer"):instead?field("Or refuse and say what to do instead"):""}${foot&&!d.adjust?`<p class="cafn">${esc(foot)}</p>`:""}</div>`
+    +`<div class="cas">${d.cut?`<p class="cacut">${d.cut>0?d.cut+" lines are":"Part of this is"} not shown: another page keeps this terminal small. Read it all with Show screen, PgUp and PgDn before you answer.</p>`:""}${d.body.map((b,i)=>i===plan?`<div class="cm a">${chatMd(d.plan,[],c.id)}</div>`:b.code?`<pre>${esc(b.text)}</pre>`:`<p${i===last&&(o.length||d.input)&&(!menu||/\?$/.test(b.text))?' class="q"':""}>${esc(b.text)}</p>`).join("")}${d.filter?field("Type to filter the list",1):""}<div class="caol">${opts}</div>${d.filter?"":say?field(o.length?"Or write your own answer":"Write your answer"):instead?field("Or refuse and say what to do instead"):""}${foot&&!d.adjust?`<p class="cafn">${esc(foot)}</p>`:""}</div>`
     +(ends!=='<span class="sp"></span>'?`<div class="cak">${ends}</div>`:"")}
 function askFit(t){if(!t)return;t.style.height="auto";t.style.height=Math.min(t.scrollHeight,innerHeight*.24)+"px"}
 function chatAsk(c){const box=c.askEl,on=askOn(c),s=TS.find(x=>x.id===c.id),had=!box.hidden,a=document.activeElement,fine=matchMedia("(pointer:fine)").matches;
   c.el.classList.toggle("asking",on);
-  if(!on){box.hidden=true;c.scr=false;if(box._h){const back=box.contains(a);box.innerHTML=box._h="";c.freeV="";if(back&&fine)c.ta.focus({preventScroll:true})}return}
+  if(!on){box.hidden=true;c.scr=false;if(box._h){const back=box.contains(a);askKeep(c);box._sig=undefined;box.innerHTML=box._h="";if(back&&fine)c.ta.focus({preventScroll:true})}return}
   const h=askHtml(c,s?cWho(s):"The agent"),sig=c.dlg?.sig||"";
   if(box._h!==h){const inF=a?.matches?.("[data-cfree]")&&box.contains(a),pos=inF?a.selectionStart:0,top=sig===box._sig?box.querySelector(".cas")?.scrollTop||0:0,key=box.contains(a)&&!inF?["cpick","ckey"].map(k=>a.dataset[k]!==undefined?`[data-${k}="${CSS.escape(a.dataset[k])}"]`:"").find(Boolean):"";
-    if(sig!==box._sig&&!inF)c.freeV="";
+    if(sig!==box._sig&&box._sig!==undefined&&!(c.dlg?.filter&&box._fil))askKeep(c);
+    box._fil=!!c.dlg?.filter;
+    if(sig&&c.wrote?.sig===sig&&c.ta.value===c.wrote.t){c.freeV=c.wrote.t;c.ta.value="";c.wrote=null;c.ta.dispatchEvent(new Event("input"))}// the same question again
     box.innerHTML=h;box._h=h;box._sig=sig;
     const f=box.querySelector("[data-cfree]");if(f){f.value=c.freeV;box.querySelector(".cmicslot").outerHTML=micBtn(1);requestAnimationFrame(()=>askFit(f));if(inF){f.focus({preventScroll:true});f.setSelectionRange(pos,pos)}}
     const sc=box.querySelector(".cas");if(sc)sc.scrollTop=top;if(key)box.querySelector(key)?.focus({preventScroll:true})}
@@ -3937,12 +3942,12 @@ function chatWin(c,d){const s=TS.find(x=>x.id===c.id),was=c.dlg;c.win=true;
   if(c.dlg&&!was)c.msgs.querySelectorAll(".pend").forEach(x=>{if(x.textContent.trim().startsWith("/"))x.remove()});
   chatAsk(c);chatShell(c);chatEmpty(c);chatState(c)}
 async function chatAns(c,body){if(c.ansing)return;c.ansing=true;c.ansN++;c.askEl.classList.add("wait");
-  try{const r=await tpost("answer",{id:c.id,sig:askScreen(c)?"":c.dlg?.sig||"",...body});
+  try{const r=await tpost("answer",{id:c.id,sig:c.dlg?.sig||(c.lost?"raw":""),...body});
     if(r.error)toast(r.error[0].toUpperCase()+r.error.slice(1)+".");else if(r.stale)toast(r.dlg?"The question changed: read it before you answer.":"Already answered.");
     else if(body.text!==undefined){c.freeV="";const f=c.askEl.querySelector("[data-cfree]");if(f)f.value=""}
-    c.lostN=0;c.lost=c.lost&&!r.dlg&&body.key!==undefined;chatWin(c,{dlg:r.dlg})}
+    c.lostN=0;c.lost=c.lost&&!r.dlg&&body.key!==undefined;c.mine=!r.stale&&!r.error;chatWin(c,{dlg:r.dlg})}
   catch(err){toast(err.message)}
-  finally{c.ansing=false;c.askEl.classList.remove("wait");clearTimeout(c.timer);c.timer=setTimeout(()=>chatPoll(c),c.scr||c.lost||c.shell?60:300)}}
+  finally{c.ansing=c.mine=false;c.askEl.classList.remove("wait");clearTimeout(c.timer);c.timer=setTimeout(()=>chatPoll(c),c.scr||c.lost||c.shell?60:300)}}
 function askInit(c){const box=c.askEl;
   box.addEventListener("keydown",e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.length===1)e.stopPropagation();// no page shortcut from here
     if(e.target.matches("[data-cfree]")&&e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&(matchMedia("(pointer:fine)").matches||c.dlg?.filter)){e.preventDefault();askFree(c)}});
@@ -3953,6 +3958,10 @@ function askInit(c){const box=c.askEl;
     if(x.cpage)return chatAns(c,{page:+x.cpage});
     if(x.ckey)return chatAns(c,{key:x.ckey});
     chatAns(c,{pick:+x.cpick,...(c.dlg?.hold?{hold:true}:{})})})}
+// The question went away while an answer was being written, without this page answering it: the text must not reach the next one.
+function askKeep(c){const t=c.freeV.trim();c.freeV="";if(!t||c.mine)return;
+  if(!c.ta.value.trim()&&!c.shell){c.wrote={sig:c.askEl._sig,t};c.ta.value=t;c.ta.dispatchEvent(new Event("input"));cpopClose(c);toast("The question changed. What you were writing is in the message box.")}
+  else toast("The question changed. What you were writing was not sent: "+t.slice(0,120))}
 function askFree(c){const t=c.freeV.trim();if(t)chatAns(c,{text:t})}
 const chatLive=c=>!c.el.hidden&&c.el.isConnected&&termTab();
 if(window.caches)for(const k of ["chat-1","chat-2"])caches.delete(k).catch(()=>{});

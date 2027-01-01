@@ -145,6 +145,9 @@ def _foot(L, lo, hi, span=3):
             break
         h = hints(" ".join(L[i].text.strip() for i in idx[-n:]))
         if h:
+            if n < len(idx) and idx[-n - 1] == idx[-n] - 1 and not _CUT.match(L[idx[-n - 1]].text) and hints(L[idx[-n - 1]].text):  # its first half, one line up
+                n += 1
+                h = hints(" ".join(L[i].text.strip() for i in idx[-n:])) or h
             return idx[-n], h
     return None, []
 
@@ -232,6 +235,8 @@ def _area(who, L):
 
 # ---- what it says
 
+_CUT = re.compile(r"^\s*([↑↓]) (\d+) more lines?\s*$")  # the terminal is too short for the window
+_BAR = re.compile(r"\s{2,}[▀▄█▐]\s*$")  # opencode: scroll bar of a text longer than its box
 _CUR = "❯>→›"
 _GLYPH = {"claude": "❯", "agy": ">", "pi": "→›"}
 _NUM = re.compile(rf"^(\s*)([{_CUR}]?)(\s*)(\d{{1,2}})\.\s+(?:(\[[^\]]?\])\s+)?(\S.*?)\s*$")
@@ -336,6 +341,9 @@ def _listed(R, bg, who, muted):
             return "x"  # "3/40": end of a list longer than the screen
         c = _MARK.match(l.text).end()
         s = l.at(c)
+        if c == col and i != at and muted and s[0] == muted and not s[2] and i + 1 < len(R) and not R[i + 1].text.strip() \
+                and (not i or not R[i - 1].text.strip() or _MARK.match(R[i - 1].text).end() != col):
+            return "head"  # the folder above its sessions
         if c != col or i != at and s[2] and not bold:
             k = next((j for j in range(i + 1, len(R)) if R[j].text.strip()), None) if deep and s[2] else None
             return "head" if k is not None and kind(k, False) == "opt" else "x"
@@ -404,9 +412,9 @@ def _across(l):
     return opts if len(opts) > 1 and sum(o["cur"] for o in opts) == 1 else []
 
 
-def _blocks(R):
-    """Text above the options: [{"code": bool, "text": str}], one per paragraph."""
-    out, cur, code = [], [], False
+def _blocks(R, code=False):
+    """Text above the options: [{"code": bool, "text": str}], one per paragraph. code: it starts inside a file."""
+    out, cur = [], []
 
     def flush():
         if any(x.strip() for x in cur):
@@ -450,7 +458,8 @@ def read(who, ansi):
 
     title, step ("1/2"), tabs, body (paragraphs), options (label, desc, cur, check, free, next), foot (text below the
     options), adjust (left and right change a value), input (it takes text), go and back (buttons that move on), keys (other
-    buttons), sig (identity), across (options side by side)."""
+    buttons), sig (identity), across (options side by side), cut (lines it has no room for, -1 when unknown), grow (key that
+    gives its text more room)."""
     L = lines(ansi) if isinstance(ansi, str) else [x if isinstance(x, Line) else Line(x) for x in ansi]
     a = _area(who, L)
     if not a:
@@ -459,8 +468,15 @@ def read(who, ansi):
     d = {"title": "", "step": "", "tabs": [], "body": [], "options": [], "foot": "", "adjust": False, "input": False, "go": None, "back": "",
          "keys": [], "across": False}
     act = dict(h)
+    cut = [(m[1], int(m[2])) for l in R if (m := _CUT.match(l.text))]
+    R = [l for l in R if not _CUT.match(l.text)]
+    d["cut"], d["grow"] = sum(n for _, n in cut), ""
+    if who == "opencode" and not bg and any(_BAR.search(l.text) for l in R):
+        R = [l.cut(0, m.start()) if (m := _BAR.search(l.text)) else l for l in R]
+        d["cut"], d["grow"] = -1, "C-f" if act.get("ctrl+f") == "fullscreen" else ""
+    headless = any(w == "↑" for w, _ in cut)
     top = 0
-    t = _tabs(R) if not bg else None
+    t = _tabs(R) if not bg and not headless else None
     if t:
         top, d["title"], d["tabs"] = t[0] + 1, t[1], t[2]
         if not d["title"]:
@@ -482,7 +498,7 @@ def read(who, ansi):
         for l in R[end:]:
             d["keys"] += [{"k": _send(m[2]), "label": m[1].capitalize()} for _, s in _segs(l.text) if (m := _RPAIR.match(s)) and not _SKIP.match(m[2])]
         end = len(R)
-    d["body"] = _blocks(head)
+    d["body"] = _blocks(head, headless and any(_DASH.match(l.text) for l in head))
     for b in d["body"]:
         m = re.match(r"^Question (\d+/\d+): ", b["text"])
         if m:
@@ -494,6 +510,8 @@ def read(who, ansi):
             d["filter"] = not (not opts and act.get("enter", "").startswith("submit"))
     d["filter"] = bool(d.get("filter") or bg)
     d["body"] = [b for b in d["body"] if b["text"].strip("─ \n")]
+    if headless:
+        d["title"] = "Permission" if opts and any(_NO.match(o["label"]) for o in opts) else ""
     if not d["title"] and above and re.fullmatch(r"[A-Z][\w ]{2,40}", above):
         d["title"] = above
     if not d["title"] and len(d["body"]) > 1 and len(d["body"][0]["text"]) < 90:
@@ -518,7 +536,7 @@ def read(who, ansi):
     enter = act.get("enter", act.get("enter/space", ""))
     last = next((o for o in reversed(opts) if not o.get("next")), None)
     cur = next((o for o in opts if o["cur"]), None)
-    if last and cur is last and not last.get("next") and re.match(r"submit$|confirm$", enter) and ("ctrl+g" in act or who == "opencode" and not d["tabs"] or "Your answer" in d["foot"]):
+    if last and cur is last and not d["across"] and not last.get("next") and re.match(r"submit$|confirm$|done$", enter) and ("ctrl+g" in act or who == "opencode" and not d["tabs"] or "Your answer" in d["foot"]):
         last["free"] = True
     if not opts:
         for b in d["body"]:
@@ -527,7 +545,7 @@ def read(who, ansi):
                 d["input"] = True
     prompt = re.search(r"^\s*>\s?.*$", d["foot"], re.M) or any(re.fullmatch(r">.*", b["text"]) for b in d["body"][-1:])
     amend = bool(cur and _NO.match(cur["label"]) and (re.search(r"what to do differently$", cur["label"]) or "enter" not in act and "tab" not in act and who == "claude"))
-    d["input"] = bool(d["input"] or amend or cur and cur.get("free") and who == "claude" and "enter" not in act or cur and cur.get("free") and re.match(r"submit$|confirm$", enter) and enter != "write-in"
+    d["input"] = bool(d["input"] or amend or cur and cur.get("free") and who == "claude" and "enter" not in act or cur and cur.get("free") and re.match(r"submit$|confirm$|done$", enter) and enter != "write-in"
                       or enter.startswith("submit") and not d["tabs"] and (not opts or prompt or "Your answer" in d["foot"])
                       and not any(o["check"] is not None and not o.get("free") for o in opts))
     checks = any(o["check"] is not None for o in opts)
@@ -565,6 +583,11 @@ def read(who, ansi):
     d["sig"] = _sig(d)
     d["text"] = "" if opts or d["input"] or d["go"] else text([*R, keyline])  # nothing to choose: shown as it is
     return d
+
+
+def scrolled(ansi):
+    """A window without room, scrolled away from its choices."""
+    return any(_CUT.match(l.text) or "ctrl+end" in l.text.lower() for l in lines(ansi)[-4:])
 
 
 def text(ansi):
