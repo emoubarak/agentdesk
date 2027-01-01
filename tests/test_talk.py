@@ -402,6 +402,13 @@ class Tools(unittest.TestCase):
             self.assertNotIn("bob@", r["results"][0]["text"]); self.assertNotIn("bonjour", r["results"][0]["text"])
             r = json.loads(talk.run_tool("search_memory", {"project": "widget"}, None))
             self.assertEqual((r["results"][1]["last_request"], r["results"][1]["last_answer"]), ("le logo en bleu", "C'est fait. Deuxième ligne."))
+            calls.clear()
+            for q in ("où on en était la dernière fois", "dernière session widgets", "avancement du projet"):
+                self.assertIn("last_request", json.loads(talk.run_tool("search_memory", {"query": q, "project": "widgets"}, None))["results"][0], q)
+            self.assertNotIn("last_request", json.loads(talk.run_tool("search_memory", {"query": "couleur du logo", "project": "widgets"}, None))["results"][0])
+            card = "Logo - x\n#0 U 2026-03-02T10:00  le logo en bleu\n"
+            x = json.loads(talk.run_tool("search_memory", {"project": "widget"}, None))["results"][0]
+            self.assertNotIn("last_answer", x); self.assertIn("INCONNU", x["outcome"])
             self.assertEqual(json.loads(talk.run_tool("search_memory", {"query": "logo", "days": 1}, None))["count"], 0)
             self.assertFalse(json.loads(talk.run_tool("search_memory", {}, None))["ok"])
             self.assertTrue(any(t["name"] == "search_memory" for t in talk.Live().setup("x")["session"]["tools"]))

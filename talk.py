@@ -1195,6 +1195,11 @@ RECALL_MIN = 0.75
 _HIT = re.compile(r"^\d+\.(?: sim (-?[\d.]+))? (\d{4}-\d\d-\d\d)? ?(.*?) · (.*) \((\w+), (.*)\)$")
 
 
+_NO_SUBJECT = set("derniere dernier dernieres derniers fois etait etions est sont ete fait faisait faire travail travaux travaillait session sessions "
+                  "avancement point etat projet quoi les des sur dans pour avec avait avant recemment recent recente recents etape etapes "
+                  "suite ou en resume historique activite semaine hier aujourd hui jour jours cette passee que qui ce qu on nous tout".split())
+
+
 def _on_topic(query, sim, text):
     if sim:
         return float(sim) >= RECALL_MIN
@@ -1206,6 +1211,10 @@ def _tool_search_memory(args, ctx):
     if not _recall_cmd():
         return _err("aucune mémoire des sessions n'est installée")
     query, proj = str(args.get("query") or "").strip()[:300], str(args.get("project") or "").strip()
+    # "the last time on widgets" names no subject: the model sometimes passes it as one, and old sessions came first
+    words = set(re.findall(r"[a-z0-9]+", _deaccent(query)))
+    if proj and not {w for w in words - _NO_SUBJECT if len(w) > 2 and w not in _folder_key(proj)}:
+        query = ""
     try:
         days = max(0, int(args.get("days") or 0))
     except (TypeError, ValueError):
@@ -1247,7 +1256,9 @@ def _tool_search_memory(args, ctx):
             said = re.findall(r"^#\d+ ([UA]) (?:\d{4}-\S+)? *(.*(?:\n(?!#\d+ [A-Z] ).*)*)", _recall("--session", h["sid"]) or "", re.M)
             ask, answer = (next((t for k, t in reversed(said) if k == who and t.strip()), "") for who in "UA")
             found.append({"date": h["date"], "project": h["project"], "title": _spoken(h["title"], 80),
-                          "last_request": _spoken(ask, 200), "last_answer": _spoken(answer, 320) or "pas encore enregistrée"})
+                          "last_request": _spoken(ask, 200),
+                          **({"last_answer": _spoken(answer, 320)} if answer else
+                             {"outcome": "INCONNU : tu sais seulement que c'était demandé. Dis « tu avais demandé… », jamais que c'est fait."})})
             if len(found) == 3:
                 break
     if not found:
