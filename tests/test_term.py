@@ -583,21 +583,21 @@ class Sessions(unittest.TestCase):
             x = term.find(tid)
             seen.append((x["state"], x["unseen"]))
         self.assertEqual(seen, [("busy", False), ("wait", False), ("busy", False), ("done", True), ("done", True)])
-        self.assertEqual(sent(), 2, "no page open: notify-send on the host (permission request, then done)")
+        self.assertEqual(sent(), 0, "the page or the phone notifies, never the host")
         term.PAGES.connect("pagehttp1", False)
         try:
             subprocess.run([sys.executable, HOOK], input=json.dumps({"hook_event_name": "Stop", "session_id": "test-" + tid}), text=True, env=env, timeout=10)
-            self.assertEqual(sent(), 3, "only a page that cannot notify: notify-send anyway")
+            self.assertEqual(sent(), 0, "a page that cannot notify changes nothing")
         finally:
             term.PAGES.disconnect("pagehttp1")
         term.PAGES.connect("pagetest1", True)
         try:
             subprocess.run([sys.executable, HOOK], input=json.dumps({"hook_event_name": "Stop", "session_id": "test-" + tid}), text=True, env=env, timeout=10)
-            self.assertEqual(sent(), 3, "page open: no duplicate notify-send")
+            self.assertEqual(sent(), 0)
         finally:
             term.PAGES.disconnect("pagetest1")
         subprocess.run([sys.executable, HOOK], input=json.dumps({"hook_event_name": "Stop", "session_id": "test-" + tid}), text=True, env=env, timeout=10)
-        self.assertEqual(sent(), 4, "page closed: notify-send comes back")
+        self.assertEqual(sent(), 0, "page closed")
         self.assertEqual(term.find(tid)["msg"], "")
         term.mark_seen(tid)
         self.assertFalse(term.find(tid)["unseen"])
@@ -694,11 +694,7 @@ class Sessions(unittest.TestCase):
             hook("Stop")
             goal(met=True, reason="done", iterations=2, durationMs=10, tokens=5)
             self.assertEqual(until("done"), "done", "goal reached: done")
-            for _ in range(20):
-                if sent():
-                    break
-                time.sleep(0.1)
-            self.assertEqual(sent(), 1, "goal reached: end notification")
+            self.assertEqual(sent(), 0, "the page or the phone notifies, never the host")
             hook("Stop")  # goal finished: ordinary Stop
             self.assertEqual(state(), "done")
             hook("UserPromptSubmit")

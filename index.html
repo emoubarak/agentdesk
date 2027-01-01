@@ -4282,7 +4282,7 @@ setInterval(async()=>{if(!UPD.tag)return void(UPD.tag=await updTag());
 const PAGE=Math.random().toString(36).slice(2,12).padEnd(8,"0"),tshown=new Set(),canNotif=()=>window.isSecureContext&&"Notification" in window&&Notification.permission==="granted";
 let hereT=0;
 function here(act){if(!termOK)return;if(act){if(document.hidden||!document.hasFocus()||Date.now()-hereT<10000)return;hereT=Date.now()}
-  tpost("here",{page:PAGE,notif:canNotif(),act,push:PUSH.id}).catch(()=>{})}
+  const push=PUSH.id;tpost("here",{page:PAGE,notif:canNotif(),act,push}).then(d=>{if(push&&push===PUSH.id&&d.push==="")pushLost()}).catch(()=>{})}
 // Phone: notifications also arrive with the page closed (push.py sends them through the browser's push service).
 const PUSH={id:"",err:""},pushOff=()=>{try{return localStorage.pushOff==="1"}catch{return false}};
 async function pushSync(){
@@ -4301,6 +4301,9 @@ async function pushSync(){
     PUSH.id=(await tpost("push",{sub:sub.toJSON()})).id;PUSH.err="";here(false);hereT=0;here(true)}
   catch(e){PUSH.id="";PUSH.err=e.message||String(e)}
   pushPaint()}
+// the server no longer knows this phone (turned off in another tab, or the push service dropped it): subscribes again, at most once
+let pushAgain=false;
+function pushLost(){PUSH.id="";pushPaint();if(!pushAgain){pushAgain=true;pushSync()}}
 async function pushStop(){const id=PUSH.id;PUSH.id="";
   try{await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe();if(id)await tpost("push",{off:id})}catch(e){PUSH.err=e.message}
   here(false);pushPaint()}
@@ -4333,8 +4336,12 @@ async function tnotify(s){
 function tnotifIcon(full){const r=db.ui.termIcons!==false&&findRepo(full)?.r,ic=r&&ricResolve(full,r);
   return ic?.kind==="asset"&&/\.(png|jpe?g|webp|ico)$/i.test(ic.p)?ricURL(full,ic.p):"/icons/icon-192.png"}
 // A notification leaves the screen once its terminal was looked at (on any device), answered, resumed or closed.
+let tSwept="";
 async function tnotifSweep(){
   try{const reg=await navigator.serviceWorker?.getRegistration();if(!reg)return;
+    if(inHub){// a frame does not see the notifications, the service worker does
+      const keep=TS.filter(s=>s.offline||s.state==="wait"||s.state==="done"&&s.unseen).map(s=>s.id),k=keep.join();
+      if(PUSH.id&&k!==tSwept&&reg.active){tSwept=k;reg.active.postMessage({keep})}return}
     for(const n of await reg.getNotifications()){const d=n.data;if(!d?.id)continue;
       const s=TS.find(x=>x.id===d.id);if(s?.offline)continue;
       if(!s||s.t!==d.t||!(s.state==="wait"||s.state==="done"&&s.unseen))n.close()}}catch{}}
@@ -4650,7 +4657,8 @@ function renderTerms(){
 function termInit(){
   let es,gone=0,esRetry=0;
   const esMsg=e=>{const prev=new Map(TS.map(s=>[s.id,s]));TS=JSON.parse(e.data);if(tOrd)TS=tSort(TS,tOrd);
-    if(!termFirst)for(const s of TS){const p=prev.get(s.id);if(!p&&s.show&&!tshown.has(s.id)){tshown.add(s.id);tOpenShown(s)}if((s.state==="wait"||s.state==="done")&&(!p||p.state!==s.state||p.t!==s.t))tnotify(s)}
+    if(!termFirst)for(const s of TS){let p=prev.get(s.id);if(s.offline)s.was=p?.offline?p.was:p;if(p?.offline){if(!p.was)continue;p=p.was}// machine back: only what changed meanwhile
+      if(!p&&s.show&&!tshown.has(s.id)){tshown.add(s.id);tOpenShown(s)}if((s.state==="wait"||s.state==="done")&&(!p||p.state!==s.state||p.t!==s.t))tnotify(s)}
     termFirst=false;for(const id of [...TM.keys()])if(!TS.some(s=>s.id===id))tdrop(id);paintTerm();tnotifSweep()};
   const esOpen=()=>{clearTimeout(esRetry);esRetry=0;es?.close();es=new EventSource(`/api/term/events?page=${PAGE}&notif=${canNotif()?1:0}`);
     es.onopen=()=>{if(PUSH.id)here(false);hereT=0;here(true)};es.onmessage=esMsg;
@@ -4672,7 +4680,9 @@ function termInit(){
       if(m&&isPhone()&&TS.some(s=>s.id===m[1])){if($("#tSheet").open)shClose();const a=document.activeElement;if(a?.matches?.(".tcomp textarea, .tchat textarea"))a.blur();return openTerm(TERM_HOME,m[1])}
       if(u.includes("#"))location.hash=u.split("#")[1]})}
   const look=()=>{if(!document.hidden&&termTab())tseen(termSel[viewKey()])};addEventListener("visibilitychange",look);addEventListener("focus",look);
-  const act=()=>here(true);for(const k of ["pointerdown","click","keydown"])addEventListener(k,act,true);addEventListener("focus",e=>{if(e.target===window)act()});document.addEventListener("visibilitychange",act)}
+  const act=()=>here(true);for(const k of ["pointerdown","click","keydown"])addEventListener(k,act,true);addEventListener("focus",e=>{if(e.target===window)act()});document.addEventListener("visibilitychange",act);
+  // turned on in another tab, from the hub: noticed when coming back
+  if(inHub)document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!PUSH.id)pushSync()})}
 $("#main").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-tkey]");if(!b)return;e.preventDefault();tkey(b)});
 
 let shown="";

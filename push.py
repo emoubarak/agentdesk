@@ -31,6 +31,7 @@ FILE = config.path("DASH_PUSH", "push.json")
 SERVICES = re.compile(r"^https://(?:fcm\.googleapis\.com|[\w.-]+\.push\.services\.mozilla\.com|[\w.-]*push\.apple\.com|[\w.-]+\.notify\.windows\.com)/")
 CONTACT = os.environ.get("DASH_PUSH_CONTACT") or "mailto:push@example.com"   # asked by the protocol; not a real address by default
 TTL = 4 * 3600   # a phone that was off longer does not get old news
+SEEN = 2   # seconds for a page that shows this terminal to say it was looked at
 _LOCK = threading.RLock()
 
 
@@ -108,7 +109,7 @@ def subscribe(s):
 
 
 def unsubscribe(sid):
-    term.PAGES.used.pop(sid, None)
+    term.PAGES.forget(sid)
     with _LOCK:
         d = _load()
         keep = [x for x in d["subs"] if x["id"] != sid]
@@ -184,6 +185,7 @@ def _due(s):
 
 def _tell(s):
     try:
+        time.sleep(SEEN)
         note = term.note(s["id"], 2.0 if s["state"] == "done" else 0)
         rows = term.sessions()
         now = next((x for x in rows if x["id"] == s["id"]), None)
@@ -198,9 +200,14 @@ def _tell(s):
 
 
 def changed(prev, rows):
-    """Terminals that just finished or started to wait (same rule as the page)."""
-    return [s for s in rows if s["state"] in ("wait", "done")
-            and (s["id"] not in prev or prev[s["id"]] != (s["state"], s["t"]))]
+    """Terminals that just finished or started to wait (same rule as the page). An unreachable machine says nothing of
+    its terminals: what was known is kept (None: nothing yet)."""
+    return [s for s in rows if s["state"] in ("wait", "done") and not s.get("offline")
+            and prev.get(s["id"], ()) not in (None, (s["state"], s["t"]))]
+
+
+def known(prev, rows):
+    return {s["id"]: (prev or {}).get(s["id"]) if s.get("offline") else (s["state"], s["t"]) for s in rows}
 
 
 def loop(every=3):
@@ -212,9 +219,10 @@ def loop(every=3):
             if not subs():
                 prev = None
                 continue
-            rows = json.loads(term.WATCH.snap) if term.WATCH.running else term.sessions()
+            # what the pages are shown, unless it is old (no page listened until now)
+            rows = json.loads(term.WATCH.snap) if time.time() - term.WATCH.at < 5 else term.sessions()
         except Exception:
             continue
         for s in changed(prev, rows) if prev is not None else ():
             threading.Thread(target=_tell, args=(s,), daemon=True).start()
-        prev = {s["id"]: (s["state"], s["t"]) for s in rows}
+        prev = known(prev, rows)

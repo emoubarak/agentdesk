@@ -1163,8 +1163,7 @@ def agy_sync(tid, pid=""):
         x = agy_screen(_screen(tid))
         if st != "wait" and (x["need"] or st == "busy" and x["dialog"]):
             msg = x["need"] or "Antigravity is waiting for your answer"
-            if _agy_write(tid, s, {"state": "wait", "ask": True, "kind": "agy", "msg": msg[:300]}):
-                _agy_notify(tid, msg)
+            _agy_write(tid, s, {"state": "wait", "ask": True, "kind": "agy", "msg": msg[:300]})
         elif st == "wait" and s.get("kind") == "agy" and x["box"] is not None and not x["need"]:
             _agy_write(tid, s, {"state": "busy"})
         elif st == "busy" and x["idle"] and not x["bg"] and old:
@@ -1186,19 +1185,6 @@ def claude_sync(tid, s):
     with _AGY_LOCKED:
         _agy_write(tid, s, {**s, "state": "busy", "ask": False, "msg": ""})
         return read_state(tid)
-
-
-def _agy_notify(tid, msg):
-    """No dashboard page can notify: send a desktop notification."""
-    if SOCK != "dashboard" or any(x["notif"] for x in list(PAGES.d.values())):
-        return
-    repo = next((x["repo"] for x in _list() if x["id"] == tid), "")
-    try:
-        subprocess.run(["notify-send", "-a", "Antigravity", "-u", "critical", "-i", "dialog-question",
-                        f"Antigravity is waiting for you ({repo.split('/')[-1] or 'session'})", msg[:300]],
-                       capture_output=True, timeout=4, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        pass
 
 
 def agy_loop(every=3):
@@ -2647,6 +2633,14 @@ class Pages:
             self.write()
         return True
 
+    def forget(self, push):
+        """A phone is no longer subscribed: it counts as any other device."""
+        with self.lock:
+            self.used.pop(push, None)
+            for p in self.d.values():
+                if p.get("push") == push:
+                    p["push"] = ""
+
     def lead(self, pid):
         """Should this page notify? Unknown page: yes, twice is better than never."""
         with self.lock:
@@ -2701,6 +2695,7 @@ class Watch:
         self.cv = threading.Condition()
         self.read = threading.Lock()
         self.snap, self.ver, self.listeners, self.running = "[]", 0, 0, False
+        self.at = 0   # when snap was last checked
 
     def _publish(self, fallback=False):
         with self.read:
@@ -2711,6 +2706,7 @@ class Watch:
                     raise
                 return
             with self.cv:
+                self.at = time.time()
                 if s != self.snap:
                     self.snap, self.ver = s, self.ver + 1
                     self.cv.notify_all()

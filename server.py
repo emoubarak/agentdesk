@@ -955,8 +955,9 @@ class Handler(BaseHTTPRequestHandler):
         if a == "clip":
             return self._term_clip_post(d)
         if a == "here":
-            ok = term.PAGES.here(d.get("page"), d.get("notif"), d.get("act"), d.get("push"))
-            return self._send(200, json.dumps({"known": ok}).encode())
+            phone = d.get("push") if d.get("push") and any(x["id"] == d["push"] for x in push.subs()) else ""
+            ok = term.PAGES.here(d.get("page"), d.get("notif"), d.get("act"), phone)
+            return self._send(200, json.dumps({"known": ok, "push": phone}).encode())
         if a == "push":
             if not push.ec:
                 return self._msg(404, "push is not available here")

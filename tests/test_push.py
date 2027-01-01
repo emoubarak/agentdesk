@@ -107,6 +107,9 @@ class Who(Base):
         self.pages.disconnect("phonepage")
         self.assertEqual(self.pages.phones(["ph", "other"]), ["ph"])
         self.assertFalse(self.pages.lead("desktop1"), "not twice")
+        self.pages.forget("ph")
+        self.assertTrue(self.pages.lead("desktop1"), "phone no longer subscribed: back to the computer")
+        self.assertEqual(self.pages.phones(["other"]), [])
 
 
 class Loop(Base):
@@ -115,9 +118,15 @@ class Loop(Base):
         rows = [row(t=5), row("t00000002", t=2), row("t00000003", "busy"), row("t00000004", "wait")]
         self.assertEqual([s["id"] for s in push.changed(prev, rows)], ["t00000001", "t00000004"])
 
+    def test_machine_away_then_back(self):
+        a = push.known(None, [row(), row("t00000002", "", 0, offline=True)])
+        b = push.known(a, [row(state="", t=0, offline=True), row("t00000002", "", 0, offline=True)])
+        self.assertEqual(push.changed(b, [row(), row("t00000002")]), [], "nothing new")
+        self.assertEqual([s["id"] for s in push.changed(b, [row(t=200)])], ["t00000001"], "finished while away")
+
     def tell(self, now, s=None):
         sent = []
-        with mock.patch.object(push, "subs", lambda: [{"id": "ph"}]), mock.patch.object(push, "send", lambda sub, m: sent.append((sub["id"], m))), \
+        with mock.patch.object(push, "SEEN", 0), mock.patch.object(push, "subs", lambda: [{"id": "ph"}]), mock.patch.object(push, "send", lambda sub, m: sent.append((sub["id"], m))), \
                 mock.patch.object(term, "note", lambda tid, w: {"subject": "SEO audit", "result": "Ready.", "ask": "Send it?"}), \
                 mock.patch.object(term, "sessions", lambda: [now, row("t00000009", "wait")]):
             push._tell(s or now)
