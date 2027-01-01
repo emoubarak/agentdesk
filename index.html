@@ -4263,7 +4263,7 @@ function paintTerm(force){if(!ready)return;renderSide();updateTitle();if($("#tSh
 const tfocus=id=>{if(!matchMedia("(pointer:coarse)").matches)TM.get(id)?.term.focus()};
 function openTerm(repo,id){if(repo===TERM_HOME||isPhone()||cur==="@term"){if(id)termSel[""]=id;go("@term");return requestAnimationFrame(()=>tfocus(id))}
   repoTab[repo]="term";if(id)termSel[repo]=id;if(cur==="r:"+repo)render();else go("r:"+repo);requestAnimationFrame(()=>tfocus(termSel[repo]))}
-async function askNotif(){if(window.isSecureContext&&"Notification" in window&&Notification.permission==="default")try{await Notification.requestPermission();here(false)}catch{}}
+async function askNotif(){if(window.isSecureContext&&"Notification" in window&&Notification.permission==="default")try{await Notification.requestPermission();here(false);pushSync()}catch{}}
 const UPD={tag:"",act:Date.now(),want:false};
 ["keydown","pointerdown","wheel","touchstart","input"].forEach(k=>addEventListener(k,()=>UPD.act=Date.now(),{capture:true,passive:true}));
 async function updTag(){try{const r=await fetch(location.pathname,{method:"HEAD",cache:"no-store"});return r.ok?r.headers.get("etag")||"":""}catch{return ""}}
@@ -4282,8 +4282,30 @@ setInterval(async()=>{if(!UPD.tag)return void(UPD.tag=await updTag());
 const PAGE=Math.random().toString(36).slice(2,12).padEnd(8,"0"),tshown=new Set(),canNotif=()=>window.isSecureContext&&"Notification" in window&&Notification.permission==="granted";
 let hereT=0;
 function here(act){if(!termOK)return;if(act){if(document.hidden||!document.hasFocus()||Date.now()-hereT<10000)return;hereT=Date.now()}
-  tpost("here",{page:PAGE,notif:canNotif(),act}).catch(()=>{})}
+  tpost("here",{page:PAGE,notif:canNotif(),act,push:PUSH.id}).catch(()=>{})}
+// Phone: notifications also arrive with the page closed (push.py sends them through the browser's push service).
+const PUSH={id:"",err:""},pushOff=()=>{try{return localStorage.pushOff==="1"}catch{return false}};
+async function pushSync(){
+  if(!isPhone()||!canNotif()||pushOff()||!navigator.serviceWorker)return;
+  try{const {key}=await fetch("/api/term/push",{cache:"no-store"}).then(r=>r.ok?r.json():{});
+    if(!key)throw new Error("not available on this server");
+    const reg=await navigator.serviceWorker.ready,raw=Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+    let sub=await reg.pushManager.getSubscription();
+    const old=sub&&new Uint8Array(sub.options.applicationServerKey||[]);
+    if(sub&&(old.length!==raw.length||old.some((x,i)=>x!==raw[i]))){await sub.unsubscribe();sub=null}
+    sub||=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
+    PUSH.id=(await tpost("push",{sub:sub.toJSON()})).id;PUSH.err="";hereT=0;here(true)}
+  catch(e){PUSH.id="";PUSH.err=e.message||String(e)}
+  pushPaint()}
+async function pushStop(){const id=PUSH.id;PUSH.id="";
+  try{await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe();if(id)await tpost("push",{off:id})}catch(e){PUSH.err=e.message}
+  here(false);pushPaint()}
+const pushState=()=>PUSH.id?"On for this phone":!window.isSecureContext?"Needs the https address":!("Notification" in window)||Notification.permission==="denied"?"Notifications are blocked for this site in the browser":PUSH.err?"Failed: "+PUSH.err:"Off";
+const pushSet=()=>isPhone()?`<label class="ck"><input type="checkbox" id="setPush" ${PUSH.id?"checked":""}> Notifications when AgentDesk is closed</label>
+      <p class="hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 0 26px"><span id="pushSt" role="status">${esc(pushState())}</span> <button type="button" class="ghost" data-pushtest ${PUSH.id?"":"hidden"}>Send a test</button></p>`:"";
+function pushPaint(){const c=$("#setPush");if(!c)return;c.checked=!!PUSH.id;$("#pushSt").textContent=pushState();$("[data-pushtest]").hidden=!PUSH.id}
 async function tnotify(s){
+  if(PUSH.id&&document.hidden)return;// pushed by the server
   const k=viewKey();if(document.hasFocus()&&!document.hidden&&k!==null&&termSel[k]===s.id&&repoTerms(k).some(x=>x.id===s.id))return;
   const lead=await fetch("/api/term/lead?page="+PAGE,{cache:"no-store"}).then(r=>r.json()).then(d=>d.lead!==false).catch(()=>true);
   if(!lead)return;
@@ -4640,7 +4662,7 @@ function termInit(){
   ce.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return};if(typeof d?.text!=="string"||!d.text)return;
     if(document.hasFocus())browserClip(d.text);else clipPend=d.text};
   addEventListener("focus",()=>{if(clipPend){browserClip(clipPend);clipPend=""}});
-  if(window.isSecureContext&&navigator.serviceWorker){navigator.serviceWorker.register("/sw.js").catch(()=>{});
+  if(window.isSecureContext&&navigator.serviceWorker){navigator.serviceWorker.register("/sw.js").then(pushSync).catch(()=>{});
     navigator.serviceWorker.addEventListener("message",e=>{const u=String(e.data?.open||""),m=/(?:#terminals|\/terminal)\/(t[0-9a-f]{8})$/.exec(u);
       if(m&&isPhone()&&TS.some(s=>s.id===m[1])){if($("#tSheet").open)shClose();const a=document.activeElement;if(a?.matches?.(".tcomp textarea, .tchat textarea"))a.blur();return openTerm(TERM_HOME,m[1])}
       if(u.includes("#"))location.hash=u.split("#")[1]})}
@@ -4880,6 +4902,7 @@ function renderSet(){const u=db.ui,th=u.theme||"auto";
       <label style="margin-top:4px">Accent color</label><div class="sw">${swatches(u.accent||"")}</div>
       <label class="ck" style="margin-top:12px"><input type="checkbox" id="setRicTerm" ${u.termIcons!==false?"checked":""}> Project icons in terminals</label>
       <label class="ck"><input type="checkbox" id="setRicSide" ${u.sideIcons!==false?"checked":""}> Project icons in the project list and pages</label>
+      ${pushSet()}
       ${CFG.usage?`<label class="ck"><input type="checkbox" id="setUsage" ${u.usage!==false?"checked":""}> Plan usage in the sidebar</label>
       <div class="usgs" id="setUsgs" role="group" aria-label="Plans shown" ${u.usage!==false?"":"hidden"}>${CU_PROVS.map(([k,name])=>`<label class="ck"><input type="checkbox" data-usg="${k}" ${cuShown(k)?"checked":""}> ${cuLogo(k)}${name}<small data-usgst="${k}">${esc(cuState(k))}</small></label>`).join("")}
         <p class="usgn">Monthly renewal, for the plans that do not give it</p>${CU_ASK.map(k=>{const name=CU_PROVS.find(p=>p[0]===k)[1];return `<label class="usgd"><span>${name}</span><input type="date" data-usgr="${k}" value="${esc(u.usageRenew?.[k]||"")}" aria-label="${name} renewal date"></label>`}).join("")}</div>`:""}</div>
@@ -4893,11 +4916,14 @@ const openSet=()=>{renderSet();pkScan($("#sDlg"));$("#sDlg").showModal()};
 $("#setBtn").onclick=()=>openSet();
 $("#sDlg").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.close!==undefined)return $("#sDlg").close();
+  if(d.pushtest!==undefined){tpost("push",{test:PUSH.id}).then(()=>toast("Test sent"),e=>toast("Not sent: "+e.message));return}
   if(d.theme){db.ui.theme=d.theme;$("#sDlg").querySelectorAll("[data-theme]").forEach(x=>x.classList.toggle("on",x.dataset.theme===d.theme))}
   else if(d.c!==undefined){db.ui.accent=d.c;$("#sDlg").querySelectorAll(".sw [data-c]").forEach(x=>x.classList.toggle("on",x.dataset.c===d.c))}
   else return;save();applyUI()};
 $("#sDlg").addEventListener("change",e=>{const t=e.target;
-  if(t.id==="setRicTerm"){db.ui.termIcons=t.checked;stale=true;save();renderSide()}
+  if(t.id==="setPush"){try{localStorage.pushOff=t.checked?"":"1"}catch{}
+    if(!t.checked)pushStop();else if("Notification" in window&&Notification.permission==="default")askNotif().then(pushPaint);else pushSync().then(pushPaint)}
+  else if(t.id==="setRicTerm"){db.ui.termIcons=t.checked;stale=true;save();renderSide()}
   else if(t.id==="setRicSide"){db.ui.sideIcons=t.checked;stale=true;save();renderSide()}
   else if(t.id==="setUsage"){db.ui.usage=t.checked;save();$("#setUsgs").hidden=!t.checked;cuPaint();loadCU()}
   else if(t.dataset.usg){const off=db.ui.usageOff||={};if(t.checked)delete off[t.dataset.usg];else off[t.dataset.usg]=true;save();cuPaint();loadCU()}

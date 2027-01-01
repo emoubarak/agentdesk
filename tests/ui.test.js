@@ -40,7 +40,9 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
       if (sw) {
         const reg = { getNotifications: async f => w.__shown.filter(n => !f?.tag || n.tag === f.tag),
           showNotification: async (title, o) => { w.__shown = w.__shown.filter(n => n.tag !== o.tag); const n = { title, ...o, close() { w.__shown = w.__shown.filter(x => x !== n) } }; w.__shown.push(n) } };
-        Object.defineProperty(w.navigator, "serviceWorker", { value: { register: async () => reg, getRegistration: async () => reg, addEventListener() {} } });
+        let sub = null;
+        reg.pushManager = { getSubscription: async () => sub, subscribe: async o => sub = { options: o, toJSON: () => ({ endpoint: "https://fcm.googleapis.com/x" }), unsubscribe: async () => { sub = null } } };
+        Object.defineProperty(w.navigator, "serviceWorker", { value: { ready: Promise.resolve(reg), register: async () => reg, getRegistration: async () => reg, addEventListener() {} } });
       }
       w.__clip = "";
       try { Object.defineProperty(w.navigator, "clipboard", { value: { writeText: async t => { w.__clip = t } }, configurable: true }); } catch {}
@@ -71,6 +73,7 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
         if (url.pathname === "/api/term") return term ? res(200, { sessions: term, https: "", stt }) : res(403, { message: "terminals restricted" });
         if (url.pathname === "/api/term/hosts") return hosts ? res(200, hosts) : res(404, {});
         if (url.pathname === "/api/gh/agent-prs") return res(200, { prs: w.__aprs || [] });
+        if (url.pathname === "/api/term/push") return res(200, m === "GET" ? { key: "AQID" } : { id: "phone1" });
         if (url.pathname === "/api/term/note") return w.__note ? res(200, w.__note) : res(404, {});
         if (url.pathname === "/api/term/new") return res(200, { id: "t000000ff" });
         if (url.pathname === "/api/term/upload") {
@@ -759,6 +762,31 @@ test("Notification: says the subject, the result and what is asked, then leaves 
   p.w.__es.emit([]); await p.settle();
   assert.deepStrictEqual(shown(), [], "terminal closed");
   assert.deepStrictEqual(p.errors, []);
+});
+
+test("Phone: subscribes to pushes, leaves the notification to the server once hidden, can be turned off", async () => {
+  const T = (state, extra) => ({ id: "t000000aa", repo: "demo-user/tool", kind: "claude", created: 1792280000, state, t: 1792280100, msg: "", unseen: false, ...extra });
+  const p = page({ hash: "#agenda", term: [T("busy")], sw: true, phone: true });
+  const posts = () => p.calls.filter(c => c.path === "/api/term/push" && c.m === "POST").map(c => JSON.parse(c.body));
+  await p.settle(); await p.settle(); await p.settle();
+  assert.deepStrictEqual(posts(), [{ sub: { endpoint: "https://fcm.googleapis.com/x" } }]);
+  assert.ok(p.calls.some(c => c.path === "/api/term/here" && JSON.parse(c.body).push === "phone1"), "the page says which phone it is on");
+  p.w.__es.emit([T("busy")]); await p.settle();
+  Object.defineProperty(p.d, "hidden", { value: true, configurable: true });
+  p.w.__es.emit([T("done", { t: 1792280200, unseen: true })]); await p.settle(); await p.settle();
+  assert.deepStrictEqual(p.w.__shown, [], "hidden: the server pushes, not the page");
+  Object.defineProperty(p.d, "hidden", { value: false, configurable: true });
+  p.w.__es.emit([T("done", { t: 1792280300, unseen: true })]); await p.settle(); await p.settle();
+  assert.strictEqual(p.w.__shown.length, 1, "on screen: the page notifies");
+  p.w.eval("openSet()");
+  assert.strictEqual(p.d.querySelector("#pushSt").textContent, "On for this phone");
+  const c = p.d.querySelector("#setPush"); c.checked = false; c.dispatchEvent(new p.w.Event("change", { bubbles: true })); await p.settle(); await p.settle();
+  assert.deepStrictEqual(posts().at(-1), { off: "phone1" });
+  assert.strictEqual(p.d.querySelector("#pushSt").textContent, "Off");
+  assert.deepStrictEqual(p.errors, []);
+  const q = page({ hash: "#agenda", term: [T("busy")], sw: true });
+  await q.settle(); await q.settle(); q.w.eval("openSet()");
+  assert.ok(!q.d.querySelector("#setPush") && !q.calls.some(c => c.path === "/api/term/push"), "a computer never subscribes");
 });
 
 test("pi terminal dots: the extension writes the state, the page says Pi", async () => {

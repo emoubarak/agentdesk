@@ -2602,6 +2602,7 @@ class Pages:
     def __init__(self):
         self.lock = threading.Lock()
         self.d = {}
+        self.used = {}   # phone that gets pushes: when it was last used, kept once its page is closed
         self.written = None
 
     def _ok(self, pid):
@@ -2628,7 +2629,7 @@ class Pages:
                     del self.d[pid]
         self.write()
 
-    def here(self, pid, notif, act):
+    def here(self, pid, notif, act, push=""):
         if not self._ok(pid):
             return False
         with self.lock:
@@ -2636,6 +2637,9 @@ class Pages:
             if not p:
                 return False
             changed, p["notif"] = p["notif"] != bool(notif), bool(notif)
+            p["push"] = push if isinstance(push, str) else ""
+            if act and p["push"]:
+                self.used[p["push"]] = time.time()
             if act:
                 changed = changed or self._lead_ip() != p["ip"]
                 p["act"] = time.time()
@@ -2649,7 +2653,21 @@ class Pages:
             if pid not in self.d:
                 return True
             best = max(self.d, key=lambda k: self.d[k]["act"])
+            act, phone = max(((t, k) for k, t in self.used.items()), default=(0, ""))
+            if act > self.d[best]["act"] and time.time() - act <= self.IDLE:
+                return self.d[pid].get("push") == phone   # a phone used last, its page closed since: it gets a push
             return time.time() - self.d[best]["act"] > self.IDLE or best == pid
+
+    def phones(self, ids):
+        """Subscribed phones to push to: the one used last; none while another device in use notifies by itself; all
+        when nothing was used for a while."""
+        with self.lock:
+            seen = [(p["act"], p.get("push") or "", p["notif"]) for p in self.d.values()]
+            seen += [(t, k, True) for k, t in self.used.items() if k in ids]
+            act, phone, notif = max(seen, default=(0, "", False))
+            if time.time() - act > self.IDLE:
+                return list(ids)
+            return [phone] if phone in ids else [] if notif else list(ids)
 
     def _lead_ip(self):
         """Device used last among the open pages."""

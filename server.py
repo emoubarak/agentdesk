@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import config  # first: loads the settings file
-import api_budget, caldav, agy_usage, claude_usage, codex_usage, grok_usage, opencode_usage, subscriptions, github, agents, routines_cal, repo_icons, term, preview
+import api_budget, caldav, agy_usage, claude_usage, codex_usage, grok_usage, opencode_usage, subscriptions, github, agents, routines_cal, repo_icons, term, preview, push
 try:
     import stt
 except ImportError:
@@ -807,6 +807,8 @@ class Handler(BaseHTTPRequestHandler):
             if not t:
                 return self._msg(404, "unknown terminal")
             return self._send(200, json.dumps(term.note(tid, 2.0 if t["state"] == "done" else 0), ensure_ascii=False).encode())
+        if path == "/api/term/push":
+            return self._send(200, json.dumps({"key": push.public_key()}).encode())
         if path == "/api/term/lead":
             return self._send(200, json.dumps({"lead": term.PAGES.lead(q.get("page", [""])[0])}).encode())
         if path == "/api/term/ws":
@@ -953,8 +955,22 @@ class Handler(BaseHTTPRequestHandler):
         if a == "clip":
             return self._term_clip_post(d)
         if a == "here":
-            ok = term.PAGES.here(d.get("page"), d.get("notif"), d.get("act"))
+            ok = term.PAGES.here(d.get("page"), d.get("notif"), d.get("act"), d.get("push"))
             return self._send(200, json.dumps({"known": ok}).encode())
+        if a == "push":
+            if not push.ec:
+                return self._msg(404, "push is not available here")
+            if d.get("off"):
+                push.unsubscribe(str(d["off"]))
+                return self._send(200, b"{}")
+            if d.get("test"):
+                sub = next((x for x in push.subs() if x["id"] == d["test"]), None)
+                why = push.send(sub, {"title": "AgentDesk", "body": "Notifications reach this phone.", "tag": "test", "url": "/", "test": True}) if sub else "this phone is not subscribed"
+                return self._msg(502, why) if why else self._send(200, b"{}")
+            try:
+                return self._send(200, json.dumps({"id": push.subscribe(d.get("sub"))}).encode())
+            except ValueError as e:
+                return self._msg(400, str(e))
         if a == "new":
             full, kind = str(d.get("repo", "")), d.get("kind")
             host = str(d.get("host") or "")
@@ -1429,7 +1445,7 @@ class Handler(BaseHTTPRequestHandler):
                 _LOOP_CACHE["at"] = 0.0
             return self._send(200, json.dumps({"ok": True, "message": r.stdout.strip()}).encode())
         if self.path in ("/api/term/new", "/api/term/kill", "/api/term/seen", "/api/term/here", "/api/term/clip", "/api/term/say", "/api/term/interrupt", "/api/term/sendnow",
-                         "/api/term/rename", "/api/term/order"):
+                         "/api/term/rename", "/api/term/order", "/api/term/push"):
             return self._term_post()
         if self.path.startswith("/api/term/upload"):
             return self._term_upload()
@@ -1508,6 +1524,7 @@ if __name__ == "__main__":
     if not os.environ.get("DASH_NO_SYNC"):
         threading.Thread(target=SYNC.run, daemon=True).start()
     threading.Thread(target=gh_poll, daemon=True).start()
+    threading.Thread(target=push.loop, daemon=True).start()
     if not os.environ.get("DASH_NO_SYNC") or os.environ.get("DASH_AGENTS_SYNC"):
         threading.Thread(target=agents.poll, args=(GH,), daemon=True).start()
     threading.Thread(target=lambda: term.restore(desktop_env()) and term.WATCH.poke(), daemon=True).start()
