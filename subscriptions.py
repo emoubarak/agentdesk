@@ -1,7 +1,8 @@
 """End or next renewal of the subscription behind each plan usage block, for its tooltip. Codex and Grok give the date.
-Claude gives the start of the subscription and OpenCode the day its month turns: the date is then worked out for a
-monthly billing and marked `estimate`. Antigravity gives nothing."""
-import calendar, datetime, json, os, urllib.request
+OpenCode gives the day its month turns, the renewal day of a monthly billing: marked `estimate`. Claude gives the plan
+only (its start date says nothing: a change of plan moves the billing day) and Antigravity nothing: the page then uses
+the date set in Settings."""
+import datetime, json, os, urllib.request
 import claude_usage, grok_usage, plan_usage
 
 TTL = 6 * 3600
@@ -26,16 +27,6 @@ def _sub(name, date, ends=False, estimate=False):
     return {"name": name, "date": t.isoformat() if t and t > _now() else "", "ends": bool(ends), "estimate": estimate}
 
 
-def next_month_day(start, now):
-    """First monthly anniversary of `start` after `now` (the 31st falls on the last day of a shorter month)."""
-    y, m = now.year, now.month
-    while True:
-        t = start.replace(year=y, month=m, day=min(start.day, calendar.monthrange(y, m)[1]))
-        if t > now:
-            return t
-        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
-
-
 def parse_codex(d):
     e = d.get("entitlement") or {}
     name = "ChatGPT " + str(d.get("plan_type") or "").replace("_", " ").title()
@@ -51,10 +42,7 @@ def parse_claude(d):
     name = {"claude_max": "Claude Max", "claude_pro": "Claude Pro"}.get(kind, "Claude")
     if kind == "claude_max" and tier.endswith("x"):
         name += " " + tier.rsplit("_", 1)[-1]
-    start = plan_usage.when(o.get("subscription_created_at"))
-    if not start or o.get("subscription_status") != "active":
-        return _sub(name, "")
-    return _sub(name, next_month_day(start, _now()).isoformat(), estimate=True)
+    return _sub(name, "")
 
 
 def parse_grok(d):
@@ -102,4 +90,4 @@ def add(provider, usage):
         sub = _sub("OpenCode Go", (usage.get("monthly") or {}).get("resets_at"), estimate=True)
     else:
         sub = READERS[provider]() if provider in READERS else {}
-    return dict(usage, subscription={k: sub[k] for k in ("name", "date", "ends", "estimate")}) if sub.get("date") else usage
+    return dict(usage, subscription={k: sub[k] for k in ("name", "date", "ends", "estimate")}) if sub.get("name") else usage

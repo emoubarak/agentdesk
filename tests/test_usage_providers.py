@@ -225,13 +225,9 @@ class Subscriptions(unittest.TestCase):
         self.assertTrue(subs.parse_codex(dict(d, will_renew=False))["ends"])
         self.assertEqual(subs.parse_codex(dict(d, active_until="2026-12-02T14:03:54Z"))["date"], "", "a past date is left out")
 
-    def test_claude_next_month_from_the_start(self):
+    def test_claude_names_the_plan_without_guessing_a_date(self):
         o = {"organization_type": "claude_max", "rate_limit_tier": "default_claude_max_5x", "subscription_status": "active", "subscription_created_at": "2026-07-17T15:29:44Z"}
-        self.assertEqual(subs.parse_claude({"organization": o}), {"name": "Claude Max 5x", "date": "2027-01-17T15:29:44+00:00", "ends": False, "estimate": True})
-        self.assertEqual(subs.parse_claude({"organization": dict(o, subscription_status="canceled")})["date"], "")
-        day = lambda a, b: subs.next_month_day(plan_usage.when(a), plan_usage.when(b)).date().isoformat()
-        self.assertEqual(day("2026-08-31", "2027-02-01"), "2027-02-28")
-        self.assertEqual(day("2026-08-10", "2026-12-20"), "2027-01-10")
+        self.assertEqual(subs.parse_claude({"organization": o}), {"name": "Claude Max 5x", "date": "", "ends": False, "estimate": False})
 
     def test_grok(self):
         lite = {"status": "SUBSCRIPTION_STATUS_ACTIVE", "plan": "supergrok.lite", "billingPeriodEnd": "2027-01-05T19:10:44Z", "google": {"autoRenewEnabled": True}}

@@ -540,6 +540,7 @@ dialog input:not([type=checkbox]):not([type=radio]):focus,dialog textarea:focus{
 dialog label.ck{display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px;cursor:pointer;margin-top:10px}
 dialog label.ck input{width:auto;margin:0}
 .usgs{margin-left:21px}.usgs .cu-logo{margin:0;color:var(--muted)}.usgs[hidden]{display:none}
+.usgs .usgn{margin:14px 0 0;color:var(--muted);font-size:12px}.usgs label.usgd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;color:var(--text);font-size:13px}.usgs .usgd input{width:150px;margin:0}
 .usgs label.ck small{margin-left:auto;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums;text-align:right;min-width:0}
 .dtop{display:flex;align-items:center;gap:8px;justify-content:space-between}.dtop p{margin:0}
 .dtop button{font-size:12.5px;padding:4px 9px;color:var(--muted)}
@@ -4857,7 +4858,8 @@ function renderSet(){const u=db.ui,th=u.theme||"auto";
       <label class="ck" style="margin-top:12px"><input type="checkbox" id="setRicTerm" ${u.termIcons!==false?"checked":""}> Project icons in terminals</label>
       <label class="ck"><input type="checkbox" id="setRicSide" ${u.sideIcons!==false?"checked":""}> Project icons in the project list and pages</label>
       ${CFG.usage?`<label class="ck"><input type="checkbox" id="setUsage" ${u.usage!==false?"checked":""}> Plan usage in the sidebar</label>
-      <div class="usgs" id="setUsgs" role="group" aria-label="Plans shown" ${u.usage!==false?"":"hidden"}>${CU_PROVS.map(([k,name])=>`<label class="ck"><input type="checkbox" data-usg="${k}" ${cuShown(k)?"checked":""}> ${cuLogo(k)}${name}<small data-usgst="${k}">${esc(cuState(k))}</small></label>`).join("")}</div>`:""}</div>
+      <div class="usgs" id="setUsgs" role="group" aria-label="Plans shown" ${u.usage!==false?"":"hidden"}>${CU_PROVS.map(([k,name])=>`<label class="ck"><input type="checkbox" data-usg="${k}" ${cuShown(k)?"checked":""}> ${cuLogo(k)}${name}<small data-usgst="${k}">${esc(cuState(k))}</small></label>`).join("")}
+        <p class="usgn">Monthly renewal, for the plans that do not give it</p>${CU_ASK.map(k=>{const name=CU_PROVS.find(p=>p[0]===k)[1];return `<label class="usgd"><span>${name}</span><input type="date" data-usgr="${k}" value="${esc(u.usageRenew?.[k]||"")}" aria-label="${name} renewal date"></label>`}).join("")}</div>`:""}</div>
     <div class="cfgcard"><div class="cfghead"><h4>Project icons</h4><small>Own asset first, else a matching icon</small></div>
       <input id="ricQ" type="search" placeholder="Search projects…" autocomplete="off" aria-label="Search projects" value="">
       <div class="riclist" id="ricList">${owners().flatMap(o=>o.repos.map(r=>ricSetRow(r.full))).join("")||'<p class="hint" style="padding:10px">No project loaded yet.</p>'}</div></div>
@@ -4875,7 +4877,8 @@ $("#sDlg").addEventListener("change",e=>{const t=e.target;
   if(t.id==="setRicTerm"){db.ui.termIcons=t.checked;stale=true;save();renderSide()}
   else if(t.id==="setRicSide"){db.ui.sideIcons=t.checked;stale=true;save();renderSide()}
   else if(t.id==="setUsage"){db.ui.usage=t.checked;save();$("#setUsgs").hidden=!t.checked;cuPaint();loadCU()}
-  else if(t.dataset.usg){const off=db.ui.usageOff||={};if(t.checked)delete off[t.dataset.usg];else off[t.dataset.usg]=true;save();cuPaint();loadCU()}});
+  else if(t.dataset.usg){const off=db.ui.usageOff||={};if(t.checked)delete off[t.dataset.usg];else off[t.dataset.usg]=true;save();cuPaint();loadCU()}
+  else if(t.dataset.usgr){const at=db.ui.usageRenew||={};if(t.value)at[t.dataset.usgr]=t.value;else delete at[t.dataset.usgr];save();cuPaint()}});
 $("#sDlg").addEventListener("input",e=>{if(e.target.id==="ricQ")ricFilter(e.target.value)});
 
 const CU={d:null,open:false,warm:0};
@@ -4905,12 +4908,16 @@ function cuState(k){if(!cuShown(k))return "";const d=CU.d?.[k];if(!d)return "";c
 const cuShort=t=>t-Date.now()>7*864e5?new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):new Date(t).toLocaleDateString("en-GB",{weekday:"short"})+" "+new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
 function cuSub(label,pct,iso,fmt){const p=Math.max(0,Math.min(100,Number(pct)||0));let dur="";if(iso){const t=Date.parse(iso);if(Number.isFinite(t)){const s=(t-Date.now())/1000;dur=s<=0?"…":cuDur(s)}}
   return `<div class="cu-h cu-h5"><span>${label}</span><span><b>${fmt(p)}</b>${dur?` <em>${dur}</em>`:""}</span></div><div class="cu-bar b5${p>=90?" crit":p>75?" warn":""}"><i style="width:${p}%"></i></div>`}
+// Codex and Grok give their renewal date; for the others the day is set in Settings and comes back every month
+const CU_ASK=["antigravity","claude","opencode"];
+function cuMonthly(iso){const [y,m,d]=iso.split("-").map(Number),now=new Date();if(!y||!m||!d)return NaN;
+  for(let i=0;;i++){const last=new Date(y,m+i,0).getDate(),t=new Date(y,m-1+i,Math.min(d,last),23,59,59);if(t>=now)return new Date(t).setHours(12,0,0,0)}}
 // tooltip: what the block does not show, first the end or the renewal of the subscription
-function cuTip(name,d){
-  const s=d.subscription,t=s?Date.parse(s.date):NaN,out=[];
-  if(Number.isFinite(t)){const n=Math.max(0,Math.round((t-Date.now())/864e5)),day=new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+function cuTip(k,name,d){
+  const set=db.ui.usageRenew?.[k],s={name,...d.subscription,...set?{ends:false,estimate:false}:{}},t=set?cuMonthly(set):Date.parse(s.date),out=[];
+  if(Number.isFinite(t)){const n=Math.max(0,Math.round((new Date(t).setHours(12,0,0,0)-new Date().setHours(12,0,0,0))/864e5)),day=new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
     out.push(`${s.name} ${s.ends?"ends":"renews"} ${s.estimate?"around":"on"} ${day} (${n?`in ${n} day${n>1?"s":""}`:"today"})${s.estimate?", if billed monthly":""}`)}
-  else out.push(`${name} gives no subscription date`);
+  else out.push(CU_ASK.includes(k)?`${s.name}: set the renewal date in Settings`:`${s.name} gives no subscription date`);
   if(d.monthly?.percent!=null)out.push(`Month: ${Math.round(d.monthly.percent)}% used`);
   if(d.stale)out.push("Old reading: "+d.stale);
   return out.join("\n");
@@ -4938,7 +4945,7 @@ function cuProv(k,name,d,fmt){
   if(d.stale)parts.push("Old reading: "+d.stale);
   parts.push(cuHint("Click to refresh."));
   const when=Number.isFinite(end)?(end<=Date.now()?"…":cuShort(end)):"";
-  const tip=cuTip(name,d);
+  const tip=cuTip(k,name,d);
   return `<button type="button" class="cu${cls}" data-prov="${k}" title="${esc(tip)}" aria-label="${esc(parts.join(" ")+" "+tip.split("\n")[0]+".")}"><div class="cu-h"><span class="cu-name">${cuLogo(k)}${name}${when?`<i class="cu-rst">${when}</i>`:""}</span><span><b>${fmt(used)}</b>${capTxt}</span></div><div class="cu-bar"><i style="width:${Math.min(100,used)}%"></i>${mark}</div>${fhRow}</button>`;
 }
 function cuPaint(){const el=$("#cu");if(!el)return;

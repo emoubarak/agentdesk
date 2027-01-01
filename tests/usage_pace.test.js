@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const from = html.indexOf("const cuLeft=");
 const to = html.indexOf("function cuPaint(");
 assert.ok(from > 0 && to > from, "usage helpers are in index.html");
-const cuProv = new Function("esc", "cuHint", html.slice(from, to) + "\nreturn cuProv;")(s => String(s), s => s);
+const cuProv = new Function("esc", "cuHint", "db", html.slice(from, to) + "\nreturn cuProv;")(s => String(s), s => s, { ui: {} });
 
 const DAY = 864e5;
 const fmt = n => Math.round(n) + "%";

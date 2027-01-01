@@ -1799,7 +1799,7 @@ test("Sidebar usage: a block for each provider with reset countdowns under each 
   assert.match(agy.querySelector(".cu-rst").textContent, /Sat 10:00/, "weekly reset time");
   const label = x => x.getAttribute("aria-label");
   assert.ok(label(agy).includes("5h: 100% used"), "the spoken label keeps the full reading");
-  assert.equal(agy.title, "Antigravity gives no subscription date");
+  assert.equal(agy.title, "Antigravity: set the renewal date in Settings");
   // Claude: week bar with reset time, then 5h bar
   const cl = prov("claude");
   assert.match(cl.querySelector(".cu-h").textContent, /31%/);
@@ -1876,6 +1876,26 @@ test("Sidebar usage: a click on the plan shown opens the hidden ones below it, a
   assert.equal(shown(), "claude");
   assert.equal(reads().length, n + 5, "closing reads nothing");
   assert.deepStrictEqual(Object.keys(p.server().ui.usageOff), ["antigravity", "opencode", "codex", "grok"], "choice in Settings untouched");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Sidebar usage: the renewal date set in Settings shows in the tooltip and comes back every month", async () => {
+  const p = page({ data: { rev: 1, ui: { usageRenew: { antigravity: "2026-08-31" } }, notes: {} } });
+  await p.settle();
+  const tip = k => p.d.querySelector(`#cu .cu[data-prov="${k}"]`).title;
+  assert.equal(tip("antigravity"), "Antigravity renews on 31 Oct 2026 (in 14 days)", "a past date moves to the next month that is due");
+  p.d.querySelector("#setBtn").click(); await p.settle();
+  const inp = k => p.d.querySelector(`#sDlg [data-usgr="${k}"]`), set = (k, v) => { inp(k).value = v; inp(k).dispatchEvent(new p.w.Event("change", { bubbles: true })) };
+  assert.equal(inp("antigravity").value, "2026-08-31");
+  assert.ok(!inp("codex") && !inp("grok"), "not asked when the provider gives it");
+  set("claude", "2026-10-17");
+  assert.equal(tip("claude"), "Claude renews on 17 Oct 2026 (today)");
+  set("opencode", "2026-11-20");
+  assert.match(tip("opencode"), /^OpenCode Go renews on 20 Nov 2026 \(in 34 days\)\n/, "the date set wins over the estimate");
+  await until(() => p.server().ui.usageRenew?.claude === "2026-10-17");
+  set("claude", "");
+  assert.equal(tip("claude"), "Claude: set the renewal date in Settings");
+  await until(() => !("claude" in p.server().ui.usageRenew));
   assert.deepStrictEqual(p.errors, []);
 });
 
