@@ -61,6 +61,21 @@ class Access(unittest.TestCase):
         self.assertTrue(self.ok("203.0.113.2", Origin="http://pc:8420"))
         self.assertFalse(Fake("203.0.113.2", {"Host": "evil.example"})._term_ok())     # DNS rebinding
 
+    def test_files_of_a_sandboxed_preview(self):
+        """Brave sends Origin: null for every file of a sandboxed page: they load, a script of the page reads nothing."""
+        def ok(dest, mode, page=True, origin="null"):
+            h = {"Host": "pc:8420", "Origin": origin, "Sec-Fetch-Dest": dest, "Sec-Fetch-Mode": mode}
+            return Fake("203.0.113.2", h)._term_ok(page=page)
+        for dest, mode in (("style", "no-cors"), ("script", "no-cors"), ("script", "cors"), ("font", "cors"), ("image", "no-cors"),
+                           ("video", "no-cors"), ("iframe", "navigate")):
+            self.assertTrue(ok(dest, mode), (dest, mode))
+            self.assertFalse(ok(dest, mode, page=False), (dest, mode))                 # the rest of the terminal API
+            self.assertFalse(ok(dest, mode, origin="http://evil.example"), (dest, mode))
+        self.assertFalse(ok("empty", "cors"))                                          # fetch()
+        self.assertFalse(ok("image", "cors"))                                          # pixels read through a canvas
+        self.assertFalse(Fake("203.0.113.2", {"Host": "pc:8420", "Origin": "null"})._term_ok(page=True))
+        self.assertFalse(Fake("203.0.113.4", {"Host": "pc:8420", "Origin": "null", "Sec-Fetch-Dest": "style", "Sec-Fetch-Mode": "no-cors"})._term_ok(page=True))
+
     def test_ip_behind_tailscale_serve(self):
         h = {"Tailscale-User-Login": "me@x", "X-Forwarded-For": "203.0.113.2"}
         self.assertEqual(Fake("203.0.113.1", h).client_ip(), "203.0.113.2")
@@ -171,6 +186,10 @@ class Sessions(unittest.TestCase):
                     self.assertEqual(x.headers["Content-Type"], "text/javascript; charset=utf-8")
                     self.assertEqual(x.headers["Access-Control-Allow-Origin"], "*")
                     self.assertEqual(x.read(), b"window.ok=1")
+                    self.assertIsNone(x.headers["Content-Security-Policy"])
+                open(os.path.join(server.TERM_IMG, "assets", "next.html"), "w").write("<h1>Next</h1>")
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/term/page/{tok}/assets/next.html") as x:
+                    self.assertEqual(x.headers["Content-Security-Policy"], "sandbox allow-scripts")
                 for bad in (f"http://127.0.0.1:{self.port}/api/term/page/{tok}/../rapport.pdf",
                             f"http://127.0.0.1:{self.port}/api/term/page/{tok}/%2e%2e/rapport.pdf"):
                     with self.assertRaises(urllib.error.HTTPError) as cm:

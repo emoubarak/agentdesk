@@ -675,13 +675,21 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         return peer
 
-    def _term_ok(self):
+    def _page_part(self):
+        """A file that a sandboxed HTML preview loads (style, script, font, image, video, linked page). Its origin is
+        "null": Chrome says so for fonts only, Brave for every file. What a script of that page could read (fetch, image
+        pixels) stays refused: the browser sets Sec-Fetch-*, a page cannot."""
+        dest, mode = self.headers.get("Sec-Fetch-Dest"), self.headers.get("Sec-Fetch-Mode")
+        return self.headers.get("Origin") == "null" and (dest in ("style", "script", "font") or
+                                                         mode in ("no-cors", "navigate") and dest in ("image", "audio", "video", "iframe", "document"))
+
+    def _term_ok(self, page=False):
         """A terminal is a shell on this machine: only from the dashboard page (Origin), from this machine or a Tailscale
         device of the same account. Loopback connections need DASH_LOCAL_TERMINALS=1."""
         if self._bad_host():
             return False
         o = self.headers.get("Origin")
-        if o and urllib.parse.urlparse(o).netloc != self.headers.get("Host"):
+        if o and urllib.parse.urlparse(o).netloc != self.headers.get("Host") and not (page and self._page_part()):
             return False
         peer = self.client_address[0]
         if peer.startswith("127.") or peer == "::1":
@@ -735,6 +743,8 @@ class Handler(BaseHTTPRequestHandler):
         if ctype.startswith("text/") or ctype in ("application/json", "application/javascript", "application/xml", "image/svg+xml"):
             ctype += "; charset=utf-8"
         extra = {"X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*"}
+        if ctype.split(";")[0] in INLINE and not ctype.startswith("text/javascript"):  # a linked page is sandboxed like the first
+            extra["Content-Security-Policy"] = "sandbox allow-scripts"
         if os.path.getsize(cand) > 2 * 1024 * 1024:
             return self._stream(cand, ctype, extra)
         return self._send(200, readf(cand), ctype, extra=extra)
@@ -742,7 +752,7 @@ class Handler(BaseHTTPRequestHandler):
     def _term_get(self, path, q):
         if self.head:
             return self._send(405, b"{}")
-        if not self._term_ok():
+        if not self._term_ok(page=path.startswith("/api/term/page/")):
             return self._msg(403, "terminals are restricted to your Tailscale devices")
         if path == "/api/term":
             try:
