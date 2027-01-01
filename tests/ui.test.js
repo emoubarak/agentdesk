@@ -168,7 +168,7 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
           },
           grok: { error: "Grok CLI is not signed in on this PC: run `grok login`." },
         });
-        if (url.pathname === "/api/agents/send") { const b = JSON.parse(o.body); return res(200, { inst: b.inst, profile: b.profile, kind: "task", id: 300, when: "now", next: null, ended: false, status: "en_attente", word: "waiting", question: "", takeover: "", url: "http://pc:8090/#taches/300" }) }
+        if (url.pathname === "/api/agents/stop") return w.__stopKo ? res(502, { message: "Browsie unreachable" }) : res(200, { message: "schedule stopped" });
         return res(404, {});
       };
     },
@@ -410,75 +410,72 @@ test("Due date and Markdown", async () => {
   assert.deepStrictEqual([...new Set(attrs)].sort(), ["href", "rel", "target"]);
 });
 
-test("browsie: profile per project, issue assigned, state on the row, run in the calendar", async () => {
-  const AGENTS_FX = { instances: [{ key: "browsie", label: "Browsie", ok: true, error: "", profiles: [{ name: "acme", notes: "" }, { name: "ephemere", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }, { key: "haiku", label: "Claude Haiku 5.5" }] }],
-    links: { "demo-user/tool#2": { inst: "browsie", profile: "acme", kind: "task", id: 12, when: "now", next: null, ended: false, status: "a_valider", word: "to review", question: "Click Publish", takeover: "http://pc:8095/t/abc", url: "http://pc:8090/#taches/12" },
-             "demo-user/tool#3": { inst: "browsie", profile: "acme", kind: "schedule", id: 4, when: "every Monday at 09:00", next: new Date("2026-10-19T09:00:00").getTime() / 1000, ended: false, status: "planifiee", word: "scheduled", question: "", takeover: "", url: "" } } };
-  const p = page({ hash: "#demo-user/tool", agents: AGENTS_FX });
+// Issues are no longer assigned to browsie from here: those already linked keep their state, and their schedule can be stopped.
+const BROWSIE = { key: "browsie", label: "Browsie", ok: true, error: "", paused: "", profiles: [{ name: "acme", notes: "" }, { name: "ephemere", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }] };
+const BROWSIE_LINKS = {
+  "demo-user/tool#2": { inst: "browsie", profile: "acme", kind: "task", id: 12, when: "now", next: null, ended: false, status: "a_valider", word: "to review", question: "Click Publish", takeover: "http://pc:8095/t/abc", url: "http://pc:8090/#taches/12" },
+  "demo-user/tool#3": { inst: "browsie", profile: "acme", kind: "schedule", id: 4, when: "every Monday at 09:00", next: new Date("2026-10-19T09:00:00").getTime() / 1000, ended: false, status: "planifiee", word: "scheduled", question: "", takeover: "", url: "" } };
+
+test("browsie: a linked issue keeps its state on the row, its details in the issue and its run in the calendar", async () => {
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [BROWSIE], links: BROWSIE_LINKS } });
   await p.settle(); await p.settle();
-  const box = p.d.querySelector("#agentsbox");
-  assert.match(box.textContent, /Browsie/);
   const tag = p.d.querySelector('.iss[data-i="2"] .tag.jv');
   assert.match(tag.textContent, /to review · Take over/);
   assert.strictEqual(tag.getAttribute("href"), "http://pc:8095/t/abc");
   assert.match(p.d.querySelector('.iss[data-i="3"] .tag.jv').textContent, /scheduled · every Monday at 09:00/);
-  const sel = p.d.querySelector("#agentsProj");
-  sel.value = "browsie:acme"; sel.dispatchEvent(new p.w.Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 400));
-  assert.strictEqual(p.server().ui.agents["demo-user/tool"], "browsie:acme");
-  p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
-  const b = p.d.querySelector("#iAgents");
-  assert.ok(!b.hidden, "button visible on an issue I opened");
-  b.click(); await p.settle();
-  assert.strictEqual(p.d.querySelector("#jProf").value, "browsie:acme");
-  assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet", "default model");
-  assert.ok(p.d.querySelector("#jAtBox").hidden && p.d.querySelector("#jRepBox").hidden);
-  p.d.querySelector("#jWhen").value = "repeat"; p.d.querySelector("#jWhen").dispatchEvent(new p.w.Event("change"));
-  p.d.querySelector("#jFreq").value = "week"; p.d.querySelector("#jFreq").dispatchEvent(new p.w.Event("change"));
-  p.d.querySelector("#jDow").value = "1"; p.d.querySelector("#jTime").value = "08:30";
-  assert.ok(!p.d.querySelector("#jDowBox").hidden && p.d.querySelector("#jDomBox").hidden);
-  p.d.querySelector("#jSend").click(); await p.settle();
-  const sent = JSON.parse(p.calls.find(c => c.path === "/api/agents/send").body);
-  assert.deepStrictEqual([sent.repo, sent.n, sent.inst, sent.profile, sent.when, sent.cron, sent.label], ["demo-user/tool", 1, "browsie", "acme", "repeat", "30 8 * * 1", "every Monday at 08:30"]);
-  assert.match(p.d.querySelector("#iAgentsSt").textContent, /Assigned to Browsie/);
+  p.d.querySelector('.iss[data-i="2"] .t').click(); await p.settle();
+  assert.ok(!p.d.querySelector("#iAgentsBox").hidden);
+  const st = p.d.querySelector("#iAgentsSt");
+  assert.match(st.textContent, /Assigned to Browsie, profile acme/);
+  assert.match(st.textContent, /Browsie asks: Click Publish/);
+  assert.strictEqual(st.querySelector("a.pri").getAttribute("href"), "http://pc:8095/t/abc");
+  assert.strictEqual(p.d.querySelector("#jStop"), null, "a single task has no schedule to stop");
   p.d.querySelector("#iDlg").close();
   p.w.scrollTo = () => {}; p.w.location.hash = "#calendar/week/2026-10-19"; await p.settle(); await p.settle();
   assert.match(p.d.querySelector("#main").textContent, /Browsie: Old issue #3/);
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("browsie: without a default profile the model stays Sonnet once one is chosen", async () => {
-  const AGENTS_FX = { instances: [{ key: "browsie", label: "Browsie", ok: true, error: "", profiles: [{ name: "acme", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }, { key: "haiku", label: "Claude Haiku 5.5" }] }], links: {} };
-  const p = page({ hash: "#demo-user/tool", agents: AGENTS_FX });
+test("browsie: the schedule of a linked issue is stopped from the issue, and stays when browsie refuses", async () => {
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [BROWSIE], links: BROWSIE_LINKS } });
   await p.settle(); await p.settle();
-  p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
-  p.d.querySelector("#iAgents").click(); await p.settle();
-  assert.strictEqual(p.d.querySelector("#jProf").value, "");
-  assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet");
-  p.d.querySelector("#jProf").value = "browsie:acme"; p.d.querySelector("#jProf").dispatchEvent(new p.w.Event("change"));
-  assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet");
-  p.d.querySelector("#jSend").click(); await p.settle();
-  assert.strictEqual(JSON.parse(p.calls.find(c => c.path === "/api/agents/send").body).engine, "sonnet");
+  p.d.querySelector('.iss[data-i="3"] .t').click(); await p.settle();
+  assert.match(p.d.querySelector("#iAgentsSt").textContent, /Next run: Monday,? 19 October/);
+  p.w.__stopKo = true;
+  p.d.querySelector("#jStop").click(); await p.settle();
+  assert.ok(!p.d.querySelector("#jStop").disabled, "can be tried again");
+  assert.ok(p.d.querySelector('.iss[data-i="3"] .tag.jv'));
+  p.w.__stopKo = false;
+  p.d.querySelector("#jStop").click(); await p.settle();
+  const sent = p.calls.filter(c => c.path === "/api/agents/stop");
+  assert.deepStrictEqual(sent.map(c => [c.m, JSON.parse(c.body)]), [["POST", { repo: "demo-user/tool", n: 3 }], ["POST", { repo: "demo-user/tool", n: 3 }]]);
+  assert.ok(p.d.querySelector("#iAgentsBox").hidden);
+  p.d.querySelector("#iDlg").close(); await p.settle(); // the page behind is redrawn once the dialog is closed
+  assert.strictEqual(p.d.querySelector('.iss[data-i="3"] .tag.jv'), null);
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("browsie: button hidden with no reachable instance", async () => {
-  const p = page({ hash: "#demo-user/tool", agents: { instances: [{ key: "browsie", label: "Browsie", ok: false, error: "Browsie unreachable", profiles: [], engines: [] }], links: {} } });
+test("browsie: nothing offers to assign an issue to it, even with a reachable instance", async () => {
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [BROWSIE], links: {} } });
   await p.settle(); await p.settle();
-  assert.match(p.d.querySelector("#agentsbox").textContent, /unreachable/);
+  assert.doesNotMatch(p.d.querySelector("#main").textContent, /Browsie/, "no default profile on the project page");
   p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
-  assert.ok(p.d.querySelector("#iAgents").hidden);
+  const dlg = p.d.querySelector("#iDlg");
+  assert.ok(dlg.open);
+  assert.ok(dlg.querySelector("#iClaude"), "Assign to agent stays");
+  assert.deepStrictEqual([...dlg.querySelectorAll("button")].map(b => b.textContent).filter(t => /browsie/i.test(t)), []);
+  assert.ok(p.d.querySelector("#iAgentsBox").hidden);
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("browsie: a paused instance is shown as paused, never red", async () => {
-  const ok = { key: "browsie", label: "Browsie", ok: true, error: "", paused: "", profiles: [{ name: "acme", notes: "" }], engines: [] };
-  const pause = { key: "second-instance", label: "second-instance", ok: false, error: "", paused: "paused on purpose since 17/11/2026", profiles: [], engines: [] };
-  const p = page({ hash: "#demo-user/tool", agents: { instances: [ok, pause], links: {} } });
+test("browsie: with an unreachable or paused instance, linked issues keep their last known state", async () => {
+  const off = { ...BROWSIE, ok: false, error: "Browsie unreachable", profiles: [], engines: [] };
+  const pause = { ...BROWSIE, key: "second-instance", label: "second-instance", ok: false, paused: "paused on purpose since 17/11/2026", profiles: [], engines: [] };
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [off, pause], links: BROWSIE_LINKS } });
   await p.settle(); await p.settle();
-  const box = p.d.querySelector("#agentsbox");
-  assert.match(box.textContent, /second-instance is paused: paused on purpose since 17\/11\/2026\. Its profiles are not offered\./);
-  assert.strictEqual(box.querySelector('[style*="--danger"]'), null);
-  assert.ok(!p.w.eval('pkOpts("agentsProj").map(o => o.v)').some(v => /second-instance/.test(v)));
+  assert.match(p.d.querySelector('.iss[data-i="2"] .tag.jv').textContent, /to review/);
+  p.d.querySelector('.iss[data-i="3"] .t').click(); await p.settle();
+  assert.match(p.d.querySelector("#iAgentsSt").textContent, /every Monday at 09:00/);
   assert.deepStrictEqual(p.errors, []);
 });
 

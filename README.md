@@ -88,7 +88,7 @@ A terminal is a shell on the host. By default, AgentDesk binds to loopback and r
 - **One Python process** (zero pip dependencies) and **one HTML file** (zero build step).
 - **Hand-written WebSocket relay** so terminals share the page's origin and access checks.
 - **SWR caching** for GitHub GraphQL and loop status so switching tabs stays instant.
-- **Optional integrations** (off by default): [agent-loop](https://github.com/mahdidaemon/agent-loop), [browsie](https://github.com/mahdidaemon/browsie), [routines](https://github.com/mahdidaemon/routines), remote SSH host, and local STT. See [docs/instance.md](docs/instance.md).
+- **Optional integrations** (off by default): [agent-loop](https://github.com/mahdidaemon/agent-loop), [browsie](https://github.com/mahdidaemon/browsie), [routines](https://github.com/mahdidaemon/routines), remote SSH host, and local STT. See [docs/instance.md](docs/instance.md). The issues view does not assign issues to browsie; issues already linked to it keep their status, and their schedules can be stopped from the issue.
 
 ## Tests
 
