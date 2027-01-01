@@ -1142,6 +1142,33 @@ test("Chat: an answer being written never lands in the next question", async () 
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Chat: a countdown in a question does not move what is being read, pressed, selected or written", async () => {
+  const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE()] });
+  const Q = (t, o) => DLG({ title: "Bash command", amend: true, body: [{ code: true, text: "cat > pages.py\nimport re" }, { code: false, text: `Read the command.\nClaude Code will automatically block this request in ${t}, to avoid holding up` }, { code: false, text: "Proceed?" }],
+    options: [OPT("Yes", { cur: true }), OPT("No")], ...o });
+  let n = 1; const show = dlg => { p.w.__chat = { session: "s1", items: [], next: ++n, live: "claude", dlg } };
+  show(Q("1:29")); await p.settle(); await p.settle();
+  const box = p.d.querySelector(".tchat .cask"), $ = x => box.querySelector(x), all = () => [$(".cas"), $("pre"), $('[data-cpick="1"]'), $("[data-cfree]"), $(".cah b")];
+  const was = all(), f = $("[data-cfree]"), note = box.querySelectorAll(".cas p")[0].firstChild, sel = p.w.getSelection();
+  was[0].scrollTop = 120; was[1].scrollTop = 300;
+  f.focus(); f.value = "use another"; f.dispatchEvent(new p.w.Event("input", { bubbles: true })); f.setSelectionRange(3, 3);
+  sel.setBaseAndExtent(note, 0, note, 8);
+  show(Q("1:28")); await until(() => /in 1:28,/.test(box.textContent));
+  assert.ok(all().every((x, i) => x === was[i]), "nothing is drawn again");
+  assert.deepStrictEqual([was[0].scrollTop, was[1].scrollTop, f.value, f.selectionStart, p.d.activeElement === f, sel.toString()], [120, 300, "use another", 3, true, "Read the"]);
+  show(Q("1:27", { cut: 3, input: true, options: [OPT("Yes"), OPT("No", { cur: true })], foot: "a note" })); await until(() => /in 1:27,/.test(box.textContent));
+  assert.match(box.querySelector(".cas").firstElementChild.textContent, /^3 lines are not shown/, "what is new takes its place");
+  assert.strictEqual(box.querySelector(".cas").lastElementChild.textContent, "a note");
+  assert.ok(all().every((x, i) => x === was[i]) && was[1].scrollTop === 300);
+  assert.deepStrictEqual([f.placeholder, f.value, box.querySelectorAll(".caf .tmic,.caf .cmicslot").length], ["Or write your own answer", "use another", 1]);
+  show(Q("1:26")); await until(() => /in 1:26,/.test(box.textContent));
+  const ref = p.d.createElement("div"), txt = e => [...e.querySelectorAll(".cas>:not(.caf)")].map(x => x.outerHTML); ref.innerHTML = box._h;
+  assert.deepStrictEqual(txt(box), txt(ref), "same as drawn from scratch");
+  show(Q("1:25", { sig: "s2" })); await until(() => /in 1:25,/.test(box.textContent));
+  assert.ok($(".cas") !== was[0] && !$(".cas").scrollTop, "another question is read from its top");
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Chat: a permission that does not fit says so; keys for a raw screen do not answer a question", async () => {
   const p = page({ view: "chat", hash: "#terminals", term: [CLAUDE()] });
   p.w.__chat = { session: "s1", items: [], next: 1, live: "claude", dlg: DLG({ title: "Permission", cut: 55, body: [{ code: true, text: "51 print(51)" }], options: [OPT("Yes", { cur: true }), OPT("No")] }) };

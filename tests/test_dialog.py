@@ -138,6 +138,19 @@ class Read(unittest.TestCase):
         self.assertIsNone(read("claude-scrolled"))
         self.assertTrue(dialog.scrolled(raw("claude-scrolled")))
 
+    def test_countdown(self):
+        """Claude's "will automatically block this request in 1:29" runs, shows up late and wraps: still the same question."""
+        s = raw("claude-countdown")
+        line = next(x for x in s.split("\n") if "automatically" in x)
+        d = read("claude-countdown")
+        self.assertEqual((d["title"], labels(d), d["body"][-1]["text"]), ("Bash command", ["Yes", "No"], "Do you want to proceed?"))
+        self.assertIn("in 1:29, to avoid", d["body"][-2]["text"], "still said")
+        for other in (line.replace("1:29", "1:28"), line.replace("1:29", "0:05"), line.replace("1:29", "45s"), line.replace("1:29", "1m 5s"), line.replace("holding up", "holding\n up"), None):
+            n = dialog.read("claude", s.replace(line, other) if other else s.replace(line + "\n", ""))
+            self.assertEqual(n["sig"], d["sig"], other)
+        self.assertNotEqual(dialog.read("claude", s.replace("row(7)", "row(8)"))["sig"], d["sig"])
+        self.assertNotEqual(dialog.read("claude", s.replace("can't rule out", "can rule out"))["sig"], d["sig"])
+
     def test_opencode_last_line(self):
         """"Reject" under the cursor is a button; "Type your own answer" is a field, also among boxes ("enter done")."""
         for name in ("oc-perm", "oc-perm2", "oc-perm-edit"):
@@ -254,6 +267,18 @@ class Answer(unittest.TestCase):
         f.out = ("esc",)
         self.assertEqual(self.run_on(f, sig="0123456789abcdef", text="hello"), {"dlg": None, "stale": True})
         self.assertEqual((f.keys, f.typed), ([], ""))
+
+    def test_answered_while_a_countdown_runs(self):
+        f, n = Fake(["Yes", "No"]), [90]
+        draw = f.draw
+
+        def tick():
+            n[0] -= 1
+            return draw().replace(" Which one?", f" ⚠ Claude Code will automatically block this request in {n[0] // 60}:{n[0] % 60:02d}, to avoid holding up an unattended session\n\n Which one?")
+        f.draw = tick
+        self.assertEqual((self.run_on(f, pick=1), f.out), ({"dlg": None}, ("pick", "No", "")))
+        f.out, f.keys, f.dead = None, [], True
+        self.assertIn("did not react", self.run_on(f, pick=1)["error"], "the time that runs is not a reaction")
 
     def test_check_then_submit(self):
         f = Fake(["Home", "Cart"], multi=True)

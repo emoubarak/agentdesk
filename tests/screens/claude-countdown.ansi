@@ -1,0 +1,52 @@
+[38;5;222m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ [1mBash command[0m
+ [38;5;146mWrite the menu and the single list that feeds it[39m
+
+[38;5;102m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ [39m│ cd ~/demo/site; cat > pages.py <<'E'
+ [39m│ #!/usr/bin/env python3
+ [39m│ """The pages are listed here once."""
+ [39m│ 
+ [39m│ import re
+ [39m│ import sys
+ [39m│ row(1)
+ [39m│ row(2)
+ [39m│ row(3)
+ [39m│ row(4)
+ [39m│ row(5)
+ [39m│ row(6)
+ [39m│ row(7)
+ [39m│ row(8)
+ [39m│ row(9)
+ [39m│ row(10)
+ [39m│ row(11)
+ [39m│ row(12)
+ [39m│ row(13)
+ [39m│ row(14)
+ [39m│ row(15)
+ [39m│ row(16)
+ [39m│ row(17)
+ [39m│ row(18)
+ [39m│ row(19)
+ [39m│ row(20)
+ [39m│ row(21)
+ [39m│ row(22)
+ [39m│ row(23)
+ [39m│ row(24)
+ [39m│ row(25)
+ [39m│ row(26)
+ [39m│ row(27)
+ [39m│ row(28)
+ [39m│ row(29)
+ [39m│ row(30)
+ [39m│ E
+[38;5;102m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ [39m│ Claude Code can't be sure it read this command the way the shell will, so it can't rule out a dangerous removal. Read the command, and don't go ahead
+ │ if you can't tell what it does.
+ [38;5;222m⚠ Claude Code will automatically block this request in 1:29, to avoid holding up an unattended session[39m
+
+ [39mDo you want to proceed?
+ [38;5;80m❯ [38;5;146m1. [38;5;80mYes[39m
+   [38;5;146m2. [39mNo
+
+ [38;5;146mtab to amend · ctrl+x r to report unwanted prompt · esc to cancel[39m

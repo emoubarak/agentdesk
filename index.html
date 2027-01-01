@@ -3844,6 +3844,18 @@ function askHtml(c,who){const d=c.dlg,scr=askScreen(c);
     +`<div class="cas">${d.cut?`<p class="cacut">${d.cut>0?d.cut+" lines are":"Part of this is"} not shown: another page keeps this terminal small. Read it all with Show screen, PgUp and PgDn before you answer.</p>`:""}${d.body.map((b,i)=>i===plan?`<div class="cm a">${chatMd(d.plan,[],c.id)}</div>`:b.code?`<pre>${esc(b.text)}</pre>`:`<p${i===last&&(o.length||d.input)&&(!menu||/\?$/.test(b.text))?' class="q"':""}>${esc(b.text)}</p>`).join("")}${d.filter?field("Type to filter the list",1):""}<div class="caol">${opts}</div>${d.filter?"":say?field(o.length?"Or write your own answer":"Write your answer"):instead?field("Or refuse and say what to do instead"):""}${foot&&!d.adjust?`<p class="cafn">${esc(foot)}</p>`:""}</div>`
     +(ends!=='<span class="sp"></span>'?`<div class="cak">${ends}</div>`:"")}
 function askFit(t){if(!t)return;t.style.height="auto";t.style.height=Math.min(t.scrollHeight,innerHeight*.24)+"px"}
+// The same question drawn again (a countdown runs in its text): only what differs is touched, so that the scroll positions,
+// a selection, a press in progress and what is being written or dictated are left alone.
+const askKind=n=>n.nodeName+(n.getAttribute?.("class")||"").split(" ")[0];
+function askPatch(a,b){if(a.isEqualNode(b))return;
+  if(a.nodeType===3){const o=a.data,n=b.data;let i=0,j=0;while(i<o.length&&i<n.length&&o[i]===n[i])i++;while(j<o.length-i&&j<n.length-i&&o[o.length-1-j]===n[n.length-1-j])j++;a.replaceData(i,o.length-i-j,n.slice(i,n.length-j));return}
+  if(b.classList.contains("caf")){a.className=b.className;for(const k of ["placeholder","aria-label"])a.firstChild.setAttribute(k,b.firstChild.getAttribute(k));return}
+  for(const x of [...a.attributes])if(!b.hasAttribute(x.name))a.removeAttribute(x.name);
+  for(const x of b.attributes)if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value);
+  const drop=(x,to)=>{while(x!==to){const n=x.nextSibling;x.remove();x=n}};let at=a.firstChild;
+  for(const n of [...b.childNodes]){let m=at;while(m&&askKind(m)!==askKind(n))m=m.nextSibling;
+    if(m){drop(at,m);at=m.nextSibling;askPatch(m,n)}else a.insertBefore(n,at)}
+  drop(at,null)}
 function chatAsk(c){const box=c.askEl,on=askOn(c),s=TS.find(x=>x.id===c.id),had=!box.hidden,a=document.activeElement,fine=matchMedia("(pointer:fine)").matches;
   c.el.classList.toggle("asking",on);
   if(!on){box.hidden=true;c.scr=false;if(box._h){const back=box.contains(a);askKeep(c);box._sig=undefined;box.innerHTML=box._h="";if(back&&fine)c.ta.focus({preventScroll:true})}return}
@@ -3852,9 +3864,11 @@ function chatAsk(c){const box=c.askEl,on=askOn(c),s=TS.find(x=>x.id===c.id),had=
     if(sig!==box._sig&&box._sig!==undefined&&!(c.dlg?.filter&&box._fil))askKeep(c);
     box._fil=!!c.dlg?.filter;
     if(sig&&c.wrote?.sig===sig&&c.ta.value===c.wrote.t){c.freeV=c.wrote.t;c.ta.value="";c.wrote=null;c.ta.dispatchEvent(new Event("input"))}// the same question again
-    box.innerHTML=h;box._h=h;box._sig=sig;
-    const f=box.querySelector("[data-cfree]");if(f){f.value=c.freeV;box.querySelector(".cmicslot").outerHTML=micBtn(1);requestAnimationFrame(()=>askFit(f));if(inF){f.focus({preventScroll:true});f.setSelectionRange(pos,pos)}}
-    const sc=box.querySelector(".cas");if(sc)sc.scrollTop=top;if(key)box.querySelector(key)?.focus({preventScroll:true})}
+    const same=sig&&sig===box._sig&&!askScreen(c)&&!box.querySelector(".csc");
+    if(same){const n=box.cloneNode(false);n.innerHTML=h;askPatch(box,n)}else box.innerHTML=h;
+    box._h=h;box._sig=sig;
+    const f=box.querySelector("[data-cfree]"),slot=box.querySelector(".cmicslot");if(slot){f.value=c.freeV;slot.outerHTML=micBtn(1);requestAnimationFrame(()=>askFit(f));if(inF){f.focus({preventScroll:true});f.setSelectionRange(pos,pos)}}
+    const sc=box.querySelector(".cas");if(sc&&!same)sc.scrollTop=top;if(key&&!box.contains(document.activeElement))box.querySelector(key)?.focus({preventScroll:true})}
   const pre=box.querySelector(".csc");if(pre&&pre._t!==c.raw){const first=!pre._t&&!!c.raw;pre._t=c.raw;pre.textContent=c.raw||"Reading the screen…";if(first)pre.parentElement.scrollTop=1e6}
   if(!had){box.hidden=false;if(pre)pre.parentElement.scrollTop=1e6}
   if(!had&&a===c.ta)box.focus({preventScroll:true});// what is being typed stays in the composer, it must not answer the question

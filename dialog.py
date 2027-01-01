@@ -446,9 +446,14 @@ def _blocks(R, code=False):
     return out
 
 
+# Claude refuses by itself a permission nobody answers: this line shows up late and its time runs, the question stays the same.
+_CLOCK = re.compile(r"\s*(?:⚠\S*\s*)?Claude Code will automatically \w+ this request in \d+(?::\d\d|\s?(?:m|s|min|sec|minutes?|seconds?)\b)(?: \d+\s?s\b)?"
+                    r"(?:, to avoid holding up an unattended session\.?)?".replace(" ", r"\s+"))
+
+
 def _sig(d):
-    """Same window, same question: the cursor, the checked boxes and what is being typed do not count."""
-    s = [d["title"], d["step"], [b["text"] for b in d["body"]], [t["label"] for t in d["tabs"] if not t["on"]], [t["label"] for t in d["tabs"] if t["on"]],
+    """Same window, same question: the cursor, the checked boxes, what is being typed and a countdown do not count."""
+    s = [d["title"], d["step"], [t for b in d["body"] if (t := b["text"] if b["code"] else _CLOCK.sub("", b["text"]))], [t["label"] for t in d["tabs"] if not t["on"]], [t["label"] for t in d["tabs"] if t["on"]],
          ["" if o.get("free") else o["label"] for o in d["options"]]]
     return hashlib.sha1(repr(s).encode()).hexdigest()[:16]
 
