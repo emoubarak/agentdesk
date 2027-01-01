@@ -4208,7 +4208,7 @@ function chatRender(c,items){
       r.innerHTML=`<summary>${si(ic)}<span class="acv">${esc(verb)}</span><span class="acg">${esc(actTarget(it))}</span><i class="tst run"></i></summary><div class="tb">${chatTool(it)}</div>`;
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
-    if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=chatCross(it.text)||`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
+    if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&!it.images&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=chatCross(it.text)||`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
     else if(it.role==="assistant"||it.role==="note"){raw=cleanSurface(cleanCmd(it.text));
       h=`<div class="cm a${it.note||it.role==="note"?" note":""}"${it.note===false?' data-fin="1"':""}>${chatText(c,raw)}</div>`}
     else if(it.role==="agent")h=it.cross?chatCross(it.text):chatSub(c,it);

@@ -15,7 +15,7 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | `DASH_DATA`, `DASH_FILES` | `$DASH_HOME/data.json`, `/files` | settings and notes, uploaded files |
 | `DASH_SECRETS` | `$DASH_HOME/secrets` | `github-token`, `caldav.env` (`CALDAV_URL`, `CALDAV_USER`, `CALDAV_PASS`, `CALDAV_CAL`) |
 | `DASH_BACKUPS`, `DASH_TRASH` | `$DASH_HOME/backups`, `/trash` | hourly copies, deleted files |
-| `DASH_GH_CACHE`, `DASH_TERM_STATE`, `DASH_TERM_IMG` | under `$DASH_HOME` | cache, terminal state, pasted images |
+| `DASH_GH_CACHE`, `DASH_TERM_STATE`, `DASH_TERM_IMG` | under `$DASH_HOME` | cache, terminal state, pasted images (and copies of the pictures sent in Claude Code conversations, so the Chat view can show them) |
 | `DASH_REPOS_DIR` | `~/repos` | clones, laid out as `<owner>/<repo>` |
 | `DASH_RADICALE` | `~/.local/share/radicale/collections` | backed up hourly if present |
 | `DASH_ALLOWED_HOSTS` | | extra Host names, comma separated (tailnet names are accepted already) |
