@@ -603,7 +603,7 @@ def _tool_list(_args, ctx):
     rows = _visible_terminals()
     out = [{"number": n, "name": _display_name(s), "repo": s.get("repo", ""),
             "agent": s.get("agent") or s.get("kind") or "shell", "state": s.get("state") or "idle",
-            "ask": bool(s.get("ask")), "msg": (s.get("msg") or "")[:160], "queue": len(s.get("queue") or []),
+            "ask": bool(s.get("ask")), "background_commands": s.get("bg") or 0, "msg": (s.get("msg") or "")[:160], "queue": len(s.get("queue") or []),
             "id": s["id"]} for n, s in enumerate(rows, 1)]
     return _ok(count=len(out), terminals=out)
 
@@ -1035,10 +1035,10 @@ def _tool_close(args, ctx, confirmed=False):
         return _err("terminal introuvable")
     label = s.get("name") or os.path.basename(str(s.get("repo", ""))) or tid
     asked = getattr(ctx, "close_asked", None)
-    if s.get("state") in ("busy", "wait") and not confirmed:
+    if (s.get("state") in ("busy", "wait") or s.get("bg")) and not confirmed:
         if asked is not None:
             asked[tid] = time.time()
-        what = "travaille encore" if s.get("state") == "busy" else "attend une réponse"
+        what = "a encore une commande en cours" if s.get("bg") else "travaille encore" if s.get("state") == "busy" else "attend une réponse"
         return _ok(terminal=tid, name=label, closed=False, needs_confirmation=True, question=f"L'agent du terminal {label} {what}. Le fermer quand même ?",
                    next="si l'utilisateur dit oui, appelle confirm_close")
     term.kill(tid)
@@ -1296,7 +1296,7 @@ def _tool_close_done(args, ctx):
         if err:
             return _err(err)
         repo = term.repo_of(folder)
-    rows = [s for s in term.sessions() if (s.get("state") == "done" and not s.get("ask")
+    rows = [s for s in term.sessions() if (s.get("state") == "done" and not s.get("ask") and not s.get("bg")
             and (not repo or s.get("repo") == repo))]
     closed = []
     for s in rows[:30]:
@@ -2206,7 +2206,7 @@ def _bridge(page):
                 tid = s.get("id")
                 if not tid:
                     continue
-                st = s.get("state") or "idle"
+                st = "busy" if s.get("hold") else s.get("state") or "idle"   # commands still running: announced later
                 ask = bool(s.get("ask"))
                 label = s.get("name") or os.path.basename(str(s.get("repo", ""))) or s.get("agent") or s.get("kind") or tid
                 cur[tid] = (st, ask, label, str(s.get("msg") or ""), s.get("t") or 0)

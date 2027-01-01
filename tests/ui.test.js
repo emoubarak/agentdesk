@@ -738,6 +738,26 @@ test("Notification of a terminal outside any project leads to the Terminals view
   assert.strictEqual(p.w.__notifs.at(-1).t, "Claude has finished (~/repos)");
 });
 
+test("Turn over with a command still running: shown as finished at once, notified when the hold ends", async () => {
+  const T = (state, extra) => ({ id: "t000000aa", repo: "demo-user/tool", kind: "claude", created: 1792280000, state, t: 1792280100, msg: "", unseen: false, bg: 0, hold: false, ...extra });
+  const p = page({ hash: "#agenda", term: [T("busy")], sw: true });
+  await p.settle(); await p.settle();
+  const emit = async (...a) => { p.w.__es.emit([T(...a)]); await p.settle(); await p.settle() };
+  await emit("busy");
+  const end = { t: 1792280200, unseen: true, bg: 1 };
+  await emit("done", { ...end, hold: true });
+  const dot = p.w.document.querySelector(".ts.bg");
+  assert.ok(dot, "its own dot, not the working one");
+  assert.match(dot.title, /has finished, a command is still running/);
+  assert.strictEqual(p.w.document.querySelector(".ts.busy"), null);
+  assert.strictEqual(p.w.__shown.length, 0, "no notification yet");
+  await emit("done", end);
+  assert.strictEqual(p.w.__shown.length, 1, "nothing resumed: notified");
+  await emit("done", end);
+  assert.strictEqual(p.w.__shown.length, 1);
+  assert.deepStrictEqual(p.errors, []);
+});
+
 test("Notification: says the subject, the result and what is asked, then leaves once the terminal was looked at", async () => {
   const T = (state, extra) => ({ id: "t000000aa", repo: "demo-user/tool", kind: "claude", created: 1792280000, state, t: 1792280100, msg: "", unseen: false, ...extra });
   const p = page({ hash: "#agenda", term: [T("busy")], sw: true });

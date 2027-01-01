@@ -40,7 +40,10 @@ def main():
         # an idle reminder is not a question: the session stays "done"
         if name == "Notification" and event.get("notification_type") == "idle_prompt":
             return
-        write(base + ".json", {"state": STATES[name], "t": time.time(), "agent": "Claude",
+        # the turn is over but commands it started still run: shown at once, notified later
+        bg = [t for t in event.get("background_tasks") or [] if t.get("status", "running") == "running"] if name == "Stop" else []
+        alone = bg and all(t.get("type") in ("shell", "monitor") for t in bg)
+        write(base + ".json", {**({"bg": len(bg)} if alone else {}), "state": STATES[name], "t": time.time(), "agent": "Claude",
                                "msg": str(event.get("message") or "")[:300], "ask": STATES[name] == "wait"})
 
 

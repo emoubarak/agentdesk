@@ -180,7 +180,7 @@ def message(s, note, pending=()):
 
 
 def _due(s):
-    return s["state"] == "wait" or s["state"] == "done" and s["unseen"]
+    return s["state"] == "wait" or s["state"] == "done" and s["unseen"] and not s.get("hold")
 
 
 def _tell(s):
@@ -201,13 +201,17 @@ def _tell(s):
 
 def changed(prev, rows):
     """Terminals that just finished or started to wait (same rule as the page). An unreachable machine says nothing of
-    its terminals: what was known is kept (None: nothing yet)."""
-    return [s for s in rows if s["state"] in ("wait", "done") and not s.get("offline")
-            and prev.get(s["id"], ()) not in (None, (s["state"], s["t"]))]
+    its terminals: what was known is kept (None: nothing yet). On hold (commands still running): said when it ends."""
+    return [s for s in rows if s["state"] in ("wait", "done") and not s.get("offline") and not s.get("hold")
+            and prev.get(s["id"], ()) not in (None, _stamp(s))]
+
+
+def _stamp(s):
+    return s["state"], s["t"], bool(s.get("hold"))
 
 
 def known(prev, rows):
-    return {s["id"]: (prev or {}).get(s["id"]) if s.get("offline") else (s["state"], s["t"]) for s in rows}
+    return {s["id"]: (prev or {}).get(s["id"]) if s.get("offline") else _stamp(s) for s in rows}
 
 
 def loop(every=3):

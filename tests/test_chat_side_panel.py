@@ -86,7 +86,7 @@ class CL{constructor(){this.s=new Set()}toggle(n,f){(f===undefined?!this.s.has(n
 const document={querySelectorAll:()=>[]};
 const CM=new Map();
 const TS=[{id:"t1",repo:"acme/web",chat:"opencode",state:"busy",name:"Checkout Bot"}];
-const TSTATE={busy:"is working",wait:"is waiting for you",done:"has finished"};
+const TSTATE={busy:"is working",wait:"is waiting for you",done:"has finished"}; const tstate=s=>s.state;
 const TERM_HOME="~/repos";
 const repoTerms=()=>[];
 const termName=s=>s.name||s.id;

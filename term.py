@@ -466,6 +466,9 @@ def _list():
     return out
 
 
+BG_HOLD = 600   # s: a turn ended with commands still running shows at once, but only notifies if nothing resumed by then
+
+
 def sessions():
     """Open terminals, in the order chosen with the mouse, else oldest first."""
     tb = tabs()
@@ -493,6 +496,7 @@ def sessions():
                "agent": str(s.get("agent") or AGENTS.get(x.get("kind", ""), "")),
                "chat": (who := chat_agent(tid, pid, x["kind"])), "queue": _queue_view(tid, who) if st == "busy" and not down else [],
                "ask": bool(s.get("ask")) and st == "wait",
+               "bg": (bg := int(s.get("bg") or 0) if st == "done" else 0), "hold": bool(bg) and time.time() - t < BG_HOLD,
                "live": bool(not down and (proc_info(tid).get("agent") if host == REMOTE_ID else agent_live(pid)))}
         if down:
             row["offline"] = True

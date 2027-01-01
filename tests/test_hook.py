@@ -26,6 +26,15 @@ class Hook(unittest.TestCase):
             self.run_hook(d, "t0000000a", hook_event_name="SessionEnd")
             self.assertFalse(os.path.exists(os.path.join(d, "t0000000a.json")))
 
+    def test_end_with_commands_still_running(self):
+        """The turn is over: "done" at once, with the number of commands left."""
+        shell, agent = {"type": "shell", "status": "running", "command": "make"}, {"type": "subagent", "status": "running"}
+        with tempfile.TemporaryDirectory() as d:
+            for tasks, bg in (([shell, shell], 2), ([shell, {**shell, "status": "completed"}], 1), ([shell, agent], None), ([], None)):
+                self.run_hook(d, "t0000000a", hook_event_name="Stop", background_tasks=tasks)
+                s = self.read(d, "t0000000a.json")
+                self.assertEqual((s["state"], s.get("bg")), ("done", bg))
+
     def test_outside_a_terminal(self):
         with tempfile.TemporaryDirectory() as d:
             self.run_hook(d, "", hook_event_name="Stop")

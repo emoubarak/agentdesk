@@ -604,6 +604,7 @@ dialog label.ck input{width:auto;margin:0}
 .ts.busy{background:var(--th-link);animation:tpulse 1.4s ease-in-out infinite}
 .ts.wait{background:var(--th-warn);box-shadow:0 0 0 3px var(--warnb)}
 .ts.done{background:var(--th-ok)}
+.ts.bg{background:transparent;box-shadow:inset 0 0 0 2px var(--th-ok)}
 @keyframes tpulse{50%{opacity:.3}}
 .nav small.wait{background:var(--warn);color:var(--on);font-weight:600}
 .nav .short{display:none}
@@ -2955,15 +2956,17 @@ const tWho=s=>s.agent||AGENTN[s.kind]||({pi:"Pi",opencode:"opencode",agy:"Antigr
 const termAuto=(s,l)=>{const n=tRepo(s.repo),same=l.filter(x=>!x.name||x.id===s.id).sort((a,b)=>a.created-b.created||(a.id<b.id?-1:1));
   return n+(same.length>1?" "+(same.findIndex(x=>x.id===s.id)+1):"")};
 const termName=(s,l)=>s.name||termAuto(s,l);
-const TSTATE={busy:"is working",wait:"is waiting for you",done:"has finished"};
-const tstate=s=>s.state;
+const TSTATE={busy:"is working",wait:"is waiting for you",done:"has finished",bg:"has finished, a command is still running"};
+// bg: the turn is over but commands it started in the background still run.
+const tstate=s=>s.state==="done"&&s.bg?"bg":s.state;
+const bgText=s=>s.bg?`${s.bg} command${s.bg>1?"s":""} still running`:"";
 const tdot=(k,who="Claude")=>k?`<i class="ts ${k}" role="img" aria-label="${who} ${TSTATE[k]}" title="${who} ${TSTATE[k]}"></i>`:"";
-const repoState=full=>{const l=repoTerms(full).map(tstate);return ["wait","done","busy"].find(k=>l.includes(k))||""};
+const repoState=full=>{const l=repoTerms(full).map(tstate);return ["wait","done","bg","busy"].find(k=>l.includes(k))||""};
 const repoWho=full=>{const k=repoState(full),s=repoTerms(full).find(x=>tstate(x)===k);return s?tWho(s):"Claude"};
 const repoLabel=full=>{const k=repoState(full);return k?repoWho(full)+" "+TSTATE[k]:""};
 function termText(s){const k=tstate(s),w=tWho(s);
   if(s.offline)return `${RL} is unreachable`;
-  if(k==="wait")return w+" is waiting for you"+(s.msg?": "+s.msg:"");if(k==="done")return w+" finished "+ago(new Date(s.t*1000));if(k==="busy")return w+" is working…";
+  if(k==="wait")return w+" is waiting for you"+(s.msg?": "+s.msg:"");if(k==="done"||k==="bg")return w+" finished "+ago(new Date(s.t*1000))+(k==="bg"?", "+bgText(s):"");if(k==="busy")return w+" is working…";
   return (s.kind==="shell"?"Terminal":kindName(s.kind)+" open"+(s.host===RID?` on ${RL}`:""))+", opened "+ago(new Date(s.created*1000))}
 const updateTitle=()=>{const w=TS.filter(s=>s.state==="wait").length;document.title=(w?`(${w}) `:"")+"agentdesk"};
 async function tpost(a,body){const r=await fetch("/api/term/"+a,{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J(body)}),d=await r.json().catch(()=>({}));
@@ -3162,7 +3165,7 @@ function chatSideMediaHtml(items){
 function chatSideInfoHtml(c,mediaCount){
   const s=TS.find(x=>x.id===c.id)||{},who=s.id?cWho(s):"Agent",name=s.id?termName(s,repoTerms(s.repo)):c.id;
   const repo=s.repo?(s.repo===TERM_HOME?"~/repos":tRepo(s.repo)):"No project";
-  const st=s.state?(TSTATE[s.state]?who+" "+TSTATE[s.state]:s.state):"Idle";
+  const sk=tstate(s),st=sk?(TSTATE[sk]?who+" "+TSTATE[sk]:sk):"Idle";
   const rows=[["Agent",who],["Terminal",name],["Project",repo],["Status",st],["Session",c.session||"Not started"],["Messages",String(c.items?.length||0)],["Shared media",String(mediaCount||0)]];
   return rows.map(([k,v])=>`<div class="csir"><span>${k}</span><b title="${esc(v)}">${esc(v)}</b></div>`).join("")}
 function chatSidePaint(c){if(!c||!c.el)return;chatSideApply(c);
@@ -3811,7 +3814,7 @@ function chatState(c){const s=TS.find(x=>x.id===c.id),st=c.el.querySelector(".cs
   const who=s?cWho(s):"Claude",ask=!!s?.ask;
   let status="";
   if(ask)status=`${tdot("wait",tWho(s))}<span title="${esc(s.msg)}">${esc(s.msg||tWho(s)+" is waiting for your answer")}</span><button type="button" data-cgo>Answer in the terminal</button>`;
-  else if(s?.state==="done")status=`<i class="ts done" aria-hidden="true"></i><span>Done${s.t?" "+esc(ago(new Date(s.t*1000))):""}</span>`;
+  else if(s?.state==="done")status=`<i class="ts ${tstate(s)}" aria-hidden="true"></i><span>Done${s.t?" "+esc(ago(new Date(s.t*1000))):""}${s.bg?" · "+bgText(s):""}</span>`;
   else if(s?.state==="wait")status=`<i class="ts wait" aria-hidden="true"></i><span>Waiting for you</span>`;
   if(st._h!==status){st.innerHTML=status;st._h=status}
   {const q=c.el.querySelector(".cqu"),l=ask?[]:s?.queue||[],h=l.length?`<span title="${esc(l.join("\n"))}"><b>${l.length>1?l.length+" messages":"1 message"} queued</b>, ${esc(l[l.length-1]||"message")}</span>${snowBtn(s)}`:"";if(q._h!==h)q.innerHTML=q._h=h}
@@ -4340,7 +4343,7 @@ let tSwept="";
 async function tnotifSweep(){
   try{const reg=await navigator.serviceWorker?.getRegistration();if(!reg)return;
     if(inHub){// a frame does not see the notifications, the service worker does
-      const keep=TS.filter(s=>s.offline||s.state==="wait"||s.state==="done"&&s.unseen).map(s=>s.id),k=keep.join();
+      const keep=TS.filter(s=>s.offline||s.state==="wait"||s.state==="done"&&s.unseen&&!s.hold).map(s=>s.id),k=keep.join();
       if(PUSH.id&&k!==tSwept&&reg.active){tSwept=k;reg.active.postMessage({keep})}return}
     for(const n of await reg.getNotifications()){const d=n.data;if(!d?.id)continue;
       const s=TS.find(x=>x.id===d.id);if(s?.offline)continue;
@@ -4658,7 +4661,7 @@ function termInit(){
   let es,gone=0,esRetry=0;
   const esMsg=e=>{const prev=new Map(TS.map(s=>[s.id,s]));TS=JSON.parse(e.data);if(tOrd)TS=tSort(TS,tOrd);
     if(!termFirst)for(const s of TS){let p=prev.get(s.id);if(s.offline)s.was=p?.offline?p.was:p;if(p?.offline){if(!p.was)continue;p=p.was}// machine back: only what changed meanwhile
-      if(!p&&s.show&&!tshown.has(s.id)){tshown.add(s.id);tOpenShown(s)}if((s.state==="wait"||s.state==="done")&&(!p||p.state!==s.state||p.t!==s.t))tnotify(s)}
+      if(!p&&s.show&&!tshown.has(s.id)){tshown.add(s.id);tOpenShown(s)}if((s.state==="wait"||s.state==="done")&&!s.hold&&(!p||p.state!==s.state||p.t!==s.t||p.hold))tnotify(s)}
     termFirst=false;for(const id of [...TM.keys()])if(!TS.some(s=>s.id===id))tdrop(id);paintTerm();tnotifSweep()};
   const esOpen=()=>{clearTimeout(esRetry);esRetry=0;es?.close();es=new EventSource(`/api/term/events?page=${PAGE}&notif=${canNotif()?1:0}`);
     es.onopen=()=>{if(PUSH.id)here(false);hereT=0;here(true)};es.onmessage=esMsg;

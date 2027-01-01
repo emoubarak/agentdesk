@@ -114,9 +114,19 @@ class Who(Base):
 
 class Loop(Base):
     def test_changes(self):
-        prev = {"t00000001": ("busy", 1), "t00000002": ("done", 2)}
+        prev = {"t00000001": ("busy", 1, False), "t00000002": ("done", 2, False)}
         rows = [row(t=5), row("t00000002", t=2), row("t00000003", "busy"), row("t00000004", "wait")]
         self.assertEqual([s["id"] for s in push.changed(prev, rows)], ["t00000001", "t00000004"])
+
+    def test_commands_still_running(self):
+        """The turn is over but a command runs: said once, when the hold ends and only if it was not read."""
+        held = row(hold=True, bg=1)
+        a = push.known(None, [row(state="busy", t=50)])
+        self.assertEqual(push.changed(a, [held]), [])
+        b = push.known(a, [held])
+        self.assertEqual([s["id"] for s in push.changed(b, [row(hold=False, bg=1)])], ["t00000001"])
+        self.assertEqual(push.changed(push.known(b, [row(hold=False, bg=1)]), [row(hold=False, bg=1)]), [], "not twice")
+        self.assertEqual(self.tell(held), [])
 
     def test_machine_away_then_back(self):
         a = push.known(None, [row(), row("t00000002", "", 0, offline=True)])

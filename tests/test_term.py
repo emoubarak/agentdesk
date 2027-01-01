@@ -605,6 +605,20 @@ class Sessions(unittest.TestCase):
         self.assertEqual(term.find(tid)["state"], "")
         term.kill(tid)
 
+    def test_done_with_commands_still_running(self):
+        """Shown as finished at once; the notification waits BG_HOLD in case the agent resumes."""
+        tid = term.create("a/b", self.dir, "shell", dict(os.environ))
+        def at(age, **k):
+            with open(os.path.join(term.STATE, tid + ".json"), "w") as f:
+                json.dump({"t": time.time() - age, **k}, f)
+            x = term.find(tid)
+            return x["state"], x["bg"], x["hold"]
+        self.assertEqual(at(5, state="done", bg=2), ("done", 2, True))
+        self.assertEqual(at(term.BG_HOLD + 5, state="done", bg=2), ("done", 2, False))
+        self.assertEqual(at(5, state="done"), ("done", 0, False))
+        self.assertEqual(at(5, state="busy", bg=2), ("busy", 0, False))
+        term.kill(tid)
+
     def test_pi_terminal_dot(self):
         """The pi extension writes the same state file as the Claude hook, so the server knows it is pi."""
         tid = term.create("a/b", self.dir, "shell", dict(os.environ))

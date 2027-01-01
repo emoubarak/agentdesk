@@ -472,6 +472,7 @@ class Tools(unittest.TestCase):
             missing = json.loads(talk.run_tool("navigate", {"view": "issue", "project": "widgets", "issue": 99}, ctx))
             self.assertFalse(missing["ok"])
         rows = [{"id": "t00000001", "name": "a", "repo": "acme/widgets", "state": "done"},
+                {"id": "t00000004", "name": "d", "repo": "acme/widgets", "state": "done", "bg": 1},   # a command still runs
                 {"id": "t00000002", "name": "b", "repo": "acme/widgets", "state": "busy"},
                 {"id": "t00000003", "name": "c", "repo": "acme/widgets", "state": "done", "ask": True}]
         with mock.patch.object(talk.term, "sessions", return_value=rows), mock.patch.object(talk.term, "kill") as kill, \

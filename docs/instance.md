@@ -124,7 +124,8 @@ Claude Code (`~/.claude/settings.json`), same command for each event:
 pi and opencode: see `pi-extension/README.md` and `opencode-plugin/README.md`.
 
 State file contract, for your own hook: `$DASH_TERM_STATE/$DASH_TERM.json` holds
-`{"state": "busy"|"wait"|"done", "t": epoch, "msg": "", "ask": bool, "agent": "Claude"}`, and
+`{"state": "busy"|"wait"|"done", "t": epoch, "msg": "", "ask": bool, "agent": "Claude"}`, plus `"bg": n` with
+`done` when n commands started by the agent still run (shown at once, notified after 10 minutes without a resume), and
 `$DASH_TERM.claude.json` holds `{"transcript": path, "session": id}`.
 
 ## Running as a service
