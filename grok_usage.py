@@ -1,6 +1,7 @@
 """Grok plan usage (one pool shared by Grok and Grok Build, weekly on current plans) read from the billing endpoint of
-the Grok CLI with its own login ($GROK_HOME/auth.json, default ~/.grok), read again each time and never refreshed here."""
-import datetime, json, os, time, urllib.error, urllib.request
+the Grok CLI with its own login ($GROK_HOME/auth.json, default ~/.grok). The login lasts 6 hours: once it has expired,
+`grok models` has the CLI renew it (no quota used)."""
+import datetime, json, os, shutil, subprocess, time, urllib.error, urllib.request
 import plan_usage
 
 USAGE_URL = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
@@ -33,6 +34,19 @@ def _login():
     return best["key"].strip(), _time(best.get("expires_at"))
 
 
+def _renew():
+    """Any signed-in command renews an expired login; listing the models is the lightest one."""
+    cmd = os.environ.get("DASH_GROK_BIN") or shutil.which("grok") or os.path.expanduser("~/.local/bin/grok")
+    try:
+        subprocess.run([cmd, "models"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL, cwd=os.path.expanduser("~"))
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def _expired(exp):
+    return bool(exp) and exp.timestamp() <= time.time()
+
+
 def _parse(d):
     c = d.get("config") if isinstance(d, dict) else None
     if not isinstance(c, dict):
@@ -59,8 +73,11 @@ def _fetch():
     tok, exp = _login()
     if not tok:
         return {"error": "Grok CLI is not signed in on this PC: run `grok login`."}
-    if exp and exp.timestamp() <= time.time():
-        return {"error": "Grok login expired: run `grok` on this PC."}
+    if _expired(exp):
+        _renew()
+        tok, exp = _login()
+        if not tok or _expired(exp):
+            return {"error": "Grok login expired: run `grok login` on this PC."}
     req = urllib.request.Request(USAGE_URL, headers={
         "Authorization": "Bearer " + tok,
         "x-xai-token-auth": "xai-grok-cli",

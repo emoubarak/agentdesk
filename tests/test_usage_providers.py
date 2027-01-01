@@ -1,4 +1,4 @@
-import json, os, sqlite3, stat, sys, tempfile, time, unittest
+import io, json, os, sqlite3, stat, sys, tempfile, time, unittest
 from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import claude_usage as cu
@@ -163,13 +163,34 @@ class GrokUsage(unittest.TestCase):
             self.assertIn("error", gk._parse(bad))
 
     def test_login(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"GROK_HOME": d}):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"GROK_HOME": d, "DASH_GROK_BIN": "/nonexistent/grok"}):
             self.assertIn("not signed in", gk._fetch()["error"])
             with open(os.path.join(d, "auth.json"), "w") as f:
                 json.dump({"https://accounts.x.ai/sign-in": {"key": "old"},
                            "https://auth.x.ai::abc": {"key": "new", "expires_at": "2020-01-01T00:00:00Z"}}, f)
             self.assertEqual(gk._login()[0], "new")
             self.assertIn("expired", gk._fetch()["error"])
+
+    def test_expired_login_renewed_by_the_cli(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"GROK_HOME": d, "DASH_GROK_BIN": os.path.join(d, "grok")}):
+            auth, log = os.path.join(d, "auth.json"), os.path.join(d, "log")
+            def login(key, year):
+                return json.dumps({"https://auth.x.ai::abc": {"key": key, "expires_at": "%d-01-01T00:00:00Z" % year}})
+            with open(auth, "w") as f:
+                f.write(login("old", 2020))
+            with open(os.path.join(d, "grok"), "w") as f:
+                f.write("#!/bin/sh\necho \"$@\" >> '%s'\ncat > '%s' <<'E'\n%s\nE\n" % (log, auth, login("new", 2099)))
+            os.chmod(os.path.join(d, "grok"), stat.S_IRWXU)
+            sent = []
+            def reply(req, timeout):
+                sent.append(req.get_header("Authorization"))
+                return io.BytesIO(json.dumps({"config": {"creditUsagePercent": 32, "billingPeriodEnd": "2099-01-01T00:00:00Z"}}).encode())
+            with mock.patch.object(gk.urllib.request, "urlopen", reply):
+                self.assertEqual(gk._fetch()["limits"][0]["percent"], 32)
+                gk._fetch()
+            self.assertEqual(sent, ["Bearer new"] * 2)
+            with open(log) as f:
+                self.assertEqual(f.read(), "models\n", "renewed once, only when expired")
 
 
 class PlanUsageReader(unittest.TestCase):
