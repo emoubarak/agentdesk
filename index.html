@@ -4286,7 +4286,11 @@ function here(act){if(!termOK)return;if(act){if(document.hidden||!document.hasFo
 // Phone: notifications also arrive with the page closed (push.py sends them through the browser's push service).
 const PUSH={id:"",err:""},pushOff=()=>{try{return localStorage.pushOff==="1"}catch{return false}};
 async function pushSync(){
-  if(!isPhone()||!canNotif()||pushOff()||!navigator.serviceWorker)return;
+  if(!isPhone()||!navigator.serviceWorker||pushOff())return;
+  // in the hub's frame browsers refuse the permission: uses the subscription made by AgentDesk opened alone
+  if(inHub)try{const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if(sub){PUSH.id=(await tpost("push",{sub:sub.toJSON()})).id;here(false);hereT=0;here(true)}return pushPaint()}catch{return}
+  if(!canNotif())return;
   try{const {key}=await fetch("/api/term/push",{cache:"no-store"}).then(r=>r.ok?r.json():{});
     if(!key)throw new Error("not available on this server");
     const reg=await navigator.serviceWorker.ready,raw=Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
@@ -4294,15 +4298,15 @@ async function pushSync(){
     const old=sub&&new Uint8Array(sub.options.applicationServerKey||[]);
     if(sub&&(old.length!==raw.length||old.some((x,i)=>x!==raw[i]))){await sub.unsubscribe();sub=null}
     sub||=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
-    PUSH.id=(await tpost("push",{sub:sub.toJSON()})).id;PUSH.err="";hereT=0;here(true)}
+    PUSH.id=(await tpost("push",{sub:sub.toJSON()})).id;PUSH.err="";here(false);hereT=0;here(true)}
   catch(e){PUSH.id="";PUSH.err=e.message||String(e)}
   pushPaint()}
 async function pushStop(){const id=PUSH.id;PUSH.id="";
   try{await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe();if(id)await tpost("push",{off:id})}catch(e){PUSH.err=e.message}
   here(false);pushPaint()}
-const pushState=()=>PUSH.id?"On for this phone":!window.isSecureContext?"Needs the https address":!("Notification" in window)||Notification.permission==="denied"?"Notifications are blocked for this site in the browser":PUSH.err?"Failed: "+PUSH.err:"Off";
-const pushSet=()=>isPhone()?`<label class="ck"><input type="checkbox" id="setPush" ${PUSH.id?"checked":""}> Notifications when AgentDesk is closed</label>
-      <p class="hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 0 26px"><span id="pushSt" role="status">${esc(pushState())}</span> <button type="button" class="ghost" data-pushtest ${PUSH.id?"":"hidden"}>Send a test</button></p>`:"";
+const pushState=()=>PUSH.id?"On for this phone":inHub?"Turn on once, outside the hub":!window.isSecureContext?"Needs the https address":!("Notification" in window)||Notification.permission==="denied"?"Notifications are blocked for this site in the browser":PUSH.err?"Failed: "+PUSH.err:"Off";
+const pushSet=()=>isPhone()?`<label class="ck"><input type="checkbox" id="setPush" ${PUSH.id?"checked":""} ${inHub&&!PUSH.id?"disabled":""}> Notifications when AgentDesk is closed</label>
+      <p class="hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 0 26px"><span id="pushSt" role="status">${esc(pushState())}</span> <button type="button" class="ghost" data-pushtest ${PUSH.id?"":"hidden"}>Send a test</button>${inHub&&!PUSH.id?`<a class="btn" href="/#phone-notifications" target="_blank" rel="noopener" style="flex:none">Open</a>`:""}</p>`:"";
 function pushPaint(){const c=$("#setPush");if(!c)return;c.checked=!!PUSH.id;$("#pushSt").textContent=pushState();$("[data-pushtest]").hidden=!PUSH.id}
 async function tnotify(s){
   if(PUSH.id&&document.hidden)return;// pushed by the server
@@ -4649,7 +4653,7 @@ function termInit(){
     if(!termFirst)for(const s of TS){const p=prev.get(s.id);if(!p&&s.show&&!tshown.has(s.id)){tshown.add(s.id);tOpenShown(s)}if((s.state==="wait"||s.state==="done")&&(!p||p.state!==s.state||p.t!==s.t))tnotify(s)}
     termFirst=false;for(const id of [...TM.keys()])if(!TS.some(s=>s.id===id))tdrop(id);paintTerm();tnotifSweep()};
   const esOpen=()=>{clearTimeout(esRetry);esRetry=0;es?.close();es=new EventSource(`/api/term/events?page=${PAGE}&notif=${canNotif()?1:0}`);
-    es.onopen=()=>{hereT=0;here(true)};es.onmessage=esMsg;
+    es.onopen=()=>{if(PUSH.id)here(false);hereT=0;here(true)};es.onmessage=esMsg;
     es.onerror=()=>{if(!esRetry&&!document.hidden)esRetry=setTimeout(()=>{esRetry=0;if(!document.hidden&&es?.readyState!==1)esOpen()},5000)}};
   const startTerm=()=>fetch("/api/term",{cache:"no-store",signal:AbortSignal.timeout?.(15000)}).then(r=>r.status===403?{denied:true}:r.ok?r.json():Promise.reject(new Error("http "+r.status))).then(d=>{
     if(d?.denied){termOK=false;return render()}
@@ -4663,6 +4667,7 @@ function termInit(){
     if(document.hasFocus())browserClip(d.text);else clipPend=d.text};
   addEventListener("focus",()=>{if(clipPend){browserClip(clipPend);clipPend=""}});
   if(window.isSecureContext&&navigator.serviceWorker){navigator.serviceWorker.register("/sw.js").then(pushSync).catch(()=>{});
+    if(location.hash==="#phone-notifications"){history.replaceState(null,"","#terminals");openSet();$("#setPush")?.scrollIntoView({block:"center"})}
     navigator.serviceWorker.addEventListener("message",e=>{const u=String(e.data?.open||""),m=/(?:#terminals|\/terminal)\/(t[0-9a-f]{8})$/.exec(u);
       if(m&&isPhone()&&TS.some(s=>s.id===m[1])){if($("#tSheet").open)shClose();const a=document.activeElement;if(a?.matches?.(".tcomp textarea, .tchat textarea"))a.blur();return openTerm(TERM_HOME,m[1])}
       if(u.includes("#"))location.hash=u.split("#")[1]})}
