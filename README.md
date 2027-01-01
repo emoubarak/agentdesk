@@ -59,14 +59,14 @@ DASH_LOCAL_TERMINALS=1 python3 server.py    # http://127.0.0.1:8420
 | **Multi-org Issues** | All open issues across accounts and orgs in list or board views, with priority, due dates, sticky filter sidebar, and fast keyboard search (`/`). |
 | **Persistent Terminals** | WebSocket-relayed `xterm.js` sessions backed by `tmux` in their own systemd scope, plus optional remote machine terminals over SSH. Each repository shows its own icon (its favicon or app icon, including repo-named app icons, when the clone has one; logos of unrelated nested client sites are ignored) in terminal tabs and the project list, configurable in Settings. |
 | **Chat View & Hooks** | Live conversation view with file attachments (images, video, audio, PDF, Markdown, code) and an in-page preview: cited files become clickable chips in the message, an image embedded in Markdown (`![alt](/path/shot.png)`, `file://` too) shows as a picture, and clicking a cited folder lists its previewable files on demand. A collapsible left panel (remembered across visits, drawer on touch screens) shows the current chat's details and lists every shared media/file to open it directly. Messages sent by another agent session appear in their own block with the sender session name. Status dots (`working`, `waiting`, `done`) work for any CLI agent via simple hook scripts ([docs/instance.md](docs/instance.md#agent-status-hooks)). A Claude permission prompt answered in the terminal stops showing as `waiting` a few seconds after it was raised, without waiting for the command to finish. |
-| **Agent Loop (`#loop`)** | Dedicated tab for [issue-triage](https://github.com/mahdidaemon/issue-triage): active PRs with cloud review verdicts, blocked-ticket retry, per-repo `auto-merge` / `pr-only` / `off` modes, model fallback chains, and headless repair logs. |
+| **Agent Loop (`#loop`)** | Dedicated tab for [agent-loop](https://github.com/mahdidaemon/agent-loop): active PRs with cloud review verdicts, blocked-ticket retry, per-repo `auto-merge` / `pr-only` / `off` modes, model fallback chains, and headless repair logs. |
 | **CalDAV Calendar** | Day, week, month, and 6-month views synced with any CalDAV server (tested with Radicale), showing issue due dates alongside events. |
 | **Mobile-First Controls** | Responsive layout with a virtual key bar, image paste, and optional speech-to-text dictation (`DASH_STT`) that ends an utterance automatically after a short silence (manual stop still works). |
 | **Voice Control (optional)** | Talk button: hands-free voice over a realtime model (natural full-duplex with Qwen-Audio-4-Live, or turn based with Qwen Omni Realtime) that passes your requests to the agents and tells you their answers: list, read, read the chat, answer, interrupt, rename, move or close terminals, send instructions, open a terminal locally or on the remote machine (opencode, claude, agy or shell) with a chosen harness and model, start an agent in an open shell, change Claude's model, get the agent's answer spoken when it finishes or waits, navigate issues and calendar, and remember durable rules by voice (`DASH_TALK_*`). |
 
 ## Agent Loop
 
-When paired with [issue-triage](https://github.com/mahdidaemon/issue-triage) (optional), the `#loop` tab becomes your autonomous PR dashboard:
+When paired with [agent-loop](https://github.com/mahdidaemon/agent-loop) (optional), the `#loop` tab becomes your autonomous PR dashboard:
 
 - **Activity**: open agent PRs with CI state and review verdict, external PR security reviews, ready queue, and one-click `Retry` on blocked tickets.
 - **Projects**: toggle repos on/off, choose `auto-merge`, `pr-only` (staging/manual release), or `off`, set target base branches, and see detected capabilities (`Graph`, `UI`, `Browser`).
@@ -88,7 +88,7 @@ A terminal is a shell on the host. By default, AgentDesk binds to loopback and r
 - **One Python process** (zero pip dependencies) and **one HTML file** (zero build step).
 - **Hand-written WebSocket relay** so terminals share the page's origin and access checks.
 - **SWR caching** for GitHub GraphQL and loop status so switching tabs stays instant.
-- **Optional integrations** (off by default): [issue-triage](https://github.com/mahdidaemon/issue-triage), [browsie](https://github.com/mahdidaemon/browsie), [routines](https://github.com/mahdidaemon/routines), remote SSH host, and local STT. See [docs/instance.md](docs/instance.md).
+- **Optional integrations** (off by default): [agent-loop](https://github.com/mahdidaemon/agent-loop), [browsie](https://github.com/mahdidaemon/browsie), [routines](https://github.com/mahdidaemon/routines), remote SSH host, and local STT. See [docs/instance.md](docs/instance.md).
 
 ## Tests
 
