@@ -1844,6 +1844,39 @@ test("Chat: a folder opened on demand lists its media and opens the lightbox", a
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Chat: a subagent's message is a closed card named after its task, not a user bubble", async () => {
+  const p = page({ term: [{ id: "t00000001", repo: "demo-user/website", kind: "claude", label: "claude", num: 1, state: "idle", host: "", chat: "claude" }], hash: "#terminals/t00000001", view: "chat" });
+  await p.settle();
+  p.w.__chat = { session: "s1", next: 120, items: [
+    { id: "1", role: "user", text: "Check the page" },
+    { id: "2", role: "tool", tool: "tu1", name: "Agent", summary: "Independent check", input: { description: "Independent check" } },
+    { id: "3", role: "result", tool: "tu1", agent: "a1b2", text: "launched", error: false },
+    { id: "4", role: "assistant", text: "Waiting for the check.", note: false },
+    { id: "5", role: "agent", from: "a1b2", name: "general-purpose", report: true, text: "**Partial**: see /x/README.md <b>now</b>" },
+    { id: "6", role: "assistant", text: "I fix it.", note: false },
+    { id: "7", role: "agent", from: "zz", name: "general-purpose", report: false, text: "**Half** way.\nMore." },
+    { id: "8", role: "agent", from: "yy", name: "verifier", report: true, text: "Fine." }] };
+  p.w.eval('chatPoll(CM.get("t00000001"))'); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), subs = [...c.querySelectorAll(".csub")];
+  assert.deepStrictEqual([...c.querySelectorAll(".cm.u")].map(x => x.textContent), ["Check the page"], "only the user's own words are user bubbles");
+  assert.deepStrictEqual(subs.map(x => x.querySelector("summary").textContent.trim()),
+    ["Subagent report Independent check", "Subagent message Half way.", "Subagent report verifier"], "task, else first line, else the agent's type");
+  assert.ok(subs.every(x => !x.open), "closed: the agent sums it up itself");
+  assert.match(subs[0].querySelector(".cm.a").textContent, /Partial.*README\.md/);
+  assert.ok(!c.querySelector(".fstack"), "a path cited in the report is not an attached file");
+  const cb = [...c.querySelectorAll(".cmc")];
+  cb[0].click(); assert.strictEqual(p.w.__clip, "Waiting for the check.", "the report starts a new turn: the previous answer is copied alone");
+  cb[1].click(); assert.strictEqual(p.w.__clip, "I fix it.", "without the report");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: a folder in backticks is a link, with or without its final slash", async () => {
+  const p = page(); await p.settle();
+  const out = t => p.w.eval("(t=>linkDocs(t,[],new Map(),folderPaths(t)))")(t);
+  assert.strictEqual(out("Captures: `/tmp/a/verif/` here"), "Captures: [verif](file:///tmp/a/verif/) here");
+  assert.strictEqual(out("Captures: `/tmp/a/verif` here"), "Captures: [verif](file:///tmp/a/verif/) here");
+});
+
 test("default settings: no bypass kinds, no machine picker, the run button names Claude", async () => {
   const dom = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), { runScripts: "dangerously", url: "http://localhost/",
     beforeParse(w) { w.fetch = () => new Promise(() => {}); w.matchMedia = () => ({ matches: false, addEventListener() {} }); w.EventSource = class { close() {} addEventListener() {} }; } });

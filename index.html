@@ -833,15 +833,16 @@ body.side-off main.tmall{padding:0}
 .cm.a.note{font-size:13.5px;line-height:1.55;color:var(--th-mut)}
 .cm.a blockquote{margin:0 0 12px;padding:2px 0 2px 14px;border-left:2px solid var(--th-line2);border-radius:0;background:transparent;color:var(--th-fg2)}
 .cm.a blockquote>:last-child{margin-bottom:0}
-.acts{border-radius:var(--r-m);background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line);font-size:12.5px;color:var(--th-fg2)}
+.acts,.csub{border-radius:var(--r-m);background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line);font-size:12.5px;color:var(--th-fg2)}
 .tchat .acts{display:block}
-.acts>summary{display:flex;align-items:center;gap:8px;padding:7px 11px;cursor:pointer;list-style:none;border-radius:var(--r-m);min-width:0}
-.acts>summary::-webkit-details-marker{display:none}
-.acts>summary .chv{width:12px;height:12px;stroke-width:2;color:var(--th-faint);transition:transform .2s var(--ease);transform:rotate(-90deg);flex:none}
-.acts[open]>summary .chv{transform:none}
-.acts>summary .at{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.acts>summary .at b{color:var(--th-fg);font-weight:500}
-.acts>summary .live{color:var(--th-mut)}
+.acts>summary,.csub>summary{display:flex;align-items:center;gap:8px;padding:7px 11px;cursor:pointer;list-style:none;border-radius:var(--r-m);min-width:0}
+.acts>summary::-webkit-details-marker,.csub>summary::-webkit-details-marker{display:none}
+.acts>summary .chv,.csub>summary .chv{width:12px;height:12px;stroke-width:2;color:var(--th-faint);transition:transform .2s var(--ease);transform:rotate(-90deg);flex:none}
+.acts[open]>summary .chv,.csub[open]>summary .chv{transform:none}
+.acts>summary .at,.csub>summary .at{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acts>summary .at b,.csub>summary .at b{color:var(--th-fg);font-weight:500}
+.acts>summary .live,.csub>summary .live{color:var(--th-mut)}
+.csub>.cm.a{background:none;border-radius:0;padding:4px 14px 14px 31px;font-size:13.5px}
 .spin{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--th-line2);border-top-color:var(--th-link);animation:cspin .8s linear infinite;flex:none}
 @keyframes cspin{to{transform:rotate(360deg)}}
 .acts .al{padding:2px 6px 6px;display:flex;flex-direction:column}
@@ -866,7 +867,7 @@ body.side-off main.tmall{padding:0}
 .ctodos li{display:flex;align-items:baseline;gap:8px}
 .ctodos i{flex:none;font-style:normal;font-weight:600;width:14px;text-align:center;color:var(--th-faint)}
 .ctodos li.done{color:var(--th-mut)}.ctodos li.done i{color:var(--th-ok)}.ctodos li.run i{color:var(--th-link)}.ctodos li.ko i{color:var(--th-bad)}
-@media(hover:hover) and (pointer:fine){.acts>summary:hover,.act>summary:hover{background:var(--th-tint)}}
+@media(hover:hover) and (pointer:fine){.acts>summary:hover,.csub>summary:hover,.act>summary:hover{background:var(--th-tint)}}
 .typing{display:flex;align-items:center;gap:10px;color:var(--th-mut);font-size:12.5px;padding:14px 0 2px}
 .typing[hidden]{display:none}
 .typing i{display:inline-flex;gap:4px}
@@ -1204,7 +1205,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .tcomp textarea{border-radius:21px;padding:9px 13px}
   .tsend,.tmic{width:42px;height:42px;min-height:42px}
   .tchat .cmc{min-height:38px;margin-top:-9px}
-  .act>summary,.acts>summary{min-height:40px}
+  .act>summary,.acts>summary,.csub>summary{min-height:40px}
   .ccopy{min-height:32px;padding:3px 11px}
   .tchat .cin{padding:5px;margin-bottom:8px;border-radius:24px}
   .tchat .cin textarea{font-size:16px;padding:9px 0}
@@ -3966,8 +3967,8 @@ function askKeep(c){const t=c.freeV.trim();c.freeV="";if(!t||c.mine)return;
   else toast("The question changed. What you were writing was not sent: "+t.slice(0,120))}
 function askFree(c){const t=c.freeV.trim();if(t)chatAns(c,{text:t})}
 const chatLive=c=>!c.el.hidden&&c.el.isConnected&&termTab();
-if(window.caches)for(const k of ["chat-1","chat-2"])caches.delete(k).catch(()=>{});
-const CKEY="chat-3",ckUrl=id=>"/_chat/"+id;
+if(window.caches)for(const k of ["chat-1","chat-2","chat-3"])caches.delete(k).catch(()=>{});
+const CKEY="chat-4",ckUrl=id=>"/_chat/"+id;
 const chatKept=c=>!window.caches?Promise.resolve():Promise.race([caches.open(CKEY).then(k=>k.match(ckUrl(c.id))).then(r=>r?.json()),new Promise(r=>setTimeout(r,1200))]).then(d=>d?.session&&loadMd().catch(()=>{}).then(()=>{if(c.next==null&&!c.session)chatAdd(c,d)})).catch(()=>{});
 function chatKeep(c){if(!window.caches||!c.session||c.next==null||!c.dirty)return;c.dirty=false;c.keptAt=Date.now();
   const b=J({session:c.session,next:c.next,items:c.items,prev:c.kprev??null});caches.open(CKEY).then(k=>k.put(ckUrl(c.id),new Response(b,{headers:{"Content-Type":"application/json"}}))).catch(()=>{})}
@@ -4232,7 +4233,7 @@ function linkDocs(t,skip=[],reg=null,folders=[]){
   let s=String(t).replace(/```[\s\S]*?```|!?\[[^\]\n]*\]\([^)\n]*\)|<a\b[^>]*>[\s\S]*?<\/a>/gi,hold);
   s=s.replace(/(`+)([^`\n]*?)\1/g,(m,ticks,body)=>{const one=body.trim();
     if(ps.includes(one))return hold(link(full.get(one)));
-    if(fl.includes(one))return hold(fLink(one));
+    const dir=one.replace(/\/+$/,"");if(fl.includes(dir))return hold(fLink(dir));
     return ticks+body.replace(re,p=>fBase(p))+ticks});
   for(const f of fl){const frx=new RegExp("(^|[\\s`'\"(\\[<=,*])("+escRx(f)+")\\/?(?=$|[\\s`'\")\\]>,;:])","g");
     s=s.replace(frx,(m,a)=>a+hold(fLink(f)))}
@@ -4253,6 +4254,12 @@ document.addEventListener("error",e=>{const ci=e.target?.closest?.(".cfile.cimg"
   f.remove();if(!b.querySelectorAll(":scope>figure.mf,:scope>a").length)b.remove();else if(b.classList.contains("cmed"))mediaFit(b)},true);
 function chatResult(c,it,r){r.querySelector(".tst").className="tst"+(it.error?" ko":"");
   if(it.text)r.querySelector(".tb").insertAdjacentHTML("beforeend",`<pre class="${it.error?"ko":""}">${esc(it.text)}</pre>`)}
+const chatText=(c,raw)=>{const src=window.marked&&window.DOMPurify?linkDocs(raw,[],c.docs,folderPaths(raw)):raw;
+  return chatMd(src,mergeDirs(mediaDirs(raw),c.dirs),c.id).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")};
+// What a subagent sent to the agent: a closed card like the actions, named after the task it was given.
+function chatSub(c,it){const ran=it.from&&c.items.find(x=>x.agent===it.from),task=ran&&c.items.find(x=>x.role==="tool"&&x.tool===ran.tool&&/^(Agent|Task)$/.test(x.name));
+  const who=task?.summary||(it.name!=="general-purpose"&&it.name)||it.text.replace(/[*_`#>]+/g,"").trim().split("\n")[0].slice(0,200);
+  return `<details class="csub"><summary>${si("chev").replace('class="i"','class="i chv"')}<span class="at"><b>${it.report?"Subagent report":"Subagent message"}</b> <span class="live">${esc(who)}</span></span></summary><div class="cm a">${chatText(c,cleanSurface(cleanCmd(it.text)))}</div></details>`}
 function chatRender(c,items){
   const touched=new Set();
   for(const it of items){
@@ -4272,8 +4279,9 @@ function chatRender(c,items){
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=chatCross(it.text)||`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
-    else if(it.role==="assistant"||it.role==="note"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),fl=folderPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,[],c.docs,fl):raw;
-      h=`<div class="cm a${it.note||it.role==="note"?" note":""}"${it.note===false?' data-fin="1"':""}>${chatMd(src,dirs,c.id).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}</div>`}
+    else if(it.role==="assistant"||it.role==="note"){raw=cleanSurface(cleanCmd(it.text));
+      h=`<div class="cm a${it.note||it.role==="note"?" note":""}"${it.note===false?' data-fin="1"':""}>${chatText(c,raw)}</div>`}
+    else if(it.role==="agent")h=chatSub(c,it);
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;
     else if(it.role==="system"){if(it.text.startsWith("/"))c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());
       h=`<div class="cm s"><span title="${esc(it.text)}">${esc(it.text)}</span></div>`;
@@ -4285,7 +4293,7 @@ function chatCopies(c){
   c.msgs.querySelectorAll(":scope>.cmc").forEach(x=>x.remove());
   {let turn=[];const flush=()=>{if(!turn.length)return;const b=document.createElement("button");b.type="button";b.className="cmc";b.dataset.md=turn.map(x=>x.dataset.md).join("\n\n");
       b.setAttribute("aria-label","Copy this answer as Markdown");b.title="Copy everything the agent wrote in this turn, as Markdown";b.innerHTML=si("copy")+"<span>Copy</span>";turn[turn.length-1].after(b);turn=[]};
-    for(const x of [...c.msgs.children]){if(x.classList.contains("u"))flush();else if(x.classList.contains("a"))turn.push(x)}
+    for(const x of [...c.msgs.children]){if(x.classList.contains("u")||x.classList.contains("csub")&&turn.at(-1)?.dataset.fin)flush();else if(x.classList.contains("a"))turn.push(x)}
     if(!turn.at(-1)?.classList.contains("note"))flush()}}
 async function chatInt(c){try{const t=(await tpost("interrupt",{id:c.id})).returned;if(!t)return;
     const b=[...c.msgs.querySelectorAll(":scope>.cm.u")].pop();if(b&&!b.nextElementSibling?.matches(".cm.a,.acts")){b.remove();for(let i=c.items.length-1;i>=0;i--)if(c.items[i].role==="user"){c.items.splice(i,1);c.dirty=true;break}}

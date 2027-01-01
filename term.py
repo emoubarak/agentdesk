@@ -784,6 +784,24 @@ def _user_text(t):
     return "user", t
 
 
+_AGENT_MSG = re.compile(r"(?:Another Claude session sent a message:\s*)?<agent-message\b([^>]*)>(.*)</agent-message>", re.S)
+
+
+def _agent_message(uid, t, origin):
+    """Message of a subagent, which Claude receives in place of a user message (mid-turn, or to start a turn): who wrote
+    it and its own text, without the instructions to the model around it. None when t is not one."""
+    m = _AGENT_MSG.match(t.strip())
+    if not m:
+        return None
+    sender, body = re.search(r'\bfrom="([^"]*)"', m.group(1)), m.group(2).strip()
+    report = body.startswith("[Subagent hand-back]")
+    if report:
+        body = re.sub(r"^  ", "", body.partition("The report follows:\n")[2] or body, flags=re.M)
+        body = re.sub(r"\A(?:\s*\[harness: [^\n]*\]\n)+", "", body).strip()
+    return {"id": uid, "role": "agent", "from": sender.group(1) if sender else "", "report": report, "text": _cut(body, 60000),
+            "name": str(origin.get("name") or "") if isinstance(origin, dict) else ""}
+
+
 _OUT_FR = ((re.compile(r"^Set model to `?(.+?)`?( and saved as your default for new sessions)?$", re.S),
             lambda m: "Model: " + m.group(1) + (" (also for future sessions)" if m.group(2) else "")),
            (re.compile(r"^Set effort level to (\w+)( \(saved as your default for new sessions\))?:.*$", re.S),
@@ -808,14 +826,20 @@ def _progress_note(t, stop):
 def _items(o, n):
     """Displayable items of one transcript line. Claude's texts carry note: True before a tool (progress), False when the
     text ends the turn (the answer), nothing when the transcript does not say."""
-    if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
+    if not isinstance(o, dict) or o.get("isSidechain") or o.get("isCompactSummary"):
         return []
     uid, typ = str(o.get("uuid") or n), o.get("type")
+    if o.get("isMeta"):
+        x = _agent_message(uid, _blocks_text((o.get("message") or {}).get("content")), o.get("origin")) if typ == "user" else None
+        return [x] if x else []
     a = o.get("attachment") if typ == "attachment" else None
     if isinstance(a, dict) and a.get("type") == "queued_command" and a.get("prompt"):
         p = a["prompt"]
         if isinstance(p, list):
             p = "\n".join(str(x.get("text", "")) for x in p if isinstance(x, dict) and x.get("type") == "text")
+        x = _agent_message(uid, str(p), a.get("origin"))
+        if x:
+            return [x]
         role, t = _user_text(str(p))
         return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t else []
     if typ == "system" and o.get("subtype") == "local_command" and isinstance(o.get("content"), str):
@@ -829,7 +853,8 @@ def _items(o, n):
         return []
     c, stop = (o.get("message") or {}).get("content"), (o.get("message") or {}).get("stop_reason")
     blocks = [{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []
-    out = []
+    out, ran = [], o.get("toolUseResult")
+    agent = str(ran.get("agentId") or "") if isinstance(ran, dict) else ""
     for j, b in enumerate(blocks):
         if not isinstance(b, dict):
             continue
@@ -864,7 +889,7 @@ def _items(o, n):
             if isinstance(r, list):
                 r = "\n".join(x.get("text", "") if x.get("type") == "text" else "[image]" for x in r if isinstance(x, dict))
             out.append({"id": bid, "role": "result", "tool": str(b.get("tool_use_id", "")), "text": _cut(_ANSI.sub("", str(r or "")), 6000),
-                        "error": bool(b.get("is_error"))})
+                        "error": bool(b.get("is_error")), **({"agent": agent} if agent else {})})
     return out
 
 
@@ -2932,7 +2957,7 @@ def note(tid, wait=2.0):
     who, host, end = chat_agent(tid), host_of(tid), time.time() + wait
     while True:
         try:
-            items = [x for x in chat_read(tid).get("items") or [] if x.get("role") in ("user", "assistant", "tool", "result")]
+            items = [x for x in chat_read(tid).get("items") or [] if x.get("role") in ("user", "agent", "assistant", "tool", "result")]
         except Exception:
             items = []
         last = items[-1] if items else {}

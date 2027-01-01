@@ -1528,7 +1528,7 @@ def _chat_items(tid):
 def _last_answer(tid, limit=900):
     """Text of the agent's last message of its last turn, else ""."""
     for x in reversed(_chat_items(tid)):
-        if x.get("role") == "user":
+        if x.get("role") in ("user", "agent"):
             return ""
         if x.get("role") == "assistant" and str(x.get("text") or "").strip():
             t = re.sub(r"\s+", " ", str(x["text"])).strip()
