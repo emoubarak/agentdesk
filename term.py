@@ -787,9 +787,15 @@ def _user_text(t):
 _AGENT_MSG = re.compile(r"(?:Another Claude session sent a message:\s*)?<agent-message\b([^>]*)>(.*)</agent-message>", re.S)
 
 
+_CROSS_MSG = re.compile(r"(?:Another Claude session sent a message:\s*)?(<cross-session-message\b[^>]*>)(.*)(</cross-session-message>)", re.S)
+
+
 def _agent_message(uid, t, origin):
-    """Message of a subagent, which Claude receives in place of a user message (mid-turn, or to start a turn): who wrote
-    it and its own text, without the instructions to the model around it. None when t is not one."""
+    """Message of a subagent or of another session, which Claude receives in place of a user message (mid-turn, or to
+    start a turn): who wrote it and its own text, without the instructions to the model around it. None when t is not one."""
+    m = _CROSS_MSG.match(t.strip())
+    if m:  # the page reads the sender's name in the tag
+        return {"id": uid, "role": "agent", "cross": True, "text": m.group(1) + _cut(m.group(2), 60000) + m.group(3)}
     m = _AGENT_MSG.match(t.strip())
     if not m:
         return None
