@@ -4878,7 +4878,7 @@ $("#sDlg").addEventListener("change",e=>{const t=e.target;
   else if(t.dataset.usg){const off=db.ui.usageOff||={};if(t.checked)delete off[t.dataset.usg];else off[t.dataset.usg]=true;save();cuPaint();loadCU()}});
 $("#sDlg").addEventListener("input",e=>{if(e.target.id==="ricQ")ricFilter(e.target.value)});
 
-const CU={d:null,open:false};
+const CU={d:null,open:false,warm:0};
 const cuShown=k=>!db.ui.usageOff?.[k];
 // plans on screen: the ones picked in Settings, then the others while the block is open (a click on it)
 const cuMore=()=>CU_PROVS.some(([k])=>!cuShown(k));
@@ -4948,26 +4948,30 @@ function cuPaint(){const el=$("#cu");if(!el)return;
   const src=CU.d||{},provs=cuList();
   let expired=false;const check=iso=>{if(!iso)return;const t=Date.parse(iso);if(Number.isFinite(t)&&t<=Date.now())expired=true};
   for(const [k] of provs){const p=src[k];if(!p||p.error)continue;for(const l of p.limits||[])check(l.resets_at);check(p.five_hour&&p.five_hour.resets_at);check(p.monthly&&p.monthly.resets_at)}
-  if(expired&&Date.now()-(CU.again||0)>60000){CU.again=Date.now();loadCU(true);return}
+  if(expired&&Date.now()-(CU.again||0)>60000){CU.again=Date.now();loadCU(true)}
   const fmt=n=>Math.round(n)+"%";
   const at=el.contains(document.activeElement)?document.activeElement.dataset.prov:"";
   el.innerHTML=provs.map(([k,name])=>cuProv(k,name,src[k],fmt)).join("");
   if(cuMore())el.querySelectorAll(".cu").forEach(b=>b.setAttribute("aria-expanded",CU.open));
   if(at)(el.querySelector(`[data-prov="${at}"]`)||el.querySelector(".cu"))?.focus();
 }
-// only the plans on screen are read; an answer that comes back late keeps the others already read
-async function loadCU(fresh){if(!usageOn())return cuPaint();const only=cuList().map(([k])=>k);
-  const d=await fetch("/api/claude-usage?only="+only.join(",")+(fresh?"&fresh=1":"")).then(r=>r.ok?r.json():{error:"The dashboard did not respond (HTTP "+r.status+")."}).catch(()=>({error:"Dashboard unreachable."}));
-  CU.d=d.off?d:{...CU.d,...(d.error?Object.fromEntries(only.map(k=>[k,d])):d)};cuPaint()}
+// one request per plan: each bar shows as soon as its provider answers (Antigravity takes 5 s, the others 1 s or less)
+async function loadCU(fresh,keys){if(!usageOn())return cuPaint();
+  await Promise.all((keys||cuList().map(([k])=>k)).map(async k=>{
+    const d=await fetch("/api/claude-usage?only="+k+(fresh?"&fresh=1":"")).then(r=>r.ok?r.json():{[k]:{error:"The dashboard did not respond (HTTP "+r.status+")."}}).catch(()=>({[k]:{error:"Dashboard unreachable."}}));
+    CU.d=d.off?d:{...CU.d,...d};cuPaint()}))}
+// the hidden plans are read ahead every 10 minutes, so a click shows them at once
+function cuWarm(){const keys=CU_PROVS.map(([k])=>k).filter(k=>!cuShown(k));
+  if(!keys.length||!usageOn()||document.hidden||Date.now()-CU.warm<6e5)return;CU.warm=Date.now();loadCU(false,keys)}
 $("#cu").onclick=e=>{if(!e.target.closest("button.cu"))return;
-  CU.open=cuMore()&&!CU.open;if(cuMore())cuPaint();if(CU.open||!cuMore())loadCU(true)};
-setInterval(()=>{if(!document.hidden){loadCU();if(OV.open&&$("#loopbody")){prsLoad();loopLoad()}}},60000);
+  CU.open=cuMore()&&!CU.open;if(cuMore())cuPaint();if(CU.open||!cuMore())loadCU(!cuMore())};
+setInterval(()=>{if(!document.hidden){loadCU();cuWarm();if(OV.open&&$("#loopbody")){prsLoad();loopLoad()}}},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadCU()}});
 pkInitStatic();
 let onTerm=/^#term/.test(location.hash);try{onTerm=onTerm||!location.hash&&localStorage.cur==="@term"}catch{}
 if(onTerm&&Object.values(tView).includes("chat"))loadMd().catch(()=>{});
 const firstGH=onTerm?new Promise(r=>setTimeout(()=>loadGH().then(r,r),900)):loadGH();loadAgents();termInit();
-fetch("/api/data",{cache:"no-store"}).then(r=>r.json()).then(async d=>{db=d;norm();base=J(db.ui);loadCU();let c;try{c=localStorage.cur}catch{}cur=location.hash?fromHash():c&&(c==="@cal"||c==="@push"||c==="@term"||c.startsWith("r:")||c.startsWith("o:"))?c:"@all";
+fetch("/api/data",{cache:"no-store"}).then(r=>r.json()).then(async d=>{db=d;norm();base=J(db.ui);loadCU();setTimeout(cuWarm,1500);let c;try{c=localStorage.cur}catch{}cur=location.hash?fromHash():c&&(c==="@cal"||c==="@push"||c==="@term"||c.startsWith("r:")||c.startsWith("o:"))?c:"@all";
   if(cur!=="@term")await Promise.race([firstGH,new Promise(r=>setTimeout(r,1500))]);ready=true;render()});
 
 // Voice control: one session for all the terminals (navigate, read, say, open with harness + model).

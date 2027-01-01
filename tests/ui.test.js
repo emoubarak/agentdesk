@@ -1825,13 +1825,13 @@ test("Sidebar usage: a block for each provider with reset countdowns under each 
   assert.ok(prov("grok").title.includes("not signed in"));
 });
 
-test("Sidebar usage: each provider hidden and shown from Settings, a hidden one is not read", async () => {
+test("Sidebar usage: each provider hidden and shown from Settings", async () => {
   const p = page({ data: { rev: 1, ui: { usageOff: { grok: true } }, notes: {} } });
   await p.settle();
   const shown = () => [...p.d.querySelectorAll("#cu .cu")].map(x => x.dataset.prov).join();
   const reads = () => p.calls.filter(c => c.path.startsWith("/api/claude-usage")).map(c => c.path);
   assert.equal(shown(), "antigravity,claude,opencode,codex");
-  assert.deepStrictEqual([...new Set(reads())], ["/api/claude-usage?only=antigravity,claude,opencode,codex"]);
+  assert.deepStrictEqual([...new Set(reads())], ["antigravity", "claude", "opencode", "codex"].map(k => "/api/claude-usage?only=" + k), "one request per plan shown");
   p.d.querySelector("#setBtn").click(); await p.settle();
   const box = k => p.d.querySelector(`#sDlg [data-usg="${k}"]`), state = k => p.d.querySelector(`#sDlg [data-usgst="${k}"]`).textContent;
   const set = async (k, v) => { box(k).checked = v; box(k).dispatchEvent(new p.w.Event("change", { bubbles: true })); await p.settle() };
@@ -1849,7 +1849,7 @@ test("Sidebar usage: each provider hidden and shown from Settings, a hidden one 
   const n = reads().length;
   await set("codex", true);
   assert.equal(shown(), "codex");
-  assert.deepStrictEqual(reads().slice(n), ["/api/claude-usage?only=codex"]);
+  assert.ok(reads().slice(n).includes("/api/claude-usage?only=codex"));
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -1861,17 +1861,20 @@ test("Sidebar usage: a click on the plan shown opens the hidden ones below it, a
   assert.equal(shown(), "claude");
   assert.match(cu("claude").getAttribute("aria-label"), /Click to show the other plans/);
   assert.equal(cu("claude").getAttribute("aria-expanded"), "false");
+  await until(() => reads().some(x => x.endsWith("only=grok")));
+  await p.settle();
+  assert.equal(shown(), "claude", "the others are read ahead without showing");
   const n = reads().length;
   cu("claude").focus(); cu("claude").click();
   assert.equal(shown(), "claude,antigravity,opencode,codex,grok", "opened right away, the plan picked stays first");
+  assert.match(cu("codex").textContent, /5%/, "already filled, no wait");
   assert.equal(p.d.activeElement, cu("claude"), "keyboard focus kept");
   await p.settle();
-  assert.deepStrictEqual(reads().slice(n), ["/api/claude-usage?only=claude,antigravity,opencode,codex,grok&fresh=1"]);
-  assert.match(cu("codex").textContent, /5%/);
+  assert.deepStrictEqual(reads().slice(n), ["claude", "antigravity", "opencode", "codex", "grok"].map(k => "/api/claude-usage?only=" + k));
   assert.equal(cu("claude").getAttribute("aria-expanded"), "true");
   cu("codex").click(); await p.settle();
   assert.equal(shown(), "claude");
-  assert.equal(reads().length, n + 1, "closing reads nothing");
+  assert.equal(reads().length, n + 5, "closing reads nothing");
   assert.deepStrictEqual(Object.keys(p.server().ui.usageOff), ["antigravity", "opencode", "codex", "grok"], "choice in Settings untouched");
   assert.deepStrictEqual(p.errors, []);
 });
