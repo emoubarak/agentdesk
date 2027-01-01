@@ -423,6 +423,13 @@ def _projects(home=None):
     return out
 
 
+def _sound(key):
+    """A name as it is heard: the transcription writes an invented name its own way (Kiksotek for quixotech)."""
+    for a, b in (("ck", "k"), ("ch", "k"), ("qu", "k"), ("ph", "f"), ("c", "k"), ("q", "k"), ("x", "ks"), ("y", "i"), ("z", "s")):
+        key = key.replace(a, b)
+    return re.sub(r"(.)\1+", r"\1", key).removesuffix("e")
+
+
 def _resolve_folder(folder, home=None):
     """Find a project folder from a spoken name: project name, owner/name, phrase like "le projet AgentDesk",
     approximate spelling, or a real path. Returns (path, error)."""
@@ -456,6 +463,8 @@ def _resolve_folder(folder, home=None):
                 tier, ratio = 3, 1.0
             elif k in rk or k in fk or rk in k:
                 tier, ratio = 2, len(k) / max(len(rk), 1)
+            elif len(k) > 3 and _sound(k) == _sound(rk):
+                tier, ratio = 2, 1.0
             else:
                 ratio = max(difflib.SequenceMatcher(None, k, rk).ratio(), difflib.SequenceMatcher(None, k, fk).ratio())
                 tier = 1 if ratio >= 0.74 else 0
@@ -1211,8 +1220,17 @@ def _tool_search_memory(args, ctx):
     if not _recall_cmd():
         return _err("aucune mémoire des sessions n'est installée")
     query, proj = str(args.get("query") or "").strip()[:300], str(args.get("project") or "").strip()
+    if proj:
+        folder, err = _resolve_folder(proj)
+        if not err and _folder_key(os.path.basename(folder)) != "repos":
+            proj = os.path.basename(folder)
     # "the last time on widgets" names no subject: the model sometimes passes it as one, and old sessions came first
     words = set(re.findall(r"[a-z0-9]+", _deaccent(query)))
+    if not proj and words & _NO_SUBJECT:  # the only subject is a project, given in the sentence instead of its own field
+        names = [w for w in re.findall(r"[\w-]+", query) if len(w) > 2 and _deaccent(w) not in _NO_SUBJECT]
+        folder, err = _resolve_folder(" ".join(names)) if 0 < len(names) < 3 else ("", "no name")
+        if not err and _folder_key(os.path.basename(folder)) != "repos":
+            proj, query = os.path.basename(folder), ""
     if proj and not {w for w in words - _NO_SUBJECT if len(w) > 2 and w not in _folder_key(proj)}:
         query = ""
     try:
@@ -1221,10 +1239,6 @@ def _tool_search_memory(args, ctx):
         days = 0
     if not query and not proj:
         return _err("précise le sujet ou le projet")
-    if proj:
-        folder, err = _resolve_folder(proj)
-        if not err and _folder_key(os.path.basename(folder)) != "repos":
-            proj = os.path.basename(folder)
     opts = ["--no-update", *(["--project", proj] if proj else [])]  # no refresh: the index is kept up to date elsewhere
     out = _recall(query, *opts, "--type", "msg,session,memory", "-k", "60") if query else \
         _recall("où on en était", *opts, "--type", "msg,session", "-k", "2000")

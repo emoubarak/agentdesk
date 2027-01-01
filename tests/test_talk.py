@@ -294,6 +294,8 @@ class Tools(unittest.TestCase):
             self.assertEqual(talk._resolve_folder("le projet Widgets", home=home), (os.path.realpath(widgets), ""))
             self.assertEqual(talk._resolve_folder("dans le dossier acme/widgets", home=home), (os.path.realpath(widgets), ""))
             self.assertEqual(talk._resolve_folder("widgts", home=home), (os.path.realpath(widgets), ""))
+            os.makedirs(os.path.join(home, "acme", "quixotech"))
+            self.assertEqual(talk._resolve_folder("Kiksotek", home=home)[0], os.path.realpath(os.path.join(home, "acme", "quixotech")), "same sound")
             self.assertEqual(talk._resolve_folder("widgets-site", home=home), (os.path.realpath(site), ""))
             self.assertEqual(talk._resolve_folder("mes repos", home=home), (home, ""))
             got, err = talk._resolve_folder("projet totalement inconnu", home=home)
@@ -405,6 +407,7 @@ class Tools(unittest.TestCase):
             calls.clear()
             for q in ("où on en était la dernière fois", "dernière session widgets", "avancement du projet"):
                 self.assertIn("last_request", json.loads(talk.run_tool("search_memory", {"query": q, "project": "widgets"}, None))["results"][0], q)
+            self.assertIn("last_request", json.loads(talk.run_tool("search_memory", {"query": "widgetz dernière fois où on en était"}, None))["results"][0])
             self.assertNotIn("last_request", json.loads(talk.run_tool("search_memory", {"query": "couleur du logo", "project": "widgets"}, None))["results"][0])
             card = "Logo - x\n#0 U 2026-03-02T10:00  le logo en bleu\n"
             x = json.loads(talk.run_tool("search_memory", {"project": "widget"}, None))["results"][0]
