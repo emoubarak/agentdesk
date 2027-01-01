@@ -545,7 +545,8 @@ dialog label.ck input{width:auto;margin:0}
 .dtop{display:flex;align-items:center;gap:8px;justify-content:space-between}.dtop p{margin:0}
 .dtop button{font-size:12.5px;padding:4px 9px;color:var(--muted)}
 .dtop>.dacts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.split{display:inline-flex}.dtop #iPickB{padding:4px 5px}
+.asplit{display:inline-flex}.asplit:not(:has(button:not([hidden]))){display:none}.dtop #iPickB{padding:4px 5px;margin-left:-1px;border-radius:0 var(--r-s) var(--r-s) 0}.asplit #iClaude{border-radius:var(--r-s) 0 0 var(--r-s)}
+.jvbox .three label{margin-top:8px}
 .tag.run{text-decoration:none}.tspec{font-style:normal;font-size:11.5px;color:var(--th-mut);flex:none}
 .lbh{display:flex;align-items:center;gap:8px;margin:12px 0 5px}.lbh label{margin:0;flex:1}
 #iBody{min-height:180px;resize:vertical;line-height:1.5;font-size:13.5px}
@@ -563,7 +564,6 @@ dialog label.ck input{width:auto;margin:0}
 .row span{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:700px){#rDlg .two{grid-template-columns:1fr}}
 .jvbox{background:var(--zone);border:1px solid var(--line);border-radius:var(--r-m);padding:10px 12px;margin-top:12px}
-.jvbox .three label{margin-top:8px}
 .jvst{font-size:13px;line-height:1.5}
 .jvst .acts,.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .three[hidden]{display:none}
@@ -836,15 +836,16 @@ body.side-off main.tmall{padding:0}
 .cm.a.note{font-size:13.5px;line-height:1.55;color:var(--th-mut)}
 .cm.a blockquote{margin:0 0 12px;padding:2px 0 2px 14px;border-left:2px solid var(--th-line2);border-radius:0;background:transparent;color:var(--th-fg2)}
 .cm.a blockquote>:last-child{margin-bottom:0}
-.acts{border-radius:var(--r-m);background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line);font-size:12.5px;color:var(--th-fg2)}
+.acts,.csub{border-radius:var(--r-m);background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line);font-size:12.5px;color:var(--th-fg2)}
 .tchat .acts{display:block}
-.acts>summary{display:flex;align-items:center;gap:8px;padding:7px 11px;cursor:pointer;list-style:none;border-radius:var(--r-m);min-width:0}
-.acts>summary::-webkit-details-marker{display:none}
-.acts>summary .chv{width:12px;height:12px;stroke-width:2;color:var(--th-faint);transition:transform .2s var(--ease);transform:rotate(-90deg);flex:none}
-.acts[open]>summary .chv{transform:none}
-.acts>summary .at{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.acts>summary .at b{color:var(--th-fg);font-weight:500}
-.acts>summary .live{color:var(--th-mut)}
+.acts>summary,.csub>summary{display:flex;align-items:center;gap:8px;padding:7px 11px;cursor:pointer;list-style:none;border-radius:var(--r-m);min-width:0}
+.acts>summary::-webkit-details-marker,.csub>summary::-webkit-details-marker{display:none}
+.acts>summary .chv,.csub>summary .chv{width:12px;height:12px;stroke-width:2;color:var(--th-faint);transition:transform .2s var(--ease);transform:rotate(-90deg);flex:none}
+.acts[open]>summary .chv,.csub[open]>summary .chv{transform:none}
+.acts>summary .at,.csub>summary .at{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acts>summary .at b,.csub>summary .at b{color:var(--th-fg);font-weight:500}
+.acts>summary .live,.csub>summary .live{color:var(--th-mut)}
+.csub>.cm.a{background:none;border-radius:0;padding:4px 14px 14px 31px;font-size:13.5px}
 .spin{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--th-line2);border-top-color:var(--th-link);animation:cspin .8s linear infinite;flex:none}
 @keyframes cspin{to{transform:rotate(360deg)}}
 .acts .al{padding:2px 6px 6px;display:flex;flex-direction:column}
@@ -869,7 +870,7 @@ body.side-off main.tmall{padding:0}
 .ctodos li{display:flex;align-items:baseline;gap:8px}
 .ctodos i{flex:none;font-style:normal;font-weight:600;width:14px;text-align:center;color:var(--th-faint)}
 .ctodos li.done{color:var(--th-mut)}.ctodos li.done i{color:var(--th-ok)}.ctodos li.run i{color:var(--th-link)}.ctodos li.ko i{color:var(--th-bad)}
-@media(hover:hover) and (pointer:fine){.acts>summary:hover,.act>summary:hover{background:var(--th-tint)}}
+@media(hover:hover) and (pointer:fine){.acts>summary:hover,.csub>summary:hover,.act>summary:hover{background:var(--th-tint)}}
 .typing{display:flex;align-items:center;gap:10px;color:var(--th-mut);font-size:12.5px;padding:14px 0 2px}
 .typing[hidden]{display:none}
 .typing i{display:inline-flex;gap:4px}
@@ -1207,7 +1208,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .tcomp textarea{border-radius:21px;padding:9px 13px}
   .tsend,.tmic{width:42px;height:42px;min-height:42px}
   .tchat .cmc{min-height:38px;margin-top:-9px}
-  .act>summary,.acts>summary{min-height:40px}
+  .act>summary,.acts>summary,.csub>summary{min-height:40px}
   .ccopy{min-height:32px;padding:3px 11px}
   .tchat .cin{padding:5px;margin-bottom:8px;border-radius:24px}
   .tchat .cin textarea{font-size:16px;padding:9px 0}
@@ -1580,7 +1581,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 
 <dialog id="iDlg">
   <form method="dialog" id="iForm">
-    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iAgents" class="ghost" title="An agent drives a browser signed in to the accounts of a Browsie profile, using the issue description as its instructions">Assign to Browsie</button><span class="split"><button type="button" id="iClaude" class="ghost" title="Auto: a terminal on the harness, model and effort of the Auto policy, with the issue instructions">Assign to agent</button><button type="button" id="iPickB" class="ghost" aria-label="Choose the harness, model and effort" title="Choose the harness, model and effort" aria-expanded="false" aria-controls="iPickBox" hidden></button></span></span></div>
+    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><span class="asplit"><button type="button" id="iClaude" class="ghost" title="Auto: a terminal on the harness, model and effort of the Auto policy, with the issue instructions">Assign to agent</button><button type="button" id="iPickB" class="ghost" aria-label="Choose the harness, model and effort" title="Choose the harness, model and effort" aria-expanded="false" aria-controls="iPickBox" hidden></button></span></span></div>
     <p class="hint" id="iRun" hidden></p>
     <div id="iPickBox" class="jvbox" hidden>
       <div class="three">
@@ -1602,24 +1603,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
       <div><label for="iDue">Due date</label><input type="date" id="iDue"></div>
     </div>
     <p class="hint" id="iAutHint"></p>
-    <div id="iAgentsBox" class="jvbox" hidden><div class="jvst" id="iAgentsSt" aria-live="polite"></div><div id="iAgentsForm" hidden>
-      <div class="three">
-        <div><label for="jProf">Browsie profile</label><div class="pick block" id="jProf" data-pick="jProf" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div><label for="jEng">Model that runs it</label><div class="pick block" id="jEng" data-pick="jEng" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div><label for="jWhen">When</label><div class="pick block" id="jWhen" data-pick="jWhen" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div id="jAtBox"><label for="jAt">Date</label><input type="date" id="jAt"></div>
-      </div>
-      <div class="three" id="jRepBox" hidden>
-        <div><label for="jFreq">Frequency</label><div class="pick block" id="jFreq" data-pick="jFreq" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div id="jDowBox"><label for="jDow">Day</label><div class="pick block" id="jDow" data-pick="jDow" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div id="jDomBox"><label for="jDom">On day</label><div class="pick block" id="jDom" data-pick="jDom" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-        <div><label for="jTime">Time</label><div class="pick block" id="jTime" data-pick="jTime" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
-      </div>
-      <div class="three" id="jAtTBox" hidden><div><label for="jAtT">Time</label><div class="pick block" id="jAtT" data-pick="jAtT" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div></div>
-      <label class="ck" style="margin-top:10px"><input type="checkbox" id="jQuiet"> Do not notify me on my phone</label>
-      <p class="hint">The issue description is used as the instructions. Browsie stops before any final click (Publish, Send): you approve from Telegram or with “Take over”. To limit the sites visited, add a line <code>**Sites:** linkedin.com</code>.</p>
-      <div style="text-align:right;margin-top:8px"><button type="button" id="jCancel" class="ghost">Cancel</button> <button type="button" class="pri" id="jSend">Send to Browsie</button></div>
-    </div></div>
+    <div id="iAgentsBox" class="jvbox" hidden><div class="jvst" id="iAgentsSt" aria-live="polite"></div></div>
     <div id="iLblBox"><label for="iLblIn">Labels</label><div class="lbls" id="iLbls"></div></div>
     <div id="iCmtBox"><label>Comments <small class="hint" id="iCmtN"></small></label><div class="cmts" id="iCmts"></div>
       <textarea id="iCmt" placeholder="Add a comment (posted on GitHub)"></textarea><div style="text-align:right;margin-top:6px"><button type="button" id="iCmtB">Comment</button></div></div>
@@ -1900,13 +1884,7 @@ document.addEventListener("keydown",e=>{
 addEventListener("resize",()=>pkCloseMenu());
 document.addEventListener("scroll",e=>{if(pkMenu&&e.target!==pkMenu)pkCloseMenu()},true);
 function pkInitStatic(){
-  const T=Array.from({length:48},(_,k)=>{const v=`${String(k>>1).padStart(2,"0")}:${k&1?"30":"00"}`;return [v,v]});
   pkSet("eKind",KINDOPTS,"");
-  pkSet("jWhen",[["now","Now"],["at","On a date"],["repeat","On a schedule"]],"now");
-  pkSet("jFreq",[["day","Every day"],["week","Every week"],["month","Every month"]],"day");
-  pkSet("jDow",DOW.map(([k,l])=>[k,l]),"1");
-  pkSet("jDom",Array.from({length:28},(_,k)=>[String(k+1),String(k+1)]),"1");
-  pkSet("jTime",T,"09:00");pkSet("jAtT",T,"09:00");
   pkSet("rVis",[["1","Private"],["","Public"]],"1");
   pkSet("rInit",[["1","With a README"],["","Empty"]],"1");
   pkScan(document);
@@ -1937,7 +1915,7 @@ function md(src){
 }
 
 let inflight=false,pending=false,saveT;const dirtyNotes=new Set();
-function norm(){db.rev??=0;db.ui||={};db.notes||={};const u=db.ui;u.hide||={owners:[],repos:[]};u.hide.owners||=[];u.hide.repos||=[];u.show||=[];u.fold||={};u.view||={};u.afold||={};u.allOpen=!!u.allOpen;u.agents||={};u.assign||={};u.repoIcons||={};u.loop||={on:[],off:[],repos:{}};u.loop.on||=[];u.loop.off||=[];u.loop.repos||={};u.loop.fix_chain??="";u.loop.review_first_chain??="";u.loop.review_second_chain??="";u.loop.frontier_daily_limit??=5;u.loop.external_pr_review||="private";
+function norm(){db.rev??=0;db.ui||={};db.notes||={};const u=db.ui;u.hide||={owners:[],repos:[]};u.hide.owners||=[];u.hide.repos||=[];u.show||=[];u.fold||={};u.view||={};u.afold||={};u.allOpen=!!u.allOpen;u.assign||={};u.repoIcons||={};u.loop||={on:[],off:[],repos:{}};u.loop.on||=[];u.loop.off||=[];u.loop.repos||={};u.loop.fix_chain??="";u.loop.review_first_chain??="";u.loop.review_second_chain??="";u.loop.frontier_daily_limit??=5;u.loop.external_pr_review||="private";
   for(const k of ["projects","folders","tags","templates","defTpl"])delete db[k]}
 const J=JSON.stringify;
 function mergeList(s=[],l=[],b=[]){const add=l.filter(x=>!b.includes(x)),del=b.filter(x=>!l.includes(x));return [...new Set([...s,...add])].filter(x=>!del.includes(x))}
@@ -2471,7 +2449,6 @@ function renderRepo(){
     ${!kb&&r.issues.length?filters(r.issues,false,true):""}
     ${r.prs.length?`<div class="box"><h3>Pull requests <small class="pill">${r.prs.length}</small></h3>${r.prs.map(prRow).join("")}</div>`:""}
     ${repoAgenda(full)}
-    ${agentsBox(full)}
     <div class="box"><h3>Notes <small class="hint">Markdown</small></h3>${notesHTML(k)}</div>
     <div class="box" id="files"><h3>Files</h3><div class="fl" id="fl">${filesHTML(k)}</div></div>
   </div></div>`}`;
@@ -2557,7 +2534,7 @@ function openIssue(repo,i,preset){
   $("#iClaude").hidden=$("#iPickB").hidden=!(i&&findRepo(repo)?.r.local&&i.author===owners().find(o=>o.me)?.login);
   $("#iClaude").innerHTML=si("spark")+"Assign to "+(CFG.loop||db.ui.loop.fix_chain?"agent":AGENTN[CFG.agent]||"agent");
   $("#iPickBox").hidden=true;$("#iPickB").setAttribute("aria-expanded","false");iRunPaint();
-  $("#iAgents").hidden=!canAgents(repo,i);$("#iAgentsForm").hidden=true;agentsSt();
+  agentsSt();
   $("#iLblBox").hidden=$("#iCmtBox").hidden=!i;
   dlgLabels=i?i.labels.filter(l=>!OURS.includes(l.name)).map(l=>({...l})):[];dlgRepoLabels=[];$("#iLbls").innerHTML=lblHTML();
   $("#iCmts").innerHTML=i?.comments?'<p class="hint">Loading comments…</p>':"";$("#iCmtN").textContent="";$("#iCmt").value="";
@@ -2688,30 +2665,15 @@ async function loadAgents(fresh){const d=await fetch("/api/agents"+(fresh?"?fres
   if(!d||J(d)===J(jv))return;jv=d;if($("#iDlg").open)agentsSt();if(busy())stale=true;else render()}
 setInterval(()=>{if(!document.hidden)loadAgents()},30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadAgents()});
-const agentsOK=()=>jv.instances.filter(o=>o.ok);
-const projAgents=full=>db.ui.agents?.[full]||"";
 const jlink=(repo,n)=>jv.links[repo+"#"+n];
 const jPhase=s=>HUMANS.includes(s)?"human":s==="termine"?"done":["echec","annulee"].includes(s)?"fail":"run";
 const profName=v=>{const n=String(v).split(":")[1]||"";return n===EPH?"Ephemeral (no sign-in)":n};
-function profOpts(sel){const ins=agentsOK();let found=false;const out=[];
-  for(const o of ins)for(const p of o.profiles){const v=o.key+":"+p.name;if(v===sel)found=true;out.push({v,l:profName(v),g:ins.length>1?o.label:undefined,title:p.notes})}
-  if(sel&&!found)out.push({v:sel,l:profName(sel)+" (not found in Browsie)",d:true});
-  return out}
-function canAgents(repo,i){return !!(i&&agentsOK().length&&findRepo(repo)?.r.write!==false&&i.author===owners().find(o=>o.me)?.login)}
 function agentsTag(i,repo){const l=jlink(repo,i.n);if(!l)return"";
   const p=l.status==="planifiee"?"run":jPhase(l.status),rec=l.kind==="schedule"&&!l.ended;
   const txt=`Browsie · ${esc(l.word)}${rec&&l.status==="planifiee"?" · "+esc(l.when):""}`;
   if(p==="human"&&l.takeover)return `<a class="tag jv human" href="${esc(l.takeover)}" target="_blank" rel="noopener" title="Browsie is waiting for you${l.question?": "+esc(l.question):""}">${txt} · Take over ${si("ext")}</a>`;
   const tip=`Assigned to Browsie, profile ${esc(profName(l.inst+":"+l.profile))}${l.kind==="schedule"?", "+esc(l.when):""}`;
   return l.url?`<a class="tag jv ${p}" href="${esc(l.url)}" target="_blank" rel="noopener" title="${tip}. Opens the task in Browsie.">${txt}</a>`:`<span class="tag jv ${p}" title="${tip}">${txt}</span>`}
-function agentsBox(full){if(!jv.instances.length)return"";const ok=agentsOK(),v=projAgents(full);
-  const n=Object.entries(jv.links).filter(([k,l])=>k.startsWith(full+"#")&&!l.ended).length;
-  return `<div class="box" id="agentsbox"><h3>Browsie${n?` <small class="pill" title="Issues assigned to Browsie right now">${n}</small>`:""}</h3>
-    ${ok.length?`<label class="hint" style="display:block;margin:0 0 6px">Default profile</label>
-    ${pkHTML([{v:"",l:"Choose per issue"},...profOpts(v)],v,{id:"agentsProj",cls:"block",title:"Default Browsie profile for this project's issues",label:"Default Browsie profile for this project's issues",cb:val=>{const f=cur.slice(2);if(val)db.ui.agents[f]=val;else delete db.ui.agents[f];save();toast(val?`Default Browsie profile: ${val.split(":")[1]}.`:"No default Browsie profile for this project.");render()}})}
-    <p class="hint" style="margin:8px 0 0">Used when an issue is assigned to Browsie.</p>`
-    :jv.instances.some(o=>o.error)?`<p class="hint err-txt">${esc(jv.instances.filter(o=>o.error).map(o=>o.error).join(", "))}</p>`:""}
-    ${jv.instances.filter(o=>o.paused).map(o=>`<p class="hint" style="margin:8px 0 0"><b>${esc(o.label)}</b> is paused: ${esc(o.paused)}. Its profiles are not offered.</p>`).join("")}</div>`}
 function agentsSt(){const st=$("#iAgentsSt"),l=editI&&jlink(editI.repo,editI.n);
   if(!l)st.innerHTML="";
   else{const p=l.status==="planifiee"?"run":jPhase(l.status),nx=l.next&&!l.ended?new Date(l.next*1e3):null;
@@ -2720,38 +2682,8 @@ function agentsSt(){const st=$("#iAgentsSt"),l=editI&&jlink(editI.repo,editI.n);
       ${l.question&&p==="human"?`<div class="hint">Browsie asks: ${esc(l.question)}</div>`:""}
       <div class="acts">${p==="human"&&l.takeover?`<a class="btn pri" href="${esc(l.takeover)}" target="_blank" rel="noopener">Take over ${si("ext")}</a>`:""}${l.url?`<a class="btn ghost" href="${esc(l.url)}" target="_blank" rel="noopener">View in Browsie ${si("ext")}</a>`:""}
       ${l.kind==="schedule"&&!l.ended?`<button type="button" class="ghost danger" id="jStop">Stop the schedule</button>`:""}</div>`}
-  $("#iAgentsBox").hidden=!l&&$("#iAgentsForm").hidden;$("#iAgents").innerHTML=si("globe")+(l&&!l.ended?"Assign to Browsie again":"Assign to Browsie");
+  $("#iAgentsBox").hidden=!l;
 }
-const DOW=[["1","Monday"],["2","Tuesday"],["3","Wednesday"],["4","Thursday"],["5","Friday"],["6","Saturday"],["0","Sunday"]];
-function agentsEngines(){const st=PK.get("jEng"),has=!!(st&&st.opts&&st.opts.length),o=jv.instances.find(x=>x.key===$("#jProf").value.split(":")[0])||agentsOK()[0];
-  const cur=has?st.v:(db.ui.agentsEngine??"sonnet");
-  const eng=(o?.engines||[]).map(e=>[e.key,e.label]);eng.push(["","Do not run (wait for the terminal)"]);
-  pkSet("jEng",eng,eng.some(x=>x[0]===cur)?cur:eng[0][0])}
-function agentsWhen(){const w=$("#jWhen").value,f=$("#jFreq").value;$("#jAtBox").hidden=$("#jAtTBox").hidden=w!=="at";$("#jRepBox").hidden=w!=="repeat";$("#jDowBox").hidden=f!=="week";$("#jDomBox").hidden=f!=="month"}
-$("#jProf").onchange=agentsEngines;$("#jWhen").onchange=agentsWhen;$("#jFreq").onchange=agentsWhen;
-$("#iAgents").onclick=()=>{if(!editI)return;const {repo}=editI,v=projAgents(repo);
-  const po=profOpts(v);pkSet("jProf",v?po:[{v:"",l:"Choose a profile…",d:true},...po],v);PK.delete("jEng");agentsEngines();
-  const due=$("#iDue").value,d=new Date(Date.now()+36e5);
-  $("#jAt").value=due&&due>today()?due:ymd(d);$("#jAt").min=today();$("#jAtT").value=due&&due>today()?"09:00":`${String(d.getHours()).padStart(2,"0")}:00`;
-  $("#jWhen").value="now";$("#jQuiet").checked=false;agentsWhen();$("#iAgentsForm").hidden=false;agentsSt();$("#iAgentsBox").scrollIntoView?.({block:"nearest"});$("#jProf").focus()};
-$("#jCancel").onclick=()=>{$("#iAgentsForm").hidden=true;agentsSt()};
-function agentsCron(){const [h,m]=($("#jTime").value||"09:00").split(":").map(Number),f=$("#jFreq").value,at=$("#jTime").value||"09:00";
-  if(f==="day")return [`${m} ${h} * * *`,`every day at ${at}`];
-  if(f==="week"){const d=$("#jDow").value;return [`${m} ${h} * * ${d}`,`every ${DOW.find(x=>x[0]===d)[1]} at ${at}`]}
-  const d=$("#jDom").value;return [`${m} ${h} ${d} * *`,`on day ${d} of every month at ${at}`]}
-$("#jSend").onclick=async()=>{if(!editI)return;const {repo,n}=editI,i=findIssue(repo,n),b=$("#jSend");
-  if(!i)return toast("Issue not found: reload the page.");
-  if($("#iTitle").value.trim()!==i.title||withDue($("#iBody").value,$("#iDue").value)!==withDue(i.body,dueOf(i)))return toast("Save the issue first: Browsie reads the version saved on GitHub.");
-  const pv=$("#jProf").value;if(!pv){$("#jProf").focus();return toast("Choose the Browsie profile that will do the task.")}
-  const w=$("#jWhen").value,[cron,label]=w==="repeat"?agentsCron():["",""];
-  const body={repo,n,inst:pv.split(":")[0],profile:pv.split(":")[1],engine:$("#jEng").value,when:w,at:$("#jAt").value+"T"+$("#jAtT").value,cron,label,quiet:$("#jQuiet").checked};
-  b.disabled=true;
-  try{const r=await fetch("/api/agents/send",{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J(body)}),d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.message||"error");
-    jv.links[repo+"#"+n]=d;db.ui.agentsEngine=body.engine;save();$("#iAgentsForm").hidden=true;agentsSt();render();
-    toast(w==="now"?`Assigned to Browsie (profile ${profName(pv)}): task ${d.id}.`:`Scheduled in Browsie: ${d.when}.`);setTimeout(()=>loadGH(true),1500)}
-  catch(e){toast("Not sent to Browsie: "+e.message)}
-  b.disabled=false};
 $("#iAgentsSt").onclick=async e=>{if(e.target.id!=="jStop"||!editI)return;const {repo,n}=editI;e.target.disabled=true;
   try{const r=await fetch("/api/agents/stop",{method:"POST",headers:{...H,"Content-Type":"application/json"},body:J({repo,n})}),d=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(d.message||"error");delete jv.links[repo+"#"+n];agentsSt();render();toast("Browsie schedule stopped.")}
@@ -2820,7 +2752,7 @@ $("#eDel").onclick=()=>{const b=$("#eDel");if(!b.dataset.armed){b.dataset.armed=
   $("#eDlg").close();evSend("DELETE",{href:editEv.href,etag:editEv.etag},"Event deleted.")};
 function shiftEvent(e,n){
   if(e.rt)return toast("An automation's schedule is changed in Routines.");
-  if(e.jv){if(e.jvRec)return toast("To change a recurring Browsie run, assign the issue to Browsie again.");return setDue(e.tk.repo,e.tk.n,addDay(ymd(new Date(e.start)),n))}
+  if(e.jv){if(e.jvRec)return toast("A recurring Browsie run cannot be moved here: stop its schedule from the issue.");return setDue(e.tk.repo,e.tk.n,addDay(ymd(new Date(e.start)),n))}
   if(e.tk)return setDue(e.tk.repo,e.tk.n,addDay(e.start,n));
   const mv=v=>{if(!v)return v;if(v.length===10)return addDay(v,n);const d=new Date(v);d.setDate(d.getDate()+n);return d.toISOString()};
   evSend("POST",{href:e.href,etag:e.etag,rec:e.rec,recId:e.recId,calId:e.calId,title:e.title,repo:e.repo||"",where:e.where,note:e.note,allDay:e.allDay,start:mv(e.start),end:mv(e.end)},"Event moved.");
@@ -3060,7 +2992,9 @@ const kindName=k=>TKINDS.find(([x])=>x===k)?.[1]||"Terminal";// full name (menu,
 const AGENTN={claude:"Claude","claude-ask":"Claude",opencode:"opencode","opencode-auto":"opencode",pi:"Pi",agy:"Antigravity","agy-auto":"Antigravity"};
 const LAUNCH=[["claude-ask","Claude"],["opencode","OpenCode"],["agy","Antigravity"],["pi","Pi"]];
 // live: an agent already runs in this shell, opened by hand or from a button; the buttons come back when it quits.
-const launchHtml=(s,quit)=>{if(!s||s.kind!=="shell"&&!quit||s.live)return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Open an agent in this folder">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Open ${l} in this folder" title="Open ${l} in this folder">${l}</button>`).join("")}</div>`:""};
+// A button starts the agent in this very terminal; they all leave at the press, and come back if nothing started.
+const LAUNCHED={},LAUNCH_MS=15000;
+const launchHtml=(s,quit)=>{if(s?.live)delete LAUNCHED[s.id];if(!s||s.kind!=="shell"&&!quit||s.live||Date.now()-(LAUNCHED[s.id]||0)<LAUNCH_MS)return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Start an agent in this terminal">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Start ${l} in this terminal" title="Start ${l} in this terminal">${l}</button>`).join("")}</div>`:""};
 $("#iClaude").innerHTML=si("spark")+"Assign to "+(AGENTN[CFG.agent]||"agent");
 const tWho=s=>s.agent||AGENTN[s.kind]||({pi:"Pi",opencode:"opencode",agy:"Antigravity"})[s.chat]||"Claude";
 const termAuto=(s,l)=>{const n=tRepo(s.repo),same=l.filter(x=>!x.name||x.id===s.id).sort((a,b)=>a.created-b.created||(a.id<b.id?-1:1));
@@ -4019,8 +3953,8 @@ function askKeep(c){const t=c.freeV.trim();c.freeV="";if(!t||c.mine)return;
   else toast("The question changed. What you were writing was not sent: "+t.slice(0,120))}
 function askFree(c){const t=c.freeV.trim();if(t)chatAns(c,{text:t})}
 const chatLive=c=>!c.el.hidden&&c.el.isConnected&&termTab();
-if(window.caches)for(const k of ["chat-1","chat-2"])caches.delete(k).catch(()=>{});
-const CKEY="chat-3",ckUrl=id=>"/_chat/"+id;
+if(window.caches)for(const k of ["chat-1","chat-2","chat-3"])caches.delete(k).catch(()=>{});
+const CKEY="chat-4",ckUrl=id=>"/_chat/"+id;
 const chatKept=c=>!window.caches?Promise.resolve():Promise.race([caches.open(CKEY).then(k=>k.match(ckUrl(c.id))).then(r=>r?.json()),new Promise(r=>setTimeout(r,1200))]).then(d=>d?.session&&loadMd().catch(()=>{}).then(()=>{if(c.next==null&&!c.session)chatAdd(c,d)})).catch(()=>{});
 function chatKeep(c){if(!window.caches||!c.session||c.next==null||!c.dirty)return;c.dirty=false;c.keptAt=Date.now();
   const b=J({session:c.session,next:c.next,items:c.items,prev:c.kprev??null});caches.open(CKEY).then(k=>k.put(ckUrl(c.id),new Response(b,{headers:{"Content-Type":"application/json"}}))).catch(()=>{})}
@@ -4285,7 +4219,7 @@ function linkDocs(t,skip=[],reg=null,folders=[]){
   let s=String(t).replace(/```[\s\S]*?```|!?\[[^\]\n]*\]\([^)\n]*\)|<a\b[^>]*>[\s\S]*?<\/a>/gi,hold);
   s=s.replace(/(`+)([^`\n]*?)\1/g,(m,ticks,body)=>{const one=body.trim();
     if(ps.includes(one))return hold(link(full.get(one)));
-    if(fl.includes(one))return hold(fLink(one));
+    const dir=one.replace(/\/+$/,"");if(fl.includes(dir))return hold(fLink(dir));
     return ticks+body.replace(re,p=>fBase(p))+ticks});
   for(const f of fl){const frx=new RegExp("(^|[\\s`'\"(\\[<=,*])("+escRx(f)+")\\/?(?=$|[\\s`'\")\\]>,;:])","g");
     s=s.replace(frx,(m,a)=>a+hold(fLink(f)))}
@@ -4306,6 +4240,12 @@ document.addEventListener("error",e=>{const ci=e.target?.closest?.(".cfile.cimg"
   f.remove();if(!b.querySelectorAll(":scope>figure.mf,:scope>a").length)b.remove();else if(b.classList.contains("cmed"))mediaFit(b)},true);
 function chatResult(c,it,r){r.querySelector(".tst").className="tst"+(it.error?" ko":"");
   if(it.text)r.querySelector(".tb").insertAdjacentHTML("beforeend",`<pre class="${it.error?"ko":""}">${esc(it.text)}</pre>`)}
+const chatText=(c,raw)=>{const src=window.marked&&window.DOMPurify?linkDocs(raw,[],c.docs,folderPaths(raw)):raw;
+  return chatMd(src,mergeDirs(mediaDirs(raw),c.dirs),c.id).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")};
+// What a subagent sent to the agent: a closed card like the actions, named after the task it was given.
+function chatSub(c,it){const ran=it.from&&c.items.find(x=>x.agent===it.from),task=ran&&c.items.find(x=>x.role==="tool"&&x.tool===ran.tool&&/^(Agent|Task)$/.test(x.name));
+  const who=task?.summary||(it.name!=="general-purpose"&&it.name)||it.text.replace(/[*_`#>]+/g,"").trim().split("\n")[0].slice(0,200);
+  return `<details class="csub"><summary>${si("chev").replace('class="i"','class="i chv"')}<span class="at"><b>${it.report?"Subagent report":"Subagent message"}</b> <span class="live">${esc(who)}</span></span></summary><div class="cm a">${chatText(c,cleanSurface(cleanCmd(it.text)))}</div></details>`}
 function chatRender(c,items){
   const touched=new Set();
   for(const it of items){
@@ -4325,8 +4265,9 @@ function chatRender(c,items){
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=chatCross(it.text)||`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
-    else if(it.role==="assistant"||it.role==="note"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),fl=folderPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,[],c.docs,fl):raw;
-      h=`<div class="cm a${it.note||it.role==="note"?" note":""}"${it.note===false?' data-fin="1"':""}>${chatMd(src,dirs,c.id).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}</div>`}
+    else if(it.role==="assistant"||it.role==="note"){raw=cleanSurface(cleanCmd(it.text));
+      h=`<div class="cm a${it.note||it.role==="note"?" note":""}"${it.note===false?' data-fin="1"':""}>${chatText(c,raw)}</div>`}
+    else if(it.role==="agent")h=it.cross?chatCross(it.text):chatSub(c,it);
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;
     else if(it.role==="system"){if(it.text.startsWith("/"))c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());
       h=`<div class="cm s"><span title="${esc(it.text)}">${esc(it.text)}</span></div>`;
@@ -4338,7 +4279,7 @@ function chatCopies(c){
   c.msgs.querySelectorAll(":scope>.cmc").forEach(x=>x.remove());
   {let turn=[];const flush=()=>{if(!turn.length)return;const b=document.createElement("button");b.type="button";b.className="cmc";b.dataset.md=turn.map(x=>x.dataset.md).join("\n\n");
       b.setAttribute("aria-label","Copy this answer as Markdown");b.title="Copy everything the agent wrote in this turn, as Markdown";b.innerHTML=si("copy")+"<span>Copy</span>";turn[turn.length-1].after(b);turn=[]};
-    for(const x of [...c.msgs.children]){if(x.classList.contains("u"))flush();else if(x.classList.contains("a"))turn.push(x)}
+    for(const x of [...c.msgs.children]){if(x.classList.contains("u")||x.matches(".csub,.cross")&&turn.at(-1)?.dataset.fin)flush();else if(x.classList.contains("a"))turn.push(x)}
     if(!turn.at(-1)?.classList.contains("note"))flush()}}
 async function chatInt(c){try{const t=(await tpost("interrupt",{id:c.id})).returned;if(!t)return;
     const b=[...c.msgs.querySelectorAll(":scope>.cm.u")].pop();if(b&&!b.nextElementSibling?.matches(".cm.a,.acts")){b.remove();for(let i=c.items.length-1;i>=0;i--)if(c.items[i].role==="user"){c.items.splice(i,1);c.dirty=true;break}}
@@ -4644,6 +4585,13 @@ $("#main").addEventListener("pointerdown",e=>{if(e.target.closest?.(isPhone()?".
 document.addEventListener("click",e=>{const b=e.target.closest?.("[data-tsend],[data-tmic]");if(!b)return;
   if(b.matches("[data-tsend]"))return tcompSend();
   MIC.st==="rec"||MIC.st==="start"?micStop():MIC.st?null:micStart()});
+function launchPaint(id){const c=CM.get(id);if(c)chatState(c);paintTerm()}
+async function agentLaunch(id,kind){if(!TS.some(s=>s.id===id)||Date.now()-(LAUNCHED[id]||0)<LAUNCH_MS)return;
+  LAUNCHED[id]=Date.now();launchPaint(id);askNotif();
+  try{await tpost("launch",{id,kind});setTimeout(()=>launchPaint(id),LAUNCH_MS+100);
+    const c=CM.get(id);if(c){c.stick=true;clearTimeout(c.timer);c.timer=setTimeout(()=>chatPoll(c),250)}
+    if(!isPhone()&&tView[id]==="term")tfocus(id)}
+  catch(err){delete LAUNCHED[id];launchPaint(id);toast("Not started: "+err.message)}}
 async function newTerm(kind,b,to,host=""){const full=!to&&!isPhone()&&cur.startsWith("r:")?cur.slice(2):"";if(host===RID&&!surfOK()){toast("Terminal not opened: "+surfWhy());loadHosts();return false}
   if(b)b.disabled=true;askNotif();
   const repo=to||(cur.startsWith("r:")?cur.slice(2):"")||TERM_HOME;
@@ -4779,7 +4727,7 @@ async function termClick(b,e){const d=b.dataset,full=cur.startsWith("r:")?cur.sl
   if(d.tsel){const now=Date.now();
     if(e.detail&&tClk.id===d.tsel&&now-tClk.t<450){tClk={};return tRename(d.tsel,false)}tClk=e.detail?{id:d.tsel,t:now}:{};
     termSel[k]=d.tsel;paintTerm();tfocus(d.tsel);return}
-  if(d.launch){const s=TS.find(x=>x.id===d.term);if(s)return newTerm(d.launch,b,s.repo,s.host||"");return}
+  if(d.launch)return agentLaunch(d.term,d.launch);
   if(d.tnew)return newTerm(d.tnew,b);
   if(d.tview){const id=termSel[k];tView[id]=d.tview;tViewSave();if(d.tview==="term"){const t=TM.get(id);if(t)t.claim=true;else tClaimNew.add(id)}paintTerm();
     return matchMedia("(pointer:fine)").matches&&requestAnimationFrame(()=>tView[id]==="chat"?CM.get(id)?.ta.focus():TM.get(id)?.term.focus())}
@@ -4961,7 +4909,6 @@ $("#main").onclick=e=>{
 function newEvent(rp){openEvent(null,cur!=="@cal"?today():calV==="day"?calD:calV==="week"?(monday(calD)<=today()&&today()<addDay(monday(calD),7)?today():monday(calD)):calM!==today().slice(0,7)?calM+"-01":today(),rp)}
 $("#main").onchange=e=>{const s=e.target;if(s.id==="qDue"){const b=$("#qDueB");b.textContent=dueLabel(s.value);b.classList.toggle("on",!!s.value);return}
   if(s.id==="calRepo"){setCal({repo:s.value});return render()}
-  if(s.id==="agentsProj"){const f=cur.slice(2);if(s.value)db.ui.agents[f]=s.value;else delete db.ui.agents[f];save();s.blur();toast(s.value?`Project Browsie profile: ${s.value.split(":")[1]}.`:"This project no longer has a default Browsie profile.");return render()}
   if(s.id==="sortBy"){sortBy=s.value;try{localStorage.sortBy=sortBy}catch{}s.blur();return render()}
   if(s.dataset.loopMode!==undefined){loopModeSet(s.dataset.loopMode,s.value);return}
   if(s.dataset.loopBase!==undefined){loopBaseSet(s.dataset.loopBase,s.value);toast("Base branch saved.");return}
@@ -5028,13 +4975,13 @@ function baseModel(m){return (m||"").replace(/-(low|medium|high|xhigh)$/,"")}
 function agyFamilies(){const out=[];for(const id of chainModels.agy||[]){const f=baseModel(id);if(!out.includes(f))out.push(f)}return out}
 function modelsFor(r){if(r.h==="claude")return["opus","sonnet","haiku"];if(r.h==="local")return["local-model"];return r.h==="agy"?agyFamilies():(chainModels.opencode||{})[r.p]||[]}
 function parseEntry(e){e=(e||"").trim();
-  if(e==="claude"||e.startsWith("claude:")){const [,m="",t=""]=e.split(":");return{h:"claude",p:"",m,t}}
+  if(/^(claude|codex|grok)(:|$)/.test(e)){const [h,m="",t=""]=e.split(":");return{h,p:"",m,t}}
   if(e==="local"||e.startsWith("local:")){return{h:"local",p:"",m:e.slice(6)||"local-model",t:""}}
   if(e==="agy"||e.startsWith("agy:")){const rest=e.slice(4),i=rest.indexOf(":"),raw=i>=0?rest.slice(0,i):rest,t=i>=0?rest.slice(i+1):"";return{h:"agy",p:"",m:baseModel(raw),t:t||suffixThinking(raw)}}
   let body=e.startsWith("opencode:")?e.slice(9):e,t="";const h=body.indexOf("#");if(h>=0){t=body.slice(h+1);body=body.slice(0,h)}
   const i=body.indexOf("/");return i>0?{h:"opencode",p:body.slice(0,i),m:body.slice(i+1),t}:{h:"opencode",p:"opencode-go",m:body,t}}
 function entryStr(r){if(r.h==="local")return "local:"+(r.m||"local-model");
-  if(r.h==="claude"){const t=r.t&&r.t!=="none"?":"+r.t:"";return "claude"+(r.m||t?":"+r.m:"")+t}
+  if(["claude","codex","grok"].includes(r.h)){const t=r.t&&r.t!=="none"?":"+r.t:"";return r.h+(r.m||t?":"+r.m:"")+t}
   if(r.h==="agy"){const t=r.t||"none",full=chainModels.agy||[];
     if(t!=="none"&&full.includes(r.m+"-"+t))return "agy:"+r.m+"-"+t;
     const vars=full.filter(x=>x===r.m||x.startsWith(r.m+"-")),pick=vars.find(x=>x.endsWith("-medium"))||vars[0]||r.m;
@@ -5059,7 +5006,7 @@ function renderChainList(boxId,rows,group,allowLocal,writable,emptyText){const b
 function readGroup(group){const els=[...document.querySelectorAll(`.chainrow[data-cg="${group}"]`)];return els.length?els.map(row=>({h:row.querySelector("[data-chain-h]").value,p:row.querySelector("[data-chain-p]").value,m:row.querySelector("[data-chain-m]").value,t:row.querySelector("[data-chain-t]").value})):null}
 function syncRows(){const r=readGroup("repair");if(r)chainRows=r;const f=readGroup("fix");if(f)loopChains.fix=f;const r1=readGroup("r1");if(r1)loopChains.r1=r1;const r2=readGroup("r2");if(r2)loopChains.r2=r2}
 function chainPaint(){renderChainList("chainRows",chainRows,"repair",false,chainWritable,"No chain: Antigravity alone.");
-  renderChainList("loopFixRows",loopChains.fix,"fix",true,true,"Local LLM only.");
+  renderChainList("loopFixRows",loopChains.fix,"fix",true,true,CFG.loop?"Local LLM only; Auto uses the default agent.":"No tier: Auto uses the default agent.");
   renderChainList("loopR1Rows",loopChains.r1,"r1",false,true,"From config.toml.");
   renderChainList("loopR2Rows",loopChains.r2,"r2",false,true,"From config.toml.");}
 async function loadChain(){try{const d=await fetch("/api/agent-chain").then(r=>r.json());chainWritable=d.writable!==false;

@@ -52,6 +52,14 @@ class Note(unittest.TestCase):
         with open(self.file, "a") as f:
             f.write("".join(json.dumps(r) + "\n" for r in rows))
 
+    def test_a_subagent_report_is_not_the_request(self):
+        report = {"type": "user", "uuid": "g1", "isMeta": True, "origin": {"kind": "peer", "from": "a1", "name": "Explore"}, "message": {
+            "content": 'Another Claude session sent a message:\n<agent-message from="a1">\nFound it.\n</agent-message>\n\nNot typed by your user.'}}
+        self.add(user("Check the SEO of my repos"), said("I delegate."), report)
+        self.assertEqual(term.note(TID, 0), {"subject": "Check the SEO of my repos", "result": "", "ask": ""}, "the answer to the report is not written yet")
+        self.add(said("All good."))
+        self.assertEqual(term.note(TID, 0)["result"], "All good.")
+
     def test_title_of_the_conversation_else_the_request(self):
         self.add(user("Check the SEO of my repos"), said("Done."))
         self.assertEqual(term.note(TID, 0), {"subject": "Check the SEO of my repos", "result": "Done.", "ask": ""})

@@ -35,7 +35,8 @@ def tiers(chain):
             continue
         if model and not _MODEL.fullmatch(model):
             continue
-        out.append((kind, model, effort if effort in (*EFFORTS["claude"], "minimal") else ""))
+        known = EFFORTS[kind] + (["minimal"] if kind == "opencode" else [])  # another one would stop the program
+        out.append((kind, model, effort if effort in known else ""))
     return out
 
 
@@ -46,16 +47,17 @@ def default_tier(agent):
 
 def signals(repo, n, prs, blocked):
     """What says an attempt on this issue failed, as {fingerprint: text}. prs: the agent's open pull requests
-    (github.agent_prs); blocked: the loop's blocked and failed tickets. A new push or a new failure changes the
-    fingerprint. What an agent says about itself is never read."""
+    (github.agent_prs); blocked: the loop's blocked and failed tickets. A red CI is known by its commit and a request
+    for changes by its date: a comment or a label on the pull request is not a new failure, a new push still red is
+    one. What an agent says about itself is never read."""
     out = {}
     for p in prs or []:
         if str(p.get("repo", "")).lower() != repo.lower() or p.get("fixes") != n:
             continue
         if p.get("ci") in ("failure", "error"):
-            out[f"ci:{p.get('url')}@{p.get('updated')}"] = f"CI is red on PR #{p.get('n')}"
+            out[f"ci:{p.get('url')}@{p.get('head')}"] = f"CI is red on PR #{p.get('n')}"
         if p.get("review") == "CHANGES_REQUESTED":
-            out[f"review:{p.get('url')}@{p.get('updated')}"] = f"changes requested on PR #{p.get('n')}"
+            out[f"review:{p.get('url')}@{p.get('asked')}"] = f"changes requested on PR #{p.get('n')}"
     for b in blocked or []:
         if str(b.get("key", "")).lower() == f"{repo}#{n}".lower():
             out[f"blocked:{b.get('status')}:{b.get('reason')}"] = f"{b.get('status') or 'blocked'} in the agent loop"

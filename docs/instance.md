@@ -71,13 +71,16 @@ and adapt `dialog.py`.
 "Assign to agent" on an issue uses Auto. Its tiers are the agent loop's coding chain (`ui.loop.fix_chain` in `data.json`,
 else the `fix_chain` that `DASH_LOOP_CMD` reports), edited on the Agent loop page, Models tab; without a loop, "Edit Auto
 tiers" in the picker opens the same editor alone. Entries, cheapest first, comma separated:
-`claude[:model[:effort]]`, `agy[:model[:effort]]`, `provider/model[#effort]` (OpenCode). `local:…` entries belong to the
-loop and are skipped here.
+`claude[:model[:effort]]`, `agy[:model[:effort]]`, `provider/model[#effort]` (OpenCode). An effort the program does not
+know is left out. `local:…`, `codex:…` and `grok:…` entries belong to the loop: kept as they are by the editor, skipped
+by Auto. The loop reads the others too ([syntax](https://github.com/mahdidaemon/agent-loop/blob/main/loop/chain.py)),
+except a `claude` entry without a model. With no tier at all, Auto opens the `DASH_AGENT` agent.
 
 A first assignment takes the first tier. Assigning the same issue again with Auto goes one tier up only after a new
 failure: CI red or changes requested on an open pull request of the agent (label `DASH_AGENT_LABEL`, `Fixes #n` in its
 body), or the issue listed as blocked or failed by the loop (which is how it reports too many failed attempts). An issue
-that already has such a failure starts on the second tier. What an agent says about the difficulty is never read.
+that already has such a failure starts on the second tier. A red CI counts once per commit and a request for changes
+once per review: a comment or a label on the pull request changes nothing, a new push that is still red does. What an agent says about the difficulty is never read.
 
 ## GitHub conventions
 

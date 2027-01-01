@@ -38,12 +38,12 @@ OTHER = "other"
 ORG = "query($l:String!){organization(login:$l){login name avatarUrl viewerCanCreateRepositories " + REPOS % "" + "}}"
 SEARCH = "query($q:String!,$c:String){search(query:$q,type:ISSUE,first:100,after:$c){issueCount pageInfo{hasNextPage endCursor} nodes{... on Issue{" + ISSUE + "}}}}"
 PRF = """number title url isDraft createdAt updatedAt author{login} repository{nameWithOwner} reviewDecision
-  commits(last:1){nodes{commit{statusCheckRollup{state}}}}"""
+  commits(last:1){nodes{commit{oid statusCheckRollup{state}}}}"""
 PRS = "query($q:String!){search(query:$q,type:ISSUE,first:50){nodes{... on PullRequest{" + PRF + "}}}}"
 PRS_EVERY = 300
 AGENT_LABEL = os.environ.get("DASH_AGENT_LABEL") or "agent-local"
 APPROVAL_LABEL = os.environ.get("DASH_APPROVAL_LABEL") or "needs-approval"
-AGENT_PRS = "query($q:String!){search(query:$q,type:ISSUE,first:50){nodes{... on PullRequest{body " + PRF + "}}}}"
+AGENT_PRS = "query($q:String!){search(query:$q,type:ISSUE,first:50){nodes{... on PullRequest{body reviews(last:1,states:CHANGES_REQUESTED){nodes{submittedAt}} " + PRF + "}}}}"
 CLOSED = "query($q:String!){search(query:$q,type:ISSUE,first:100){issueCount nodes{... on Issue{number title url createdAt closedAt stateReason author{login} repository{nameWithOwner} labels(first:10){nodes{name color}}}}}}"
 CLOSED_EVERY = 60
 REPOS_EVERY = 600
@@ -133,7 +133,7 @@ def _pr(p):
     c = (p["commits"]["nodes"] or [{}])[0].get("commit") or {}
     return {"n": p["number"], "title": p["title"], "url": p["url"], "draft": p["isDraft"], "created": p["createdAt"],
             "updated": p["updatedAt"], "repo": p["repository"]["nameWithOwner"], "author": (p["author"] or {}).get("login", ""),
-            "review": p["reviewDecision"] or "", "ci": ((c.get("statusCheckRollup") or {}).get("state") or "").lower()}
+            "review": p["reviewDecision"] or "", "head": c.get("oid") or "", "ci": ((c.get("statusCheckRollup") or {}).get("state") or "").lower()}
 
 
 # lines the agent loop writes in a pull request body; override to match your own loop
@@ -149,7 +149,8 @@ def _agent_pr(p):
     fix = re.search(r"(?im)^\s*(?:fixes|closes|resolves)\s+#(\d+)", b)
     mod = re.search(AGENT_MODEL_RE, b)
     rev = re.search(AGENT_REVIEW_RE, b)
-    return {**_pr(p), "fixes": int(fix[1]) if fix else None, "model": mod[1].strip()[:80] if mod else "",
+    asked = ((p.get("reviews") or {}).get("nodes") or [{}])[0].get("submittedAt") or ""
+    return {**_pr(p), "fixes": int(fix[1]) if fix else None, "asked": asked, "model": mod[1].strip()[:80] if mod else "",
             "reviewModel": rev[1].strip()[:80] if rev and rev[1] else "", "verdict": rev[2].strip()[:600] if rev else "",
             "checks": [c.strip()[:400] for c in re.findall(AGENT_CHECK_RE, b)][:10]}
 

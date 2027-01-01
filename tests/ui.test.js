@@ -76,7 +76,11 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
         if (url.pathname === "/api/gh/agent-prs") return res(200, { prs: w.__aprs || [] });
         if (url.pathname === "/api/term/push") return res(200, m === "GET" ? { key: "AQID" } : { id: "phone1" });
         if (url.pathname === "/api/term/note") return w.__note ? res(200, w.__note) : res(404, {});
-        if (url.pathname === "/api/term/new") return res(200, { id: "t000000ff" });
+        if (url.pathname === "/api/term/launch") return w.__launchKo ? res(409, { message: "sleep is running in this terminal: stop it first" }) : res(200, {});
+        if (url.pathname === "/api/term/new") {
+          const b = JSON.parse(o.body), a = b.assign && (b.assign.harness === "auto" ? { harness: "agy", model: "gemini-medium", effort: "" } : b.assign);
+          return res(200, { id: "t000000ff", ...(a ? { kind: "agy", issue: b.n, assign: a } : {}) });
+        }
         if (url.pathname === "/api/term/upload") {
           const nm = decodeURIComponent((o.headers || {})["X-File-Name"] || "shot.png");
           const ext = (nm.split(".").pop() || "").toLowerCase();
@@ -167,7 +171,11 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
           },
           grok: { error: "Grok CLI is not signed in on this PC: run `grok login`." },
         });
-        if (url.pathname === "/api/agents/send") { const b = JSON.parse(o.body); return res(200, { inst: b.inst, profile: b.profile, kind: "task", id: 300, when: "now", next: null, ended: false, status: "en_attente", word: "waiting", question: "", takeover: "", url: "http://pc:8090/#taches/300" }) }
+        if (url.pathname === "/api/assign") return res(200, w.__assign || { auto: { harness: "agy", model: "gemini-medium", effort: "", tier: 1, tiers: 3, signals: [] }, harnesses: {
+          claude: { label: "Claude", models: ["opus", "sonnet"], efforts: ["low", "high", "max"] }, agy: { label: "Antigravity", models: ["gemini-medium"], efforts: ["low", "high"] },
+          opencode: { label: "opencode", models: ["opencode-go/muse"], efforts: ["high", "max"] } } });
+        if (url.pathname === "/api/agent-chain") return res(200, { writable: true, chain: "", agyModels: ["gemini-4-carbon-medium"], opencodeModels: { "opencode-go": ["muse", "glm"] } });
+        if (url.pathname === "/api/agents/stop") return w.__stopKo ? res(502, { message: "Browsie unreachable" }) : res(200, { message: "schedule stopped" });
         return res(404, {});
       };
     },
@@ -409,75 +417,144 @@ test("Due date and Markdown", async () => {
   assert.deepStrictEqual([...new Set(attrs)].sort(), ["href", "rel", "target"]);
 });
 
-test("browsie: profile per project, issue assigned, state on the row, run in the calendar", async () => {
-  const AGENTS_FX = { instances: [{ key: "browsie", label: "Browsie", ok: true, error: "", profiles: [{ name: "acme", notes: "" }, { name: "ephemere", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }, { key: "haiku", label: "Claude Haiku 5.5" }] }],
-    links: { "demo-user/tool#2": { inst: "browsie", profile: "acme", kind: "task", id: 12, when: "now", next: null, ended: false, status: "a_valider", word: "to review", question: "Click Publish", takeover: "http://pc:8095/t/abc", url: "http://pc:8090/#taches/12" },
-             "demo-user/tool#3": { inst: "browsie", profile: "acme", kind: "schedule", id: 4, when: "every Monday at 09:00", next: new Date("2026-10-19T09:00:00").getTime() / 1000, ended: false, status: "planifiee", word: "scheduled", question: "", takeover: "", url: "" } } };
-  const p = page({ hash: "#demo-user/tool", agents: AGENTS_FX });
+// Issues are no longer assigned to browsie from here: those already linked keep their state, and their schedule can be stopped.
+const BROWSIE = { key: "browsie", label: "Browsie", ok: true, error: "", paused: "", profiles: [{ name: "acme", notes: "" }, { name: "ephemere", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }] };
+const BROWSIE_LINKS = {
+  "demo-user/tool#2": { inst: "browsie", profile: "acme", kind: "task", id: 12, when: "now", next: null, ended: false, status: "a_valider", word: "to review", question: "Click Publish", takeover: "http://pc:8095/t/abc", url: "http://pc:8090/#taches/12" },
+  "demo-user/tool#3": { inst: "browsie", profile: "acme", kind: "schedule", id: 4, when: "every Monday at 09:00", next: new Date("2026-10-19T09:00:00").getTime() / 1000, ended: false, status: "planifiee", word: "scheduled", question: "", takeover: "", url: "" } };
+
+test("browsie: a linked issue keeps its state on the row, its details in the issue and its run in the calendar", async () => {
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [BROWSIE], links: BROWSIE_LINKS } });
   await p.settle(); await p.settle();
-  const box = p.d.querySelector("#agentsbox");
-  assert.match(box.textContent, /Browsie/);
   const tag = p.d.querySelector('.iss[data-i="2"] .tag.jv');
   assert.match(tag.textContent, /to review · Take over/);
   assert.strictEqual(tag.getAttribute("href"), "http://pc:8095/t/abc");
   assert.match(p.d.querySelector('.iss[data-i="3"] .tag.jv').textContent, /scheduled · every Monday at 09:00/);
-  const sel = p.d.querySelector("#agentsProj");
-  sel.value = "browsie:acme"; sel.dispatchEvent(new p.w.Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 400));
-  assert.strictEqual(p.server().ui.agents["demo-user/tool"], "browsie:acme");
-  p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
-  const b = p.d.querySelector("#iAgents");
-  assert.ok(!b.hidden, "button visible on an issue I opened");
-  b.click(); await p.settle();
-  assert.strictEqual(p.d.querySelector("#jProf").value, "browsie:acme");
-  assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet", "default model");
-  assert.ok(p.d.querySelector("#jAtBox").hidden && p.d.querySelector("#jRepBox").hidden);
-  p.d.querySelector("#jWhen").value = "repeat"; p.d.querySelector("#jWhen").dispatchEvent(new p.w.Event("change"));
-  p.d.querySelector("#jFreq").value = "week"; p.d.querySelector("#jFreq").dispatchEvent(new p.w.Event("change"));
-  p.d.querySelector("#jDow").value = "1"; p.d.querySelector("#jTime").value = "08:30";
-  assert.ok(!p.d.querySelector("#jDowBox").hidden && p.d.querySelector("#jDomBox").hidden);
-  p.d.querySelector("#jSend").click(); await p.settle();
-  const sent = JSON.parse(p.calls.find(c => c.path === "/api/agents/send").body);
-  assert.deepStrictEqual([sent.repo, sent.n, sent.inst, sent.profile, sent.when, sent.cron, sent.label], ["demo-user/tool", 1, "browsie", "acme", "repeat", "30 8 * * 1", "every Monday at 08:30"]);
-  assert.match(p.d.querySelector("#iAgentsSt").textContent, /Assigned to Browsie/);
+  p.d.querySelector('.iss[data-i="2"] .t').click(); await p.settle();
+  assert.ok(!p.d.querySelector("#iAgentsBox").hidden);
+  const st = p.d.querySelector("#iAgentsSt");
+  assert.match(st.textContent, /Assigned to Browsie, profile acme/);
+  assert.match(st.textContent, /Browsie asks: Click Publish/);
+  assert.strictEqual(st.querySelector("a.pri").getAttribute("href"), "http://pc:8095/t/abc");
+  assert.strictEqual(p.d.querySelector("#jStop"), null, "a single task has no schedule to stop");
   p.d.querySelector("#iDlg").close();
   p.w.scrollTo = () => {}; p.w.location.hash = "#calendar/week/2026-10-19"; await p.settle(); await p.settle();
   assert.match(p.d.querySelector("#main").textContent, /Browsie: Old issue #3/);
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("browsie: without a default profile the model stays Sonnet once one is chosen", async () => {
-  const AGENTS_FX = { instances: [{ key: "browsie", label: "Browsie", ok: true, error: "", profiles: [{ name: "acme", notes: "" }], engines: [{ key: "sonnet", label: "Claude Sonnet 5.5" }, { key: "haiku", label: "Claude Haiku 5.5" }] }], links: {} };
-  const p = page({ hash: "#demo-user/tool", agents: AGENTS_FX });
+test("browsie: the schedule of a linked issue is stopped from the issue, and stays when browsie refuses", async () => {
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [BROWSIE], links: BROWSIE_LINKS } });
   await p.settle(); await p.settle();
-  p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
-  p.d.querySelector("#iAgents").click(); await p.settle();
-  assert.strictEqual(p.d.querySelector("#jProf").value, "");
-  assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet");
-  p.d.querySelector("#jProf").value = "browsie:acme"; p.d.querySelector("#jProf").dispatchEvent(new p.w.Event("change"));
-  assert.strictEqual(p.d.querySelector("#jEng").value, "sonnet");
-  p.d.querySelector("#jSend").click(); await p.settle();
-  assert.strictEqual(JSON.parse(p.calls.find(c => c.path === "/api/agents/send").body).engine, "sonnet");
+  p.d.querySelector('.iss[data-i="3"] .t').click(); await p.settle();
+  assert.match(p.d.querySelector("#iAgentsSt").textContent, /Next run: Monday,? 19 October/);
+  p.w.__stopKo = true;
+  p.d.querySelector("#jStop").click(); await p.settle();
+  assert.ok(!p.d.querySelector("#jStop").disabled, "can be tried again");
+  assert.ok(p.d.querySelector('.iss[data-i="3"] .tag.jv'));
+  p.w.__stopKo = false;
+  p.d.querySelector("#jStop").click(); await p.settle();
+  const sent = p.calls.filter(c => c.path === "/api/agents/stop");
+  assert.deepStrictEqual(sent.map(c => [c.m, JSON.parse(c.body)]), [["POST", { repo: "demo-user/tool", n: 3 }], ["POST", { repo: "demo-user/tool", n: 3 }]]);
+  assert.ok(p.d.querySelector("#iAgentsBox").hidden);
+  p.d.querySelector("#iDlg").close(); await p.settle(); // the page behind is redrawn once the dialog is closed
+  assert.strictEqual(p.d.querySelector('.iss[data-i="3"] .tag.jv'), null);
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("browsie: button hidden with no reachable instance", async () => {
-  const p = page({ hash: "#demo-user/tool", agents: { instances: [{ key: "browsie", label: "Browsie", ok: false, error: "Browsie unreachable", profiles: [], engines: [] }], links: {} } });
+test("browsie: nothing offers to assign an issue to it, even with a reachable instance", async () => {
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [BROWSIE], links: {} } });
   await p.settle(); await p.settle();
-  assert.match(p.d.querySelector("#agentsbox").textContent, /unreachable/);
+  assert.doesNotMatch(p.d.querySelector("#main").textContent, /Browsie/, "no default profile on the project page");
   p.d.querySelector('.iss[data-i="1"] .t').click(); await p.settle();
-  assert.ok(p.d.querySelector("#iAgents").hidden);
+  const dlg = p.d.querySelector("#iDlg");
+  assert.ok(dlg.open);
+  assert.ok(dlg.querySelector("#iClaude"), "Assign to agent stays");
+  assert.deepStrictEqual([...dlg.querySelectorAll("button")].map(b => b.textContent).filter(t => /browsie/i.test(t)), []);
+  assert.ok(p.d.querySelector("#iAgentsBox").hidden);
   assert.deepStrictEqual(p.errors, []);
 });
 
-test("browsie: a paused instance is shown as paused, never red", async () => {
-  const ok = { key: "browsie", label: "Browsie", ok: true, error: "", paused: "", profiles: [{ name: "acme", notes: "" }], engines: [] };
-  const pause = { key: "second-instance", label: "second-instance", ok: false, error: "", paused: "paused on purpose since 17/11/2026", profiles: [], engines: [] };
-  const p = page({ hash: "#demo-user/tool", agents: { instances: [ok, pause], links: {} } });
+test("browsie: with an unreachable or paused instance, linked issues keep their last known state", async () => {
+  const off = { ...BROWSIE, ok: false, error: "Browsie unreachable", profiles: [], engines: [] };
+  const pause = { ...BROWSIE, key: "second-instance", label: "second-instance", ok: false, paused: "paused on purpose since 17/11/2026", profiles: [], engines: [] };
+  const p = page({ hash: "#demo-user/tool", agents: { instances: [off, pause], links: BROWSIE_LINKS } });
   await p.settle(); await p.settle();
-  const box = p.d.querySelector("#agentsbox");
-  assert.match(box.textContent, /second-instance is paused: paused on purpose since 17\/11\/2026\. Its profiles are not offered\./);
-  assert.strictEqual(box.querySelector('[style*="--danger"]'), null);
-  assert.ok(!p.w.eval('pkOpts("agentsProj").map(o => o.v)').some(v => /second-instance/.test(v)));
+  assert.match(p.d.querySelector('.iss[data-i="2"] .tag.jv').textContent, /to review/);
+  p.d.querySelector('.iss[data-i="3"] .t').click(); await p.settle();
+  assert.match(p.d.querySelector("#iAgentsSt").textContent, /every Monday at 09:00/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+// ---------- assign an issue to an agent: Auto, or a harness, model and effort ----------
+const openIss = async (p, n) => { await p.settle(); await p.settle(); p.d.querySelector(`.iss[data-i="${n}"] .t`).click(); await p.settle() };
+const pickVals = (p, id) => p.w.eval(`pkOpts("${id}").map(o => o.v)`);
+const setPick = (p, id, v) => { const el = p.d.querySelector("#" + id); el.click(); [...p.d.querySelectorAll("#pickMenu .popt")][pickVals(p, id).indexOf(v)].click() };
+
+test("Assign to agent: the main click sends Auto, the agent shows on the issue and its terminal", async () => {
+  const p = page({ hash: "#demo-user/tool", term: [] });
+  await openIss(p, 1);
+  const main = p.d.querySelector("#iClaude"), box = main.parentElement;
+  assert.ok(!main.hidden && !p.d.querySelector("#iPickB").hidden);
+  assert.strictEqual(p.w.getComputedStyle(box).display, "inline-flex");
+  assert.notStrictEqual(p.w.getComputedStyle(box).width, "1px", "not the 1px divider of the other bars");
+  main.click(); await p.settle();
+  const sent = JSON.parse(p.calls.find(c => c.path === "/api/term/new").body);
+  assert.deepStrictEqual([sent.repo, sent.n, sent.assign], ["demo-user/tool", 1, { harness: "auto" }]);
+  assert.match(p.w.eval("runTag({n:1},'demo-user/tool')"), /Antigravity, gemini-medium/);
+  assert.strictEqual(p.w.eval("runTag({n:2},'demo-user/tool')"), "");
+  assert.match(p.w.eval("termBar('demo-user/tool')"), /class="tspec"[^>]*>gemini-medium</);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Assign to agent: the picker follows the harness and remembers the last choice of the repository", async () => {
+  const p = page({ hash: "#demo-user/tool", term: [] });
+  await openIss(p, 1);
+  const open = async () => { p.d.querySelector("#iPickB").click(); await p.settle() };
+  await open();
+  assert.strictEqual(p.w.eval('PK.get("aHar").v'), "auto", "Auto is the first choice");
+  assert.match(p.d.querySelector("#aHint").textContent, /Auto now: Antigravity, gemini-medium \(tier 1 of 3\)/);
+  assert.ok(p.d.querySelector("#aModBox").hidden && p.d.querySelector("#aEffBox").hidden);
+  setPick(p, "aHar", "opencode");
+  assert.deepStrictEqual([...pickVals(p, "aMod")], ["", "opencode-go/muse"]);
+  assert.match(p.d.querySelector("#aHint").textContent, /Choose a model to set the effort/);
+  setPick(p, "aHar", "claude");
+  assert.deepStrictEqual([...pickVals(p, "aMod")], ["", "opus", "sonnet"]);
+  setPick(p, "aMod", "opus"); setPick(p, "aEff", "max");
+  p.d.querySelector("#aGo").click(); await p.settle(); await new Promise(r => setTimeout(r, 400));
+  assert.deepStrictEqual(JSON.parse(p.calls.find(c => c.path === "/api/term/new").body).assign, { harness: "claude", model: "opus", effort: "max" });
+  assert.deepStrictEqual(p.server().ui.assign, { "demo-user/tool": { harness: "claude", model: "opus", effort: "max" } });
+  p.w.eval('go("r:demo-user/tool")'); p.w.eval("openIssue('demo-user/tool',findIssue('demo-user/tool',2))"); await p.settle();
+  await open();
+  assert.deepStrictEqual(["aHar", "aMod", "aEff"].map(k => p.w.eval(`PK.get("${k}").v`)), ["claude", "opus", "max"]);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Assign to agent: no button on an issue opened by someone else, nor an empty frame", async () => {
+  const gh = JSON.parse(JSON.stringify(GH));
+  gh.owners[0].repos.find(r => r.full === "demo-user/tool").issues.find(i => i.n === 1).author = "stranger";
+  const p = page({ hash: "#demo-user/tool", gh });
+  await openIss(p, 1);
+  assert.ok(p.d.querySelector("#iClaude").hidden && p.d.querySelector("#iPickB").hidden);
+  assert.match(HTML, /\.asplit:not\(:has\(button:not\(\[hidden\]\)\)\)\{display:none\}/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Coding chain: saving keeps every entry of the loop, the ones Auto cannot open too", async () => {
+  const chain = "grok:grok-4.7:medium,codex:gpt-6-luna:high,local:local-model,opencode-go/muse#high,claude:claude-haiku-5-5:high,agy:gemini-4-carbon-medium";
+  const p = page({ hash: "#loop", data: { rev: 1, ui: { hide: { owners: [], repos: [] }, loop: { fix_chain: chain, review_first_chain: "codex:gpt-6-luna:high,grok:grok-4.7:low", fix_hard_chain: "grok:grok-4.7:high" } }, notes: {} } });
+  await p.settle(); await p.settle();
+  p.w.eval('loopTab="models";renderLoop()'); await p.settle(); await p.settle();
+  assert.strictEqual(p.d.querySelectorAll("#loopFixRows .chainrow").length, 6);
+  p.d.querySelector("[data-loop-save]").click(); await new Promise(r => setTimeout(r, 400)); await p.settle();
+  const l = p.server().ui.loop;
+  assert.strictEqual(l.fix_chain, chain);
+  assert.strictEqual(l.review_first_chain, "codex:gpt-6-luna:high,grok:grok-4.7:low");
+  assert.strictEqual(l.fix_hard_chain, "grok:grok-4.7:high");
+  p.w.eval('loopChains.fix=[];chainPaint()');
+  assert.match(p.d.querySelector("#loopFixRows").textContent, /Auto uses the default agent/);
+  p.w.eval('CFG.loop=false;chainPaint()');
+  assert.strictEqual(p.d.querySelector("#loopFixRows").textContent, "No tier: Auto uses the default agent.");
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -1384,6 +1461,27 @@ test("Phone: launch buttons go away while an agent runs in the shell, and come b
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Launch button: the agent starts in this terminal, no other one opens, and the buttons leave at the press", async () => {
+  for (const phone of [true, false]) for (const view of ["chat", "term"]) {
+    if (!phone && view === "term") continue; // the band of the terminal view is for touch screens
+    const p = page({ phone, hash: phone ? undefined : "#terminals", term: [{ id: "t00000001", repo: "demo-user/tool", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "", live: false }] });
+    p.w.__chat = { session: "", items: [], next: null, live: "", dlg: null, shell: { text: "$", busy: false, full: false, cmd: "" } };
+    await p.settle(); await p.settle(); await p.settle();
+    if (phone) { p.w.eval('go("@term")'); await p.settle(); await p.settle() }
+    p.d.querySelector(`#tbar [data-tview="${view}"]`)?.click(); await p.settle(); await p.settle();
+    const sel = (view === "chat" ? ".tchat .claunch" : ".tband") + " [data-launch]", n = () => p.d.querySelectorAll(sel).length;
+    await until(() => n() === 4);
+    p.w.__launchKo = true; p.d.querySelector(sel).click(); await p.settle(); await p.settle();
+    assert.equal(n(), 4, "refused: the buttons come back");
+    p.w.__launchKo = false; p.d.querySelector(sel).click();
+    assert.equal(n(), 0, view + ": gone at the press"); await p.settle(); await p.settle();
+    assert.equal(n(), 0);
+    assert.deepStrictEqual(JSON.parse(p.calls.filter(x => x.path === "/api/term/launch").pop().body), { id: "t00000001", kind: "claude-ask" });
+    assert.ok(!p.calls.some(x => x.path === "/api/term/new"), "no new terminal");
+    assert.deepStrictEqual(p.errors, []);
+  }
+});
+
 test("#overview goes to All issues; #loop is a dedicated tab with PRs and ready issues", async () => {
   const gh = JSON.parse(JSON.stringify(GH)), rs = gh.owners.flatMap(o => o.repos), shown = rs.find(r => r.issues.length);
   const base = shown.issues[0], hid = rs.find(r => r.full === "demo-user/cache");
@@ -1820,6 +1918,39 @@ test("Chat: a folder opened on demand lists its media and opens the lightbox", a
   assert.strictEqual(p.d.querySelectorAll("#fBody .fcmp-pane").length, 2, "compare mode renders two panes");
   assert.ok(p.d.querySelector("#fBody .fcmp-pane .fcmp-media video, #fBody .fcmp-pane .fcmp-media img"), "the media loads in the pane");
   assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: a subagent's message is a closed card named after its task, not a user bubble", async () => {
+  const p = page({ term: [{ id: "t00000001", repo: "demo-user/website", kind: "claude", label: "claude", num: 1, state: "idle", host: "", chat: "claude" }], hash: "#terminals/t00000001", view: "chat" });
+  await p.settle();
+  p.w.__chat = { session: "s1", next: 120, items: [
+    { id: "1", role: "user", text: "Check the page" },
+    { id: "2", role: "tool", tool: "tu1", name: "Agent", summary: "Independent check", input: { description: "Independent check" } },
+    { id: "3", role: "result", tool: "tu1", agent: "a1b2", text: "launched", error: false },
+    { id: "4", role: "assistant", text: "Waiting for the check.", note: false },
+    { id: "5", role: "agent", from: "a1b2", name: "general-purpose", report: true, text: "**Partial**: see /x/README.md <b>now</b>" },
+    { id: "6", role: "assistant", text: "I fix it.", note: false },
+    { id: "7", role: "agent", from: "zz", name: "general-purpose", report: false, text: "**Half** way.\nMore." },
+    { id: "8", role: "agent", from: "yy", name: "verifier", report: true, text: "Fine." }] };
+  p.w.eval('chatPoll(CM.get("t00000001"))'); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), subs = [...c.querySelectorAll(".csub")];
+  assert.deepStrictEqual([...c.querySelectorAll(".cm.u")].map(x => x.textContent), ["Check the page"], "only the user's own words are user bubbles");
+  assert.deepStrictEqual(subs.map(x => x.querySelector("summary").textContent.trim()),
+    ["Subagent report Independent check", "Subagent message Half way.", "Subagent report verifier"], "task, else first line, else the agent's type");
+  assert.ok(subs.every(x => !x.open), "closed: the agent sums it up itself");
+  assert.match(subs[0].querySelector(".cm.a").textContent, /Partial.*README\.md/);
+  assert.ok(!c.querySelector(".fstack"), "a path cited in the report is not an attached file");
+  const cb = [...c.querySelectorAll(".cmc")];
+  cb[0].click(); assert.strictEqual(p.w.__clip, "Waiting for the check.", "the report starts a new turn: the previous answer is copied alone");
+  cb[1].click(); assert.strictEqual(p.w.__clip, "I fix it.", "without the report");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: a folder in backticks is a link, with or without its final slash", async () => {
+  const p = page(); await p.settle();
+  const out = t => p.w.eval("(t=>linkDocs(t,[],new Map(),folderPaths(t)))")(t);
+  assert.strictEqual(out("Captures: `/tmp/a/verif/` here"), "Captures: [verif](file:///tmp/a/verif/) here");
+  assert.strictEqual(out("Captures: `/tmp/a/verif` here"), "Captures: [verif](file:///tmp/a/verif/) here");
 });
 
 test("default settings: no bypass kinds, no machine picker, the run button names Claude", async () => {

@@ -12,7 +12,7 @@ for _k, _v in dict(DASH_HOME="", DASH_DATA="data.json", DASH_GH_CACHE="gh.json",
         os.environ[_k] = os.path.join(TMP, _v) if _v else TMP
 os.environ.setdefault("DASH_NO_SYNC", "1")
 sys.path.insert(0, ROOT)
-import server, term  # noqa: E402
+import assign, server, term  # noqa: E402
 
 CHAIN = "local:local-model,agy:gemini-medium,claude:sonnet,opencode-go/muse#high,claude:opus:max"
 TREE = {"owners": [{"login": "a", "repos": [{"full": "a/b", "issues": [{"n": n, "title": "t"} for n in (3, 4, 5)]}]}]}
@@ -80,17 +80,48 @@ class Assign(unittest.TestCase):
     def test_escalates_only_on_new_concrete_failures(self):
         self.assertEqual(self.assign()[0]["harness"], "agy")
         self.assertEqual(self.assign()[0]["harness"], "agy", "asking again is not a failure")
-        pr = {"n": 9, "repo": "a/b", "fixes": 3, "url": "u", "updated": "1", "ci": "failure", "review": ""}
+        pr = {"n": 9, "repo": "a/b", "fixes": 3, "url": "u", "updated": "1", "head": "c1", "asked": "", "ci": "failure", "review": ""}
         self.prs = [pr]
         self.assertEqual(self.assign()[0], {"harness": "claude", "model": "sonnet", "effort": ""})
         self.assertEqual(self.assign()[0]["model"], "sonnet", "the same red CI counts once")
-        self.prs = [{**pr, "updated": "2", "ci": "success", "review": "CHANGES_REQUESTED"}]
+        self.prs = [{**pr, "updated": "2", "head": "c2", "asked": "d1", "ci": "success", "review": "CHANGES_REQUESTED"}]
         got, opened = self.assign()
         self.assertEqual(got, {"harness": "opencode", "model": "opencode-go/muse", "effort": "high"})
         self.assertEqual(self.value(opened["cmd"], "-m"), "opencode-go/muse#high")
         self.prs = []
         self.assertEqual(self.assign()[0]["harness"], "opencode", "never back down on the same issue")
         self.assertEqual(self.assign(n=4)[0]["harness"], "agy", "another issue starts at the bottom")
+
+    def test_a_comment_is_not_a_failure_and_a_new_red_push_is_one(self):
+        pr = {"n": 9, "repo": "a/b", "fixes": 3, "url": "u", "updated": "1", "head": "c1", "asked": "d1", "ci": "failure",
+              "review": "CHANGES_REQUESTED"}
+        self.prs = [pr]
+        self.assertEqual(self.assign()[0]["model"], "sonnet")
+        self.prs = [{**pr, "updated": "2"}]
+        self.assertEqual(self.assign()[0]["model"], "sonnet", "commented or labelled: same red CI, same request")
+        self.prs = [{**pr, "updated": "3", "head": "c2", "ci": "pending"}]
+        self.assertEqual(self.assign()[0]["model"], "sonnet", "pushed again, nothing known yet; the old request still stands")
+        self.prs = [{**pr, "updated": "4", "head": "c2"}]
+        self.assertEqual(self.assign()[0]["model"], "opencode-go/muse", "the new push is red too")
+        self.prs = [{**pr, "updated": "5", "head": "c3", "ci": "success", "asked": "d2"}]
+        self.assertEqual(self.assign()[0], {"harness": "claude", "model": "opus", "effort": "max"}, "a second review asks again")
+
+    def test_pull_request_fields_that_name_a_failure(self):
+        p = {"number": 9, "title": "t", "url": "u", "isDraft": False, "createdAt": "", "updatedAt": "1", "author": None,
+             "repository": {"nameWithOwner": "a/b"}, "reviewDecision": "CHANGES_REQUESTED", "body": "Fixes #3",
+             "reviews": {"nodes": [{"submittedAt": "d1"}]},
+             "commits": {"nodes": [{"commit": {"oid": "c1", "statusCheckRollup": {"state": "FAILURE"}}}]}}
+        self.assertEqual(sorted(assign.signals("a/b", 3, [server.github._agent_pr(p)], [])), ["ci:u@c1", "review:u@d1"])
+        self.assertEqual(server.github._agent_pr({**p, "reviews": {"nodes": []}, "commits": {"nodes": []}})["asked"], "")
+
+    def test_an_effort_the_program_does_not_know_is_dropped(self):
+        self.assertEqual(assign.tiers("agy:gemini:max,agy:gemini:none,claude:opus:minimal,claude:opus:max,a/b#minimal,a/b#huge"),
+                         [("agy", "gemini", ""), ("agy", "gemini", ""), ("claude", "opus", ""), ("claude", "opus", "max"),
+                          ("opencode", "a/b", "minimal"), ("opencode", "a/b", "")])
+
+    def test_entries_of_the_loop_alone_give_no_tier(self):
+        self.assertEqual(assign.tiers("local:m,grok:grok-4.7:medium,codex:gpt-6-luna:high,claude:haiku:high"), [("claude", "haiku", "high")])
+        self.assertEqual(assign.auto("a/b#3", "grok:grok-4.7", "agy-auto", {})["harness"], "agy", "the DASH_AGENT agent")
 
     def test_ticket_blocked_in_the_loop(self):
         loop = {"loop": {"blocked": [{"key": "a/b#5", "status": "failed", "reason": "3 attempts"}]}}
