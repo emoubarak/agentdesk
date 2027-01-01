@@ -1847,6 +1847,40 @@ test("Sidebar usage: each provider hidden and shown from Settings, a hidden one 
   assert.deepStrictEqual(p.errors, []);
 });
 
+test("Sidebar usage: a click on the plan shown opens the hidden ones below it, another closes them", async () => {
+  const p = page({ data: { rev: 1, ui: { usageOff: { antigravity: true, opencode: true, codex: true, grok: true } }, notes: {} } });
+  await p.settle();
+  const cu = k => p.d.querySelector(`#cu .cu[data-prov="${k}"]`), shown = () => [...p.d.querySelectorAll("#cu .cu")].map(x => x.dataset.prov).join();
+  const reads = () => p.calls.filter(c => c.path.startsWith("/api/claude-usage")).map(c => c.path);
+  assert.equal(shown(), "claude");
+  assert.match(cu("claude").title, /Click to show the other plans/);
+  assert.equal(cu("claude").getAttribute("aria-expanded"), "false");
+  const n = reads().length;
+  cu("claude").focus(); cu("claude").click();
+  assert.equal(shown(), "claude,antigravity,opencode,codex,grok", "opened right away, the plan picked stays first");
+  assert.equal(p.d.activeElement, cu("claude"), "keyboard focus kept");
+  await p.settle();
+  assert.deepStrictEqual(reads().slice(n), ["/api/claude-usage?only=claude,antigravity,opencode,codex,grok&fresh=1"]);
+  assert.match(cu("codex").textContent, /5%/);
+  assert.equal(cu("claude").getAttribute("aria-expanded"), "true");
+  cu("codex").click(); await p.settle();
+  assert.equal(shown(), "claude");
+  assert.equal(reads().length, n + 1, "closing reads nothing");
+  assert.deepStrictEqual(Object.keys(p.server().ui.usageOff), ["antigravity", "opencode", "codex", "grok"], "choice in Settings untouched");
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Sidebar usage: with every plan shown a click refreshes", async () => {
+  const p = page({});
+  await p.settle();
+  const b = p.d.querySelector('#cu .cu[data-prov="claude"]');
+  assert.match(b.title, /Click to refresh/);
+  assert.ok(!b.hasAttribute("aria-expanded"));
+  b.click(); await p.settle();
+  assert.match(p.calls.filter(c => c.path.startsWith("/api/claude-usage")).pop().path, /fresh=1$/);
+  assert.equal(p.d.querySelectorAll("#cu .cu").length, 5);
+});
+
 test("Sidebar usage: hidden from Settings, shown again when checked", async () => {
   const p = page({});
   await p.settle();
