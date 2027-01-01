@@ -145,11 +145,13 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
             limits: [{ kind: "weekly_all", group: "weekly", percent: 66, resets_at: "2026-10-19T10:00:00", active: true }],
             five_hour: { percent: 0, resets_at: "2026-10-17T15:00:00" },
             monthly: { percent: 42, resets_at: "2026-11-16T10:00:00" },
+            subscription: { name: "OpenCode Go", date: "2026-11-16T10:00:00", ends: false, estimate: true },
           },
           codex: {
             plan: "Codex",
             limits: [{ kind: "monthly", group: "monthly", percent: 5, resets_at: "2026-11-07T10:00:00", active: true }],
             five_hour: null,
+            subscription: { name: "ChatGPT Go", date: "2026-12-02T10:00:00", ends: true, estimate: false },
           },
           grok: { error: "Grok CLI is not signed in on this PC: run `grok login`." },
         });
@@ -1779,6 +1781,7 @@ test("Sidebar usage: a block for each provider with reset countdowns under each 
   const cu = p.d.querySelector("#cu");
   const prov = k => cu.querySelector(`.cu[data-prov="${k}"]`);
   assert.equal(cu.querySelectorAll(".cu").length, 5, "five provider blocks");
+  assert.equal(cu.querySelectorAll(".cu .cu-logo path[d]").length, 5, "each with its logo");
   // Antigravity: week bar with daily cap marker and reset time, then 5h bar
   const agy = prov("antigravity");
   const h5 = agy.querySelector(".cu-h5");
@@ -1794,7 +1797,9 @@ test("Sidebar usage: a block for each provider with reset countdowns under each 
   assert.match(agyH.textContent, /49%/, "weekly percent");
   assert.match(agyH.textContent, /14%/, "today's cap");
   assert.match(agy.querySelector(".cu-rst").textContent, /Sat 10:00/, "weekly reset time");
-  assert.ok(agy.title.includes("5h: 100% used"), "tooltip keeps the 5h reading");
+  const label = x => x.getAttribute("aria-label");
+  assert.ok(label(agy).includes("5h: 100% used"), "the spoken label keeps the full reading");
+  assert.equal(agy.title, "Antigravity gives no subscription date");
   // Claude: week bar with reset time, then 5h bar
   const cl = prov("claude");
   assert.match(cl.querySelector(".cu-h").textContent, /31%/);
@@ -1809,13 +1814,14 @@ test("Sidebar usage: a block for each provider with reset countdowns under each 
   assert.equal(oc.querySelectorAll(".cu-bar").length, 2, "week bar then 5h bar");
   assert.equal(oc.querySelectorAll(".cu-h5").length, 1);
   assert.match(oc.querySelector(".cu-h5").textContent, /5h/);
-  assert.ok(oc.title.includes("Month: 42% used"), "tooltip keeps the monthly reading");
+  assert.equal(oc.title, "OpenCode Go renews around 16 Nov 2026 (in 30 days), if billed monthly\nMonth: 42% used", "tooltip: what the block does not show");
   // Codex on a plan with a monthly quota only: a date rather than a weekday
   const cx = prov("codex");
   assert.match(cx.querySelector(".cu-h").textContent, /5%/);
   assert.match(cx.querySelector(".cu-rst").textContent, /7 Nov/);
   assert.equal(cx.querySelectorAll(".cu-bar").length, 1);
-  assert.ok(cx.title.includes("5% of the month used"));
+  assert.ok(label(cx).includes("5% of the month used"));
+  assert.equal(cx.title, "ChatGPT Go ends on 2 Dec 2026 (in 46 days)");
   assert.ok(prov("grok").title.includes("not signed in"));
 });
 
@@ -1853,7 +1859,7 @@ test("Sidebar usage: a click on the plan shown opens the hidden ones below it, a
   const cu = k => p.d.querySelector(`#cu .cu[data-prov="${k}"]`), shown = () => [...p.d.querySelectorAll("#cu .cu")].map(x => x.dataset.prov).join();
   const reads = () => p.calls.filter(c => c.path.startsWith("/api/claude-usage")).map(c => c.path);
   assert.equal(shown(), "claude");
-  assert.match(cu("claude").title, /Click to show the other plans/);
+  assert.match(cu("claude").getAttribute("aria-label"), /Click to show the other plans/);
   assert.equal(cu("claude").getAttribute("aria-expanded"), "false");
   const n = reads().length;
   cu("claude").focus(); cu("claude").click();
@@ -1874,7 +1880,7 @@ test("Sidebar usage: with every plan shown a click refreshes", async () => {
   const p = page({});
   await p.settle();
   const b = p.d.querySelector('#cu .cu[data-prov="claude"]');
-  assert.match(b.title, /Click to refresh/);
+  assert.match(b.getAttribute("aria-label"), /Click to refresh/);
   assert.ok(!b.hasAttribute("aria-expanded"));
   b.click(); await p.settle();
   assert.match(p.calls.filter(c => c.path.startsWith("/api/claude-usage")).pop().path, /fresh=1$/);

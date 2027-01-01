@@ -280,6 +280,7 @@ class HTTP(unittest.TestCase):
         def fake(n):
             return lambda fresh=False: seen.append(n) or {"plan": n}
         with unittest.mock.patch.dict(os.environ, {"DASH_USAGE": "1"}), contextlib.ExitStack() as st:
+            st.enter_context(unittest.mock.patch.object(server.subscriptions, "add", lambda k, usage: usage))
             for n in names:
                 st.enter_context(unittest.mock.patch.object(getattr(server, n + "_usage"), "usage", fake(n)))
             self.assertEqual(set(json.loads(self.req("/api/claude-usage")[2])), {"antigravity", "claude", "codex", "grok", "opencode"})

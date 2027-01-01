@@ -139,15 +139,16 @@ body.side-off #sideShow{display:inline-flex}
 @media(hover:hover) and (pointer:fine){.foot button:not(.sidetog):hover{background:var(--hover);color:var(--text)}}
 .footrow{display:flex;align-items:center;gap:8px}.footrow #setBtn{flex:1}.foot .sidetog{width:30px;height:30px;margin-left:0}
 .cus{display:flex;flex-direction:column;gap:1px;margin:2px 0 8px;flex:none}
-.cu{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:var(--r-s);padding:7px 8px;margin:0;cursor:pointer;color:var(--muted);white-space:normal;flex:none;line-height:1.35}
+.cu{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:var(--r-s);padding:7px 6px;margin:0;cursor:pointer;color:var(--muted);white-space:normal;flex:none;line-height:1.35}
 .cu+.cu{border-top:1px solid color-mix(in srgb,var(--line2) 65%,transparent)}
 .cu:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cu-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:11.5px;font-weight:500}
 .cu-h>span:last-child{text-align:right;flex:none}
 .cu-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.cu-rst{font-style:normal;font-size:10.5px;color:var(--faint);margin-left:4px}
+.cu-logo{width:12px;height:12px;flex:none;margin-right:4px;vertical-align:-1.5px}
+.cu-rst{font-style:normal;font-size:10.5px;color:var(--faint);margin-left:5px}
 .cu-h b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
-.cu-h em{font-style:normal;color:var(--faint)}.cu.over .cu-h em{color:var(--warn)}
+.cu-h em{font-style:normal;color:var(--faint)}.cu-h:not(.cu-h5) em{font-size:10.5px;word-spacing:-1.5px;margin-left:-1px}.cu.over .cu-h em{color:var(--warn)}
 .cu-h5{margin-top:7px}
 .cu-h5>span:last-child em{margin-left:3px}
 .cu-bar{position:relative;height:3px;border-radius:2px;background:var(--bg2);margin-top:4px}
@@ -538,7 +539,7 @@ dialog input,dialog textarea{background:var(--zone);border-color:var(--line)}
 dialog input:not([type=checkbox]):not([type=radio]):focus,dialog textarea:focus{background:var(--cardc)}
 dialog label.ck{display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px;cursor:pointer;margin-top:10px}
 dialog label.ck input{width:auto;margin:0}
-.usgs{margin-left:21px}.usgs[hidden]{display:none}
+.usgs{margin-left:21px}.usgs .cu-logo{margin:0;color:var(--muted)}.usgs[hidden]{display:none}
 .usgs label.ck small{margin-left:auto;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums;text-align:right;min-width:0}
 .dtop{display:flex;align-items:center;gap:8px;justify-content:space-between}.dtop p{margin:0}
 .dtop button{font-size:12.5px;padding:4px 9px;color:var(--muted)}
@@ -4856,7 +4857,7 @@ function renderSet(){const u=db.ui,th=u.theme||"auto";
       <label class="ck" style="margin-top:12px"><input type="checkbox" id="setRicTerm" ${u.termIcons!==false?"checked":""}> Project icons in terminals</label>
       <label class="ck"><input type="checkbox" id="setRicSide" ${u.sideIcons!==false?"checked":""}> Project icons in the project list and pages</label>
       ${CFG.usage?`<label class="ck"><input type="checkbox" id="setUsage" ${u.usage!==false?"checked":""}> Plan usage in the sidebar</label>
-      <div class="usgs" id="setUsgs" role="group" aria-label="Plans shown" ${u.usage!==false?"":"hidden"}>${CU_PROVS.map(([k,name])=>`<label class="ck"><input type="checkbox" data-usg="${k}" ${cuShown(k)?"checked":""}> ${name}<small data-usgst="${k}">${esc(cuState(k))}</small></label>`).join("")}</div>`:""}</div>
+      <div class="usgs" id="setUsgs" role="group" aria-label="Plans shown" ${u.usage!==false?"":"hidden"}>${CU_PROVS.map(([k,name])=>`<label class="ck"><input type="checkbox" data-usg="${k}" ${cuShown(k)?"checked":""}> ${cuLogo(k)}${name}<small data-usgst="${k}">${esc(cuState(k))}</small></label>`).join("")}</div>`:""}</div>
     <div class="cfgcard"><div class="cfghead"><h4>Project icons</h4><small>Own asset first, else a matching icon</small></div>
       <input id="ricQ" type="search" placeholder="Search projects…" autocomplete="off" aria-label="Search projects" value="">
       <div class="riclist" id="ricList">${owners().flatMap(o=>o.repos.map(r=>ricSetRow(r.full))).join("")||'<p class="hint" style="padding:10px">No project loaded yet.</p>'}</div></div>
@@ -4887,6 +4888,14 @@ const usageOn=()=>!!CFG.usage&&db.ui.usage!==false&&CU_PROVS.some(([k])=>cuShown
 const cuLeft=s=>{s=Math.max(0,Math.round(s));if(s<60)return s+"s";const m=Math.round(s/60);if(m<60)return m+" min";const h=Math.floor(m/60),r=m%60;if(h<24)return h+" h"+(r?" "+r+" min":"");const d=Math.floor(h/24),hr=h%24;return d+" d"+(hr?" "+hr+" h":"")};
 const cuDur=s=>{s=Math.max(0,Math.round(s));if(s<60)return s+"s";const m=Math.round(s/60);if(m<60)return m+"m";const h=Math.floor(m/60),r=m%60;if(h<24)return h+"h"+(r?` ${r}m`:"");const d=Math.floor(h/24),hr=h%24;return d+"d"+(hr?` ${hr}h`:"")};
 const CU_PROVS=[["antigravity","Antigravity"],["claude","Claude"],["opencode","OpenCode"],["codex","Codex"],["grok","Grok"]];
+// provider marks, from lobehub/lobe-icons (MIT)
+const CU_LOGO={
+  antigravity:"M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z",
+  claude:"M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z",
+  opencode:"M16 6H8v12h8V6zm4 16H4V2h16v20z",
+  codex:"M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z",
+  grok:"M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815"};
+const cuLogo=k=>`<svg class="cu-logo" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${CU_LOGO[k]}"/></svg>`;
 const cuWhen=t=>new Date(t).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 // main window of a plan: the week, else the month (Codex Go has no weekly quota)
 const cuMain=d=>Array.isArray(d?.limits)?d.limits.find(l=>l.kind==="weekly_all")||d.limits.find(l=>l.group==="weekly")||d.limits.find(l=>l.group==="monthly"):null;
@@ -4896,9 +4905,19 @@ function cuState(k){if(!cuShown(k))return "";const d=CU.d?.[k];if(!d)return "";c
 const cuShort=t=>t-Date.now()>7*864e5?new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):new Date(t).toLocaleDateString("en-GB",{weekday:"short"})+" "+new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
 function cuSub(label,pct,iso,fmt){const p=Math.max(0,Math.min(100,Number(pct)||0));let dur="";if(iso){const t=Date.parse(iso);if(Number.isFinite(t)){const s=(t-Date.now())/1000;dur=s<=0?"…":cuDur(s)}}
   return `<div class="cu-h cu-h5"><span>${label}</span><span><b>${fmt(p)}</b>${dur?` <em>${dur}</em>`:""}</span></div><div class="cu-bar b5${p>=90?" crit":p>75?" warn":""}"><i style="width:${p}%"></i></div>`}
+// tooltip: what the block does not show, first the end or the renewal of the subscription
+function cuTip(name,d){
+  const s=d.subscription,t=s?Date.parse(s.date):NaN,out=[];
+  if(Number.isFinite(t)){const n=Math.max(0,Math.round((t-Date.now())/864e5)),day=new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+    out.push(`${s.name} ${s.ends?"ends":"renews"} ${s.estimate?"around":"on"} ${day} (${n?`in ${n} day${n>1?"s":""}`:"today"})${s.estimate?", if billed monthly":""}`)}
+  else out.push(`${name} gives no subscription date`);
+  if(d.monthly?.percent!=null)out.push(`Month: ${Math.round(d.monthly.percent)}% used`);
+  if(d.stale)out.push("Old reading: "+d.stale);
+  return out.join("\n");
+}
 function cuProv(k,name,d,fmt){
-  const bad=msg=>`<button type="button" class="cu" data-prov="${k}" title="${esc(msg+" "+cuHint("Click to retry."))}" aria-label="${esc(name+": "+msg)}"><div class="cu-h"><span class="cu-name">${name}</span><span>–</span></div><div class="cu-bar"><i style="width:0"></i></div></button>`;
-  if(!d)return `<button type="button" class="cu" data-prov="${k}" aria-label="${name}: reading"><div class="cu-h"><span class="cu-name">${name}</span><span>…</span></div><div class="cu-bar"><i style="width:0"></i></div></button>`;
+  const bad=msg=>`<button type="button" class="cu" data-prov="${k}" title="${esc(msg+" "+cuHint("Click to retry."))}" aria-label="${esc(name+": "+msg)}"><div class="cu-h"><span class="cu-name">${cuLogo(k)}${name}</span><span>–</span></div><div class="cu-bar"><i style="width:0"></i></div></button>`;
+  if(!d)return `<button type="button" class="cu" data-prov="${k}" aria-label="${name}: reading"><div class="cu-h"><span class="cu-name">${cuLogo(k)}${name}</span><span>…</span></div><div class="cu-bar"><i style="width:0"></i></div></button>`;
   if(d.error||!Array.isArray(d.limits))return bad(d.error||"Could not read.");
   const w=cuMain(d);
   if(!w)return bad("No quota reported.");
@@ -4919,8 +4938,8 @@ function cuProv(k,name,d,fmt){
   if(d.stale)parts.push("Old reading: "+d.stale);
   parts.push(cuHint("Click to refresh."));
   const when=Number.isFinite(end)?(end<=Date.now()?"…":cuShort(end)):"";
-  const title=parts.join(" ");
-  return `<button type="button" class="cu${cls}" data-prov="${k}" title="${esc(title)}" aria-label="${esc(title)}"><div class="cu-h"><span class="cu-name">${name}${when?` <i class="cu-rst">${when}</i>`:""}</span><span><b>${fmt(used)}</b>${capTxt}</span></div><div class="cu-bar"><i style="width:${Math.min(100,used)}%"></i>${mark}</div>${fhRow}</button>`;
+  const tip=cuTip(name,d);
+  return `<button type="button" class="cu${cls}" data-prov="${k}" title="${esc(tip)}" aria-label="${esc(parts.join(" ")+" "+tip.split("\n")[0]+".")}"><div class="cu-h"><span class="cu-name">${cuLogo(k)}${name}${when?`<i class="cu-rst">${when}</i>`:""}</span><span><b>${fmt(used)}</b>${capTxt}</span></div><div class="cu-bar"><i style="width:${Math.min(100,used)}%"></i>${mark}</div>${fhRow}</button>`;
 }
 function cuPaint(){const el=$("#cu");if(!el)return;
   document.querySelectorAll("#sDlg [data-usgst]").forEach(x=>{x.textContent=cuState(x.dataset.usgst)});

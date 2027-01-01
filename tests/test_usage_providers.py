@@ -1,4 +1,4 @@
-import io, json, os, sqlite3, stat, sys, tempfile, time, unittest
+import datetime, io, json, os, sqlite3, stat, sys, tempfile, time, unittest
 from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import claude_usage as cu
@@ -6,6 +6,7 @@ import codex_usage as cx
 import grok_usage as gk
 import opencode_usage as ou
 import plan_usage
+import subscriptions as subs
 
 
 class ClaudeUsage(unittest.TestCase):
@@ -205,6 +206,50 @@ class PlanUsageReader(unittest.TestCase):
         self.assertEqual(read(True)["stale"], "offline")
         self.assertEqual(read(True)["limits"][0]["percent"], 2)
         self.assertEqual(read(), {"error": "offline"}, "a window already reset is read again and never kept")
+
+
+class Subscriptions(unittest.TestCase):
+    NOW = datetime.datetime(2027, 1, 1, tzinfo=datetime.timezone.utc)
+
+    def setUp(self):
+        p = mock.patch.object(subs, "_now", lambda: self.NOW)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_codex(self):
+        d = {"plan_type": "go", "active_until": "2027-01-02T14:03:54Z", "will_renew": True, "entitlement": {"cancels_at": "2027-12-02T14:03:54+00:00"}}
+        self.assertEqual(subs.parse_codex(d), {"name": "ChatGPT Go", "date": "2027-12-02T14:03:54+00:00", "ends": True, "estimate": False})
+        d["entitlement"]["cancels_at"] = None
+        res = subs.parse_codex(d)
+        self.assertEqual((res["date"], res["ends"]), ("2027-01-02T14:03:54+00:00", False))
+        self.assertTrue(subs.parse_codex(dict(d, will_renew=False))["ends"])
+        self.assertEqual(subs.parse_codex(dict(d, active_until="2026-12-02T14:03:54Z"))["date"], "", "a past date is left out")
+
+    def test_claude_next_month_from_the_start(self):
+        o = {"organization_type": "claude_max", "rate_limit_tier": "default_claude_max_5x", "subscription_status": "active", "subscription_created_at": "2026-07-17T15:29:44Z"}
+        self.assertEqual(subs.parse_claude({"organization": o}), {"name": "Claude Max 5x", "date": "2027-01-17T15:29:44+00:00", "ends": False, "estimate": True})
+        self.assertEqual(subs.parse_claude({"organization": dict(o, subscription_status="canceled")})["date"], "")
+        day = lambda a, b: subs.next_month_day(plan_usage.when(a), plan_usage.when(b)).date().isoformat()
+        self.assertEqual(day("2026-08-31", "2027-02-01"), "2027-02-28")
+        self.assertEqual(day("2026-08-10", "2026-12-20"), "2027-01-10")
+
+    def test_grok(self):
+        lite = {"status": "SUBSCRIPTION_STATUS_ACTIVE", "plan": "supergrok.lite", "billingPeriodEnd": "2027-01-05T19:10:44Z", "google": {"autoRenewEnabled": True}}
+        d = {"subscriptions": [{"x": {}, "status": "SUBSCRIPTION_STATUS_ACTIVE"}, lite], "dominantPlan": {"plan": "supergrok.lite", "surfaceNames": {"SURFACE_DISPLAY": "SuperGrok Lite"}}}
+        self.assertEqual(subs.parse_grok(d), {"name": "SuperGrok Lite", "date": "2027-01-05T19:10:44+00:00", "ends": False, "estimate": False})
+        lite["google"]["autoRenewEnabled"] = False
+        self.assertTrue(subs.parse_grok(d)["ends"])
+        self.assertEqual(subs.parse_grok({"subscriptions": [{"x": {}, "status": "SUBSCRIPTION_STATUS_ACTIVE"}]})["date"], "")
+
+    def test_add(self):
+        usage = {"limits": [], "monthly": {"percent": 1, "resets_at": "2027-01-21T03:45:43Z"}}
+        self.assertEqual(subs.add("opencode", usage)["subscription"]["date"], "2027-01-21T03:45:43+00:00")
+        self.assertEqual(subs.add("antigravity", usage), usage)
+        self.assertEqual(subs.add("codex", {"error": "x"}), {"error": "x"})
+        def broken():
+            raise KeyError("tokens")
+        with mock.patch.dict(subs.READERS, {"codex": plan_usage.Reader(subs._safe(broken), 9)}):
+            self.assertEqual(subs.add("codex", usage), usage, "the bars stay when the date cannot be read")
 
 
 if __name__ == "__main__":

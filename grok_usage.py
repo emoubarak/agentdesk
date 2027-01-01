@@ -1,7 +1,7 @@
 """Grok plan usage (one pool shared by Grok and Grok Build, weekly on current plans) read from the billing endpoint of
 the Grok CLI with its own login ($GROK_HOME/auth.json, default ~/.grok). The login lasts 6 hours: once it has expired,
 `grok models` has the CLI renew it (no quota used)."""
-import datetime, json, os, shutil, subprocess, time, urllib.error, urllib.request
+import json, os, shutil, subprocess, time, urllib.error, urllib.request
 import plan_usage
 
 USAGE_URL = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
@@ -9,14 +9,6 @@ USAGE_URL = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
 
 def _auth_file():
     return os.path.join(os.path.expanduser(os.environ.get("GROK_HOME") or "~/.grok"), "auth.json")
-
-
-def _time(v):
-    try:
-        t = datetime.datetime.fromisoformat(v.replace("Z", "+00:00"))
-        return t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)
-    except (AttributeError, TypeError, ValueError):
-        return None
 
 
 def _login():
@@ -31,7 +23,7 @@ def _login():
     if not rows:
         return "", None
     best = min(rows, key=lambda r: r[:2])[2]
-    return best["key"].strip(), _time(best.get("expires_at"))
+    return best["key"].strip(), plan_usage.when(best.get("expires_at"))
 
 
 def _renew():
@@ -52,7 +44,7 @@ def _parse(d):
     if not isinstance(c, dict):
         return {"error": "Grok usage returned an invalid response."}
     period = c.get("currentPeriod") if isinstance(c.get("currentPeriod"), dict) else {}
-    start, end = _time(period.get("start") or c.get("billingPeriodStart")), _time(period.get("end") or c.get("billingPeriodEnd"))
+    start, end = plan_usage.when(period.get("start") or c.get("billingPeriodStart")), plan_usage.when(period.get("end") or c.get("billingPeriodEnd"))
     pct = c.get("creditUsagePercent")
     if pct is None and end:
         pct = 0  # the API leaves a zero out
