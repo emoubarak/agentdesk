@@ -4308,8 +4308,8 @@ async function pushStop(){const id=PUSH.id;PUSH.id="";
   try{await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe();if(id)await tpost("push",{off:id})}catch(e){PUSH.err=e.message}
   here(false);pushPaint()}
 const pushState=()=>PUSH.id?"On for this phone":inHub?"Turn on once, outside the hub":!window.isSecureContext?"Needs the https address":!("Notification" in window)||Notification.permission==="denied"?"Notifications are blocked for this site in the browser":PUSH.err?"Failed: "+PUSH.err:"Off";
-const pushSet=()=>isPhone()?`<label class="ck"><input type="checkbox" id="setPush" ${PUSH.id?"checked":""} ${inHub&&!PUSH.id?"disabled":""}> Notifications when AgentDesk is closed</label>
-      <p class="hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 0 26px"><span id="pushSt" role="status">${esc(pushState())}</span> <button type="button" class="ghost" data-pushtest ${PUSH.id?"":"hidden"}>Send a test</button>${inHub&&!PUSH.id?`<a class="btn" href="/#phone-notifications" target="_blank" rel="noopener" style="flex:none">Open</a>`:""}</p>`:"";
+const pushSet=()=>isPhone()?`<div class="cfgcard" style="margin-top:10px"><div class="cfghead"><h4>Phone notifications</h4></div><label class="ck"><input type="checkbox" id="setPush" ${PUSH.id?"checked":""} ${inHub&&!PUSH.id?"disabled":""}> Notifications when AgentDesk is closed</label>
+      <p class="hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 0 26px"><span id="pushSt" role="status">${esc(pushState())}</span> <button type="button" class="ghost" data-pushtest ${PUSH.id?"":"hidden"}>Send a test</button>${inHub&&!PUSH.id?`<a class="btn" href="/#phone-notifications" target="_blank" rel="noopener" style="flex:none">Open</a>`:""}</p></div>`:"";
 function pushPaint(){const c=$("#setPush");if(!c)return;c.checked=!!PUSH.id;$("#pushSt").textContent=pushState();$("[data-pushtest]").hidden=!PUSH.id}
 async function tnotify(s){
   if(PUSH.id&&document.hidden)return;// pushed by the server
@@ -4912,12 +4912,11 @@ function setRepoIcon(full,v){
 const ricFilter=q=>{const w=q.trim().toLowerCase();document.querySelectorAll("#ricList .ricrow").forEach(x=>{x.hidden=!!w&&!x.dataset.ricname.includes(w)})};
 function renderSet(){const u=db.ui,th=u.theme||"auto";
   $("#sDlg").innerHTML=`<div class="dtop"><h3>Settings</h3><button data-close class="ghost ib" aria-label="Close">${si("x")}</button></div>
-    <div class="cfgcard" style="margin-top:10px"><div class="cfghead"><h4>Display</h4></div>
+    ${pushSet()}<div class="cfgcard" style="margin-top:10px"><div class="cfghead"><h4>Display</h4></div>
       <div class="themerow" style="margin-bottom:10px"><label style="margin-top:0">Theme</label><div class="seg">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button data-theme="${k}" class="${th===k?"on":""}">${l}</button>`).join("")}</div></div>
       <label style="margin-top:4px">Accent color</label><div class="sw">${swatches(u.accent||"")}</div>
       <label class="ck" style="margin-top:12px"><input type="checkbox" id="setRicTerm" ${u.termIcons!==false?"checked":""}> Project icons in terminals</label>
       <label class="ck"><input type="checkbox" id="setRicSide" ${u.sideIcons!==false?"checked":""}> Project icons in the project list and pages</label>
-      ${pushSet()}
       ${CFG.usage?`<label class="ck"><input type="checkbox" id="setUsage" ${u.usage!==false?"checked":""}> Plan usage in the sidebar</label>
       <div class="usgs" id="setUsgs" role="group" aria-label="Plans shown" ${u.usage!==false?"":"hidden"}>${CU_PROVS.map(([k,name])=>`<label class="ck"><input type="checkbox" data-usg="${k}" ${cuShown(k)?"checked":""}> ${cuLogo(k)}${name}<small data-usgst="${k}">${esc(cuState(k))}</small></label>`).join("")}
         <p class="usgn">Monthly renewal, for the plans that do not give it</p>${CU_ASK.map(k=>{const name=CU_PROVS.find(p=>p[0]===k)[1];return `<label class="usgd"><span>${name}</span><input type="date" data-usgr="${k}" value="${esc(u.usageRenew?.[k]||"")}" aria-label="${name} renewal date"></label>`}).join("")}</div>`:""}</div>
