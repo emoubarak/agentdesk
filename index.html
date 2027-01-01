@@ -950,6 +950,16 @@ button.snow:disabled{opacity:.5}
 .termhost.chatmode .tband .snow{display:none}
 .tchat .cbot{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:column;align-items:center;padding:28px 0 0;pointer-events:none;border-top:0;background:linear-gradient(to top,var(--th-bg) 0%,var(--th-bg) 55%,color-mix(in srgb,var(--th-bg) 78%,transparent) 82%,transparent 100%)}
 .tchat .cbot>*{pointer-events:auto}
+.tchat .csel{position:relative;z-index:4;display:flex;gap:2px;margin:0 auto 4px;max-width:var(--cw);width:calc(100% - 40px);min-width:0;pointer-events:none}
+.tchat .csel:empty,.tchat.asking .csel{display:none}
+.tchat .csel button{display:flex;align-items:center;gap:4px;min-width:0;min-height:28px;padding:3px 10px;border:0;border-radius:999px;background:none;box-shadow:none;color:var(--th-mut);font-size:12px;font-weight:500;pointer-events:auto}
+.tchat .csel button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tchat .csel button:disabled{opacity:.5}
+.tchat .csel svg.i{width:12px;height:12px;flex:none}
+@media(hover:hover) and (pointer:fine){.tchat .csel button:not(:disabled):hover{background:var(--th-tint);color:var(--th-fg)}}
+.cm.limit{padding:10px 13px;border-radius:var(--r-m);background:color-mix(in srgb,var(--th-warn) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--th-warn) 35%,transparent)}
+.cm.limit b{display:block;font-weight:600;color:var(--th-warn)}
+.cm.limit span{white-space:pre-wrap;overflow-wrap:anywhere}
 .tchat .cst,.tchat .cqu,.tchat .claunch{position:relative;z-index:4}
 .tchat .cin{position:relative;z-index:4;display:flex;align-items:flex-end;gap:8px;margin:0 auto 16px;padding:7px 8px;background:var(--th-in);border:0;border-top:0;border-radius:28px;max-width:var(--cw);width:calc(100% - 40px);box-shadow:var(--th-in-sh);transition:box-shadow .2s var(--ease);flex-wrap:nowrap;pointer-events:auto}
 .tchat .cin:has(.cimgs:not([hidden])){flex-wrap:wrap}
@@ -993,7 +1003,7 @@ button.snow:disabled{opacity:.5}
 .cskel i:nth-child(odd){justify-self:end;width:46%;height:34px}
 @keyframes ckin{to{opacity:1}}
 .tchat .cempty{margin:0 auto;color:var(--th-faint);text-align:center;font-size:13.5px;max-width:420px}
-@media(max-width:700px){.tchat .cl{padding:16px 12px calc(var(--cinh,96px) + 10px)}.tchat .cin,.tchat .cst,.tchat .cqu,.tchat .cpop,.tchat .claunch,.tchat .cask,.tchat .cskeys{width:calc(100% - 20px)}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14px}}
+@media(max-width:700px){.tchat .cl{padding:16px 12px calc(var(--cinh,96px) + 10px)}.tchat .cin,.tchat .cst,.tchat .cqu,.tchat .cpop,.tchat .claunch,.tchat .cask,.tchat .cskeys,.tchat .csel{width:calc(100% - 20px)}.cpop .cpi{flex-wrap:wrap}.cpop .cpi span{flex-basis:100%;order:3}.cm{font-size:14px}}
 @media(max-width:520px){.tchat .cin{flex-wrap:wrap}}
 @media(max-width:800px){.termhost.chatmode .tbar .tctl [data-tnotif],.termhost.chatmode .tbar .tctl a.tadd{display:none}}
 @media(prefers-reduced-motion:reduce){.spin,.typing i b{animation:none}}
@@ -1333,7 +1343,7 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
   .tchat .cin .cadd,.tchat .cin .tmic,.tchat .csend,.tchat .cdown{width:44px;height:44px;min-height:44px}
   .tchat .cin .tmic.rec{width:auto}
   .tchat .cin textarea{font-size:16px}
-  .tchat .cst button{min-height:44px}
+  .tchat .cst button,.tchat .csel button{min-height:44px}
 }
 @media(pointer:coarse){
   .tbar .tview button{width:46px;height:44px;min-height:44px}
@@ -3171,6 +3181,7 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     <div class="cbot"><div class="cst" aria-live="polite"></div><div class="cqu" aria-live="polite"></div>
     <div class="claunch"></div><div class="cskeys" hidden></div>
     <div class="cask" role="group" tabindex="-1" aria-live="polite" hidden></div>
+    <div class="csel" role="group" aria-label="Model and reasoning effort"></div>
     <form class="cin"><div class="cimgs" hidden></div><input type="file" multiple hidden><button type="button" class="cadd ghost" aria-label="Add files" title="Add files (or paste, or drop them here)">${si("clip")}</button><textarea rows="1" placeholder="Write to Claude… ( / for commands)" aria-label="Message to the agent" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpop-${id}"></textarea>${micBtn(1)}<button type="submit" class="csend" aria-label="Send" title="Send (Enter; Shift+Enter for a new line)">${si("send")}</button></form></div></div></div>`;
   tScreens.append(el);
   c={id,el,askEl:el.querySelector(".cask"),shEl:el.querySelector(".cshell"),dlg:null,shell:null,raw:"",ansN:0,freeV:"",list:el.querySelector(".cl"),msgs:el.querySelector(".msgs"),ta:el.querySelector("textarea"),btn:el.querySelector(".csend"),
@@ -3205,6 +3216,11 @@ function chatOf(id){let c=CM.get(id);if(c)return c;
     if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(pointer:fine)").matches){e.preventDefault();chatSend(c)}
     else if(e.key==="Escape"&&!c.shell&&TS.find(s=>s.id===c.id)?.state==="busy"){e.preventDefault();chatInt(c)}});
   askInit(c);
+  {const box=el.querySelector(".csel");
+    box.addEventListener("pointerdown",e=>e.preventDefault());
+    box.addEventListener("click",e=>{const b=e.target.closest("[data-csel]");if(b)cselClick(c,b.dataset.csel)});
+    box.addEventListener("keydown",e=>{if(!c.selOpen)return;if(e.key==="Tab")cpopClose(c);else cpopKey(c,e)});
+    el.addEventListener("click",e=>{if(c.selOpen&&!e.target.closest(".csel,.cpop"))cpopClose(c)})}
   el.querySelector("form").addEventListener("submit",e=>{e.preventDefault();
     if(!c.pop.hidden&&c.popL?.length)return cpopPick(c,c.hot,true);
     c.btn.classList.contains("stop")?(c.shell?chatAns(c,{key:"C-c"}):chatInt(c)):chatSend(c)});
@@ -3801,7 +3817,31 @@ const fmtUSD=n=>"$"+(n>=0.01?n.toFixed(2):n.toFixed(4));
 function chatTyping(c){const s=TS.find(x=>x.id===c.id),ty=c.el.querySelector(".typing"),who=s?cWho(s):"Claude";
   ty.hidden=s?.state!=="busy"||!!c.dlg||!!c.shell;ty.querySelector(".wt").textContent=who+" is working…";
   const tc=ty.querySelector(".tcost"),cost=+c.cost||0,show=s?.chat==="opencode"&&cost>0;
-  tc.hidden=!show;tc.textContent=show?fmtUSD(cost):""}
+  tc.hidden=!show;tc.textContent=show?fmtUSD(cost):"";chatSel(c)}
+// Model and reasoning effort above the composer, through each agent's own commands. Claude Code takes the value with the
+// command, so the page lists them; the others open their own list, which the Chat shows like any window of the agent.
+const CSEL={claude:{model:"/model",effort:"/effort"},opencode:{model:"/models",effort:"/variants"},agy:{model:"/model",effort:"/effort"},pi:{model:"/model",effort:"/thinking"}};
+const CSELN={model:"Model",effort:"Effort"};
+const cselWho=c=>c.shell?"":c.win?c.live:TS.find(x=>x.id===c.id)?.chat;
+function chatSel(c){const box=c.el.querySelector(".csel");if(!box)return;
+  const who=cselWho(c),cmds=CSEL[who],busy=TS.find(x=>x.id===c.id)?.state==="busy";
+  const value=k=>{const v=c.sel?.[k];if(v)return k==="effort"?"Effort: "+v:v;
+    const m=who==="claude"&&k==="model"&&c.cmds?.model;return m?c.cmds.models?.find(x=>x.id===m)?.name||m:CSELN[k]};
+  const h=cmds?Object.keys(cmds).map(k=>`<button type="button" data-csel="${k}"${busy?" disabled":""} aria-haspopup="${who==="claude"?"listbox":"dialog"}" aria-label="${CSELN[k]}: ${esc(value(k))}" title="${busy?"Wait until the agent has finished":k==="model"?"Change the model":"Change the reasoning effort"}"><span>${esc(value(k))}</span>${si("chev")}</button>`).join(""):"";
+  if(box._h!==h)box.innerHTML=box._h=h;
+  if(c.selOpen&&(!h||busy))cpopClose(c)}
+async function cselClick(c,k){const who=cselWho(c),cmd=CSEL[who]?.[k];if(!cmd||c.sending||c.ta.disabled||askOn(c))return;
+  if(who!=="claude")return cselSend(c,cmd);
+  const open=c.selOpen;cpopClose(c);if(open===k)return;
+  c.selOpen=k;cselList(c);await cmdsLoad(c);
+  if(c.selOpen!==k)return;
+  if(k==="model"&&!c.cmds?.models?.length&&!c.cmds?.loading){cpopClose(c);return cselSend(c,cmd)}// no list: Claude's own
+  cselList(c)}
+const cselList=c=>cpopShow(c,cpopItems(c,CSEL.claude[c.selOpen]+" ")||{items:[],wait:true});
+async function cselSend(c,cmd,k,v){if(c.sending)return;c.sending=true;
+  try{await tpost("say",{id:c.id,text:cmd});if(k){(c.sel||={})[k]=v;chatSel(c)}c.stick=true;clearTimeout(c.timer);c.timer=setTimeout(()=>chatPoll(c),300)}
+  catch(err){toast(err.message)}
+  finally{c.sending=false}}
 const askOn=c=>!!(c.dlg||c.lost);// a window of the agent is open: the composer leaves its place to it
 // An agent's own terminal, before the agent is there: not a command line yet.
 const chatStarting=(c,s)=>!!s&&s.kind!=="shell"&&!c.wasLive&&!s.chat&&Date.now()/1e3-s.created<15;
@@ -3936,7 +3976,7 @@ function chatDraft(c,t){if((c.dtxt||"")===t)return;c.dtxt=t;let e=c.draftEl;
   e.innerHTML=chatMd(t)}
 function chatAdd(c,d){
   c.el.querySelector(".cskel")?.remove();
-  if(d.reset||c.session&&d.session!==c.session){c.session="";c.next=null;c.cost=0;c.items=[];c.msgs.innerHTML="";c.tools.clear();c.seen.clear();c.orph.clear();c.old=null;c.gen=(c.gen||0)+1;c.group=null;c.dirs=[];c.mediaSeen.clear();chatDraft(c,"");c.cmds=c.cmdsP=null;cmdsLoad(c);chatSidePaint(c);if(!d.reset){chatTyping(c);return}}
+  if(d.reset||c.session&&d.session!==c.session){c.session="";c.next=null;c.cost=0;c.items=[];c.msgs.innerHTML="";c.tools.clear();c.seen.clear();c.orph.clear();c.old=null;c.gen=(c.gen||0)+1;c.group=null;c.dirs=[];c.mediaSeen.clear();c.sel={};chatDraft(c,"");c.cmds=c.cmdsP=null;cmdsLoad(c);chatSidePaint(c);if(!d.reset){chatTyping(c);return}}
   if("cost" in d)c.cost=+d.cost||0;
   chatTyping(c);
   if(!d.session){c.next=null;if(!c.msgs.children.length)c.msgs.innerHTML='<p class="cempty"></p>';chatEmpty(c);chatSidePaint(c);return}
@@ -4208,7 +4248,9 @@ function chatRender(c,items){
       r.innerHTML=`<summary>${si(ic)}<span class="acv">${esc(verb)}</span><span class="acg">${esc(actTarget(it))}</span><i class="tst run"></i></summary><div class="tb">${chatTool(it)}</div>`;
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
-    if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=chatCross(it.text)||`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
+    if(!c.oldR&&(it.role==="out"||it.role==="system")){const m=/^(Model|Effort): (.+?)(?: \(also for future sessions\))?$/.exec(it.text);if(m)(c.sel||={})[m[1].toLowerCase()]=m[2]}// what the agent says it now uses
+    if(it.limit)h=`<div class="cm limit" role="status"><b>Usage limit reached</b><span>${esc(it.text)}</span></div>`;
+    else if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=chatCross(it.text)||`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
     else if(it.role==="assistant"||it.role==="note"){raw=cleanSurface(cleanCmd(it.text));
       h=`<div class="cm a${it.note||it.role==="note"?" note":""}"${it.note===false?' data-fin="1"':""}>${chatText(c,raw)}</div>`}
     else if(it.role==="agent")h=it.cross?chatCross(it.text):chatSub(c,it);
@@ -4217,7 +4259,7 @@ function chatRender(c,items){
       h=`<div class="cm s"><span title="${esc(it.text)}">${esc(it.text)}</span></div>`;
       if(it.text==="Interrupted")c.msgs.querySelectorAll(".act .tst.run").forEach(x=>{x.className="tst off";touched.add(x.closest(".acts"))})}
     if(h){c.msgs.insertAdjacentHTML("beforeend",h);
-      if(it.role==="assistant"||it.role==="note"){const el=c.msgs.lastElementChild;el.dataset.md=raw;scrubMedia(el,mediaScan(raw))}}}
+      if(!it.limit&&(it.role==="assistant"||it.role==="note")){const el=c.msgs.lastElementChild;el.dataset.md=raw;scrubMedia(el,mediaScan(raw))}}}
   touched.forEach(g=>g&&actSum(g))}
 function chatCopies(c){
   c.msgs.querySelectorAll(":scope>.cmc").forEach(x=>x.remove());
@@ -4252,9 +4294,9 @@ const EFFORTS={low:"Fast, little thinking",medium:"Balanced",high:"Thoughtful",x
 const MCPST={connected:["ok","connected"],"needs-auth":["auth","needs sign-in"],failed:["ko","failed"],pending:["","connecting…"],disabled:["","disabled"]};
 function cmdsLoad(c){if(c.cmdsP)return c.cmdsP;
   return c.cmdsP=fetch(`/api/term/cmds?id=${c.id}`,{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{c.cmds=d;
-    if(d.loading)setTimeout(()=>{c.cmdsP=null;cmdsLoad(c).then(()=>{if(!c.pop.hidden)cpopUpdate(c)})},6000);return d})
+    if(d.loading)setTimeout(()=>{c.cmdsP=null;cmdsLoad(c).then(()=>{if(c.selOpen)cselList(c);else if(!c.pop.hidden)cpopUpdate(c)})},6000);return d})
     .catch(()=>{c.cmdsP=null;c.cmds=c.cmds||{cmds:[],models:[],efforts:[],mcp:[]}})}
-function cpopItems(c){const v=c.ta.value,d=c.cmds;
+function cpopItems(c,v=c.ta.value){const d=c.cmds;
   if(!/^\/[^\n]*$/.test(v))return null;
   let m=/^\/model\s+(\S*)$/.exec(v);
   if(m&&d?.models?.length){const q=m[1].toLowerCase();
@@ -4273,12 +4315,13 @@ function cpopItems(c){const v=c.ta.value,d=c.cmds;
   const items=d.cmds.map((x,i)=>({x,s:sc(x),i})).filter(o=>o.s<9).sort((a,b)=>a.s-b.s||a.i-b.i).slice(0,80)
     .map(({x})=>({n:"/"+x.n,l:"/"+x.l,d:x.d,k:x.k,cmd:x.n,sub:["model","effort","route"].includes(x.n)||x.n==="mcp"&&d.mcp?.length}));
   return {items,wait:d.loading&&!items.length}}
-function cpopClose(c){c.pop.hidden=true;c.pop.innerHTML="";c.popL=null;c.ta.setAttribute("aria-expanded","false");c.ta.removeAttribute("aria-activedescendant")}
+function cpopClose(c){c.pop.hidden=true;c.pop.innerHTML="";c.popL=null;c.selOpen="";c.ta.setAttribute("aria-expanded","false");c.ta.removeAttribute("aria-activedescendant")}
 function cpopUpdate(c){
   if(!/^\/[^\n]*$/.test(c.ta.value)||c.ta.disabled||c.shell)return cpopClose(c);
   if(!c.cmds)cmdsLoad(c).then(()=>cpopUpdate(c));
   const r=cpopItems(c);if(!r)return cpopClose(c);
-  c.popL=r.items;c.hot=0;
+  c.selOpen="";cpopShow(c,r)}
+function cpopShow(c,r){c.popL=r.items;c.hot=0;
   c.pop.innerHTML=(r.head?`<div class="cph">${esc(r.head)}</div>`:"")+(r.items.length?r.items.map((x,i)=>
     `<button type="button" class="cpi${i?"":" hot"}" role="option" id="cpo-${c.id}-${i}" aria-selected="${!i}" data-i="${i}" tabindex="-1">${x.dot!==undefined?`<i class="${x.dot}"></i>`:""}<b>${esc(x.l)}</b>${x.d?`<span title="${esc(x.d)}">${esc(x.d)}</span>`:""}${x.k&&x.k!=="Command"?`<small>${esc(x.k)}</small>`:""}</button>`).join("")
     :`<div class="cpe">${!c.cmds||r.wait?"Loading the commands…":"No command matches. Enter sends the text as is."}</div>`);
@@ -4288,6 +4331,7 @@ function cpopHot(c,i){const l=c.pop.querySelectorAll(".cpi");if(!l.length)return
   const b=l[c.hot],P=c.pop;
   if(b.offsetTop<P.scrollTop)P.scrollTop=b.offsetTop-6;else if(b.offsetTop+b.offsetHeight>P.scrollTop+P.clientHeight)P.scrollTop=b.offsetTop+b.offsetHeight-P.clientHeight+6;c.ta.setAttribute("aria-activedescendant",l[c.hot].id)}
 function cpopPick(c,i,send){const x=c.popL?.[i];if(!x)return;
+  if(c.selOpen){const k=c.selOpen;cpopClose(c);return cselSend(c,x.n,k,k==="model"&&x.d||x.l)}// the draft in the composer stays
   const sub=x.sub&&!send||x.sub&&x.cmd!=="mcp";
   c.ta.value=x.send||!sub&&send?x.n:x.n+" ";c.ta.dispatchEvent(new Event("input"));c.ta.focus();
   if(x.send||send&&!sub)return chatSend(c);

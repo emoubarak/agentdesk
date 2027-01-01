@@ -829,6 +829,16 @@ def _progress_note(t, stop):
     return stop == "tool_use" and len(t) <= 600 and "\n\n" not in t and not t.startswith("**")
 
 
+_LIMIT = re.compile(r"usage[ _-]?limit|rate[ _-]?limit|token[ _-]?limit|(?<!disk )quota|resource[ _]exhausted|too many requests|"
+                    r"hit your (?:\w+ )?limit", re.I)
+
+
+def _limit(error):
+    """Mark of an agent's error that says a token or usage limit is reached: the page shows it as a notice. Only for
+    error messages, never for what the agent or a command wrote."""
+    return {"limit": True} if _LIMIT.search(error) else {}
+
+
 def _items(o, n):
     """Displayable items of one transcript line. Claude's texts carry note: True before a tool (progress), False when the
     text ends the turn (the answer), nothing when the transcript does not say."""
@@ -869,6 +879,8 @@ def _items(o, n):
             role, t = _user_text(str(b["text"])) if typ == "user" else ("assistant", str(b["text"]).strip())
             if t:
                 x = {"id": bid, "role": role, "text": _cut(t, 60000)}
+                if o.get("isApiErrorMessage"):
+                    x.update({"limit": True} if o.get("error") == "rate_limit" else _limit(t))
                 out.append({**x, "note": stop == "tool_use"} if typ == "assistant" and stop else x)
         elif bt == "thinking" and typ == "assistant" and str(b.get("thinking", "")).strip():
             t = str(b["thinking"]).strip()
@@ -965,7 +977,8 @@ def _pi_items(o, n):
     if role == "assistant" and m.get("stopReason") == "aborted":
         out.append({"id": uid + ".x", "role": "system", "text": "Interrupted"})
     elif role == "assistant" and m.get("stopReason") == "error":
-        out.append({"id": uid + ".x", "role": "out", "text": _cut(str(m.get("errorMessage") or "Error"), 2000)})
+        err = str(m.get("errorMessage") or "Error")
+        out.append({"id": uid + ".x", "role": "out", "text": _cut(err, 2000), **_limit(err)})
     return out
 
 
@@ -1071,7 +1084,8 @@ def _agy_items(o, n):
         return out
     if o.get("source") != "MODEL":
         err = text.strip() or str(o.get("error") or "").strip()
-        return [{"id": uid, "role": "out", "text": _cut(err, 2000)}] if "ERROR" in str(typ) and err else []
+        lim = _limit(err) if "ERROR" in str(typ) or st == "ERROR" else {}
+        return [{"id": uid, "role": "out", "text": _cut(err, 2000), **lim}] if err and ("ERROR" in str(typ) or lim) else []
     body = _ANSI.sub("", re.sub(r"\r+\n", "\n", _AGY_HEAD.sub("", text))).strip() or (str(o.get("error") or "").strip() if st == "ERROR" else "")
     out = [{"id": uid, "role": "result", "tool": uid, "text": _cut(body, 6000),
             "error": st == "ERROR" or bool(o.get("exit_code"))}]
@@ -1149,9 +1163,34 @@ def _live(tid):
 
 
 def window(tid, who=None):
-    """Window the agent opened over its message box (dialog.read), or None."""
+    """Window the agent opened over its message box, or None."""
     who = _live(tid) if who is None else who
-    return dialog.read(who, _styled(tid)) if who else None
+    return _read_window(who, _styled(tid)) if who else None
+
+
+def _read_window(who, ansi):
+    return dialog.read(who, ansi) or (_subagent_ask(ansi) if who == "agy" else None)
+
+
+# marks of a text an agent shortened: what it hides must not be approved unread ("./..." is a Go package pattern)
+_BAND_CUT = re.compile(r"…|(?<![./])\.\.\.$|\bmore lines?\b|\btruncated\b|\+\d+ lines?\b|ctrl\+o to expand", re.M)
+
+
+def _subagent_ask(ansi):
+    """The permission a sub-agent of Antigravity asks in a band above the message box, as a window of the Chat, or None.
+    The message box stays on screen, so dialog.read does not see it. "Approve" only when the whole command is there:
+    who asks, its "● " line and no mark of a cut; else the screen is shown as it is."""
+    band = agy_screen("\n".join(l.text for l in dialog.lines(ansi)))["ask"]
+    if not band:
+        return None
+    shown = "\n".join(l for l in band if not l.startswith("ctrl+k approve")).strip("\n")
+    head, dot, _ = ("\n" + shown).partition("\n● ")
+    whole = bool(dot) and "needs approval" in head and not _BAND_CUT.search(shown)
+    return {"title": "A sub-agent asks permission" if whole else "A sub-agent's request is not shown whole",
+            "body": [{"code": True, "text": shown}], "go": {"k": "C-k", "label": "Approve"} if whole else None,
+            "text": "" if whole else dialog.text(ansi), "sig": hashlib.sha1("\n".join(band).encode()).hexdigest()[:16],
+            "options": [], "tabs": [], "keys": [], "step": "", "foot": "", "back": "", "hold": "", "file": "", "grow": "", "cut": 0,
+            "adjust": False, "input": False, "filter": False, "more": False, "turn": False, "away": False, "amend": False, "across": False}
 
 
 def _box_shown(who, ansi):
@@ -1266,7 +1305,7 @@ def chat_window(tid, screen=False):
     if not who:
         return {"live": "", "dlg": None, "shell": _shell(tid)}
     ansi = _styled(tid)
-    ansi, d = _whole(tid, who, ansi, dialog.read(who, ansi))
+    ansi, d = _whole(tid, who, ansi, _read_window(who, ansi))
     out = {"live": who, "dlg": d}
     if d and d["file"]:
         d["plan"] = _plan(tid, d)
@@ -1476,12 +1515,12 @@ _AGY_RULE = re.compile(r"^─{10,}(?: [^─\n]+ ─{2,})?$")
 
 
 def agy_screen(text):
-    """agy screen. dialog: a window waits for an answer; need: what it asks; bg: background commands and sub-agents; box:
-    text of its input (None: no input on screen); idle: not working; queue: queued messages; body: lines above the
-    input."""
+    """agy screen. dialog: a window waits for an answer; need: what it asks; ask: the whole band of a sub-agent's
+    request; bg: background commands and sub-agents; box: text of its input (None: no input on screen); idle: not
+    working; queue: queued messages; body: lines above the input."""
     lines = [l.rstrip() for l in text.rstrip().split("\n")]
     foot = "\n".join([l for l in lines if l][-4:])
-    out = {"dialog": False, "need": "", "bg": False, "box": None, "idle": False, "queue": [], "body": []}
+    out = {"dialog": False, "need": "", "ask": [], "bg": False, "box": None, "idle": False, "queue": [], "body": []}
     if dialog.read("agy", lines) or re.search(r"^\s*↑/↓ navigate", foot, re.M | re.I) and "tab complete" not in foot.lower():
         rules = [i for i, l in enumerate(lines) if _AGY_RULE.match(l)]
         ask = [l.strip() for l in lines[rules[-1] + 1 if rules else 0:] if l.strip()]
@@ -1501,11 +1540,12 @@ def agy_screen(text):
         if l.startswith("▸ "):
             queue.insert(0, re.sub(r"\s+\(alt\+m to send immediately\)$", "", l[2:]).strip())
     band = [l[2:].strip() for l in itertools.takewhile(lambda l: not l or l.startswith(" ┃"), reversed(body)) if l]
-    need = ""
+    need, ask = "", []
     if any(l.startswith("ctrl+k approve") for l in band):
         need = "A subagent asks permission: " + next((l[2:] for l in reversed(band) if l.startswith("● ")), "see the terminal")
+        ask = [l[2:].removeprefix(" ") for l in itertools.takewhile(lambda l: l.startswith(" ┃"), reversed(body))][::-1]
     busy = "esc to cancel" in foot or "queued messages" in foot
-    return {**out, "need": need, "bg": any(re.match(r"^\s+● ", l) for l in lines[end + 1:]), "box": "\n".join([lines[top + 1][2:], *(l[2:] for l in lines[top + 2:end])]).strip(), "idle": not busy,
+    return {**out, "need": need, "ask": ask, "bg": any(re.match(r"^\s+● ", l) for l in lines[end + 1:]), "box": "\n".join([lines[top + 1][2:], *(l[2:] for l in lines[top + 2:end])]).strip(), "idle": not busy,
             "queue": queue if "queued messages" in foot else [], "body": body}
 
 
@@ -1682,7 +1722,8 @@ def _oc_items(mid, typ, d, parts, closed):
                 out.append({"id": bid + ".r", "role": "result", "tool": str(b.get("id") or bid), "text": _cut(_ANSI.sub("", tx), 6000), "error": s == "error"})
     e = d.get("error")
     if closed and e and "interrupted" not in json.dumps(e).lower():
-        out.append({"id": mid + ".x", "role": "out", "text": _cut(str(e.get("message") or e.get("type") or e) if isinstance(e, dict) else str(e), 2000)})
+        err = str(e.get("message") or e.get("type") or e) if isinstance(e, dict) else str(e)
+        out.append({"id": mid + ".x", "role": "out", "text": _cut(err, 2000), **_limit(json.dumps(e))})
     return out
 
 
