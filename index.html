@@ -3005,7 +3005,9 @@ const kindName=k=>TKINDS.find(([x])=>x===k)?.[1]||"Terminal";// full name (menu,
 const AGENTN={claude:"Claude","claude-ask":"Claude",opencode:"opencode","opencode-auto":"opencode",pi:"Pi",agy:"Antigravity","agy-auto":"Antigravity"};
 const LAUNCH=[["claude-ask","Claude"],["opencode","OpenCode"],["agy","Antigravity"],["pi","Pi"]];
 // live: an agent already runs in this shell, opened by hand or from a button; the buttons come back when it quits.
-const launchHtml=(s,quit)=>{if(!s||s.kind!=="shell"&&!quit||s.live)return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Open an agent in this folder">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Open ${l} in this folder" title="Open ${l} in this folder">${l}</button>`).join("")}</div>`:""};
+// A button starts the agent in this very terminal; they all leave at the press, and come back if nothing started.
+const LAUNCHED={},LAUNCH_MS=15000;
+const launchHtml=(s,quit)=>{if(s?.live)delete LAUNCHED[s.id];if(!s||s.kind!=="shell"&&!quit||s.live||Date.now()-(LAUNCHED[s.id]||0)<LAUNCH_MS)return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Start an agent in this terminal">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Start ${l} in this terminal" title="Start ${l} in this terminal">${l}</button>`).join("")}</div>`:""};
 $("#iClaude").innerHTML=si("spark")+"Assign to "+(AGENTN[CFG.agent]||"agent");
 const tWho=s=>s.agent||AGENTN[s.kind]||({pi:"Pi",opencode:"opencode",agy:"Antigravity"})[s.chat]||"Claude";
 const termAuto=(s,l)=>{const n=tRepo(s.repo),same=l.filter(x=>!x.name||x.id===s.id).sort((a,b)=>a.created-b.created||(a.id<b.id?-1:1));
@@ -4586,6 +4588,13 @@ $("#main").addEventListener("pointerdown",e=>{if(e.target.closest?.(isPhone()?".
 document.addEventListener("click",e=>{const b=e.target.closest?.("[data-tsend],[data-tmic]");if(!b)return;
   if(b.matches("[data-tsend]"))return tcompSend();
   MIC.st==="rec"||MIC.st==="start"?micStop():MIC.st?null:micStart()});
+function launchPaint(id){const c=CM.get(id);if(c)chatState(c);paintTerm()}
+async function agentLaunch(id,kind){if(!TS.some(s=>s.id===id)||Date.now()-(LAUNCHED[id]||0)<LAUNCH_MS)return;
+  LAUNCHED[id]=Date.now();launchPaint(id);askNotif();
+  try{await tpost("launch",{id,kind});setTimeout(()=>launchPaint(id),LAUNCH_MS+100);
+    const c=CM.get(id);if(c){c.stick=true;clearTimeout(c.timer);c.timer=setTimeout(()=>chatPoll(c),250)}
+    if(!isPhone()&&tView[id]==="term")tfocus(id)}
+  catch(err){delete LAUNCHED[id];launchPaint(id);toast("Not started: "+err.message)}}
 async function newTerm(kind,b,to,host=""){const full=!to&&!isPhone()&&cur.startsWith("r:")?cur.slice(2):"";if(host===RID&&!surfOK()){toast("Terminal not opened: "+surfWhy());loadHosts();return false}
   if(b)b.disabled=true;askNotif();
   const repo=to||(cur.startsWith("r:")?cur.slice(2):"")||TERM_HOME;
@@ -4721,7 +4730,7 @@ async function termClick(b,e){const d=b.dataset,full=cur.startsWith("r:")?cur.sl
   if(d.tsel){const now=Date.now();
     if(e.detail&&tClk.id===d.tsel&&now-tClk.t<450){tClk={};return tRename(d.tsel,false)}tClk=e.detail?{id:d.tsel,t:now}:{};
     termSel[k]=d.tsel;paintTerm();tfocus(d.tsel);return}
-  if(d.launch){const s=TS.find(x=>x.id===d.term);if(s)return newTerm(d.launch,b,s.repo,s.host||"");return}
+  if(d.launch)return agentLaunch(d.term,d.launch);
   if(d.tnew)return newTerm(d.tnew,b);
   if(d.tview){const id=termSel[k];tView[id]=d.tview;tViewSave();if(d.tview==="term"){const t=TM.get(id);if(t)t.claim=true;else tClaimNew.add(id)}paintTerm();
     return matchMedia("(pointer:fine)").matches&&requestAnimationFrame(()=>tView[id]==="chat"?CM.get(id)?.ta.focus():TM.get(id)?.term.focus())}

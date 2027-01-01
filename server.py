@@ -1056,6 +1056,17 @@ class Handler(BaseHTTPRequestHandler):
             term.kill(tid)
             term.WATCH.poke()
             return self._msg(200, "terminal closed")
+        if a == "launch":
+            kind, s = d.get("kind"), term.find(tid)
+            if not s:
+                return self._msg(404, "unknown terminal")
+            if kind not in term.PROGRAMS:
+                return self._msg(400, "invalid request")
+            if s.get("host") == term.REMOTE_ID and kind not in term.remote_kinds():
+                return self._msg(400, f"{kind} is not installed on {term.REMOTE_LABEL}")
+            why = term.launch(tid, kind)
+            term.WATCH.poke()
+            return self._msg(409, why) if why else self._msg(200, "started")
         if a in ("say", "interrupt"):
             if not term.find(tid):
                 return self._msg(404, "unknown terminal")
@@ -1463,7 +1474,7 @@ class Handler(BaseHTTPRequestHandler):
                 _LOOP_CACHE["data"] = None
                 _LOOP_CACHE["at"] = 0.0
             return self._send(200, json.dumps({"ok": True, "message": r.stdout.strip()}).encode())
-        if self.path in ("/api/term/new", "/api/term/kill", "/api/term/seen", "/api/term/here", "/api/term/clip", "/api/term/say", "/api/term/interrupt", "/api/term/sendnow", "/api/term/answer",
+        if self.path in ("/api/term/new", "/api/term/launch", "/api/term/kill", "/api/term/seen", "/api/term/here", "/api/term/clip", "/api/term/say", "/api/term/interrupt", "/api/term/sendnow", "/api/term/answer",
                          "/api/term/rename", "/api/term/order", "/api/term/push"):
             return self._term_post()
         if self.path.startswith("/api/term/upload"):

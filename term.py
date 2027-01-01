@@ -1428,6 +1428,19 @@ def run(tid, text):
     return tmux("send-keys", "-t", "=" + tid + ":", "Enter").returncode == 0
 
 
+def launch(tid, kind):
+    """Start an agent in the shell of an open terminal, in the folder it is in. Returns why not, else ""."""
+    if host_of(tid) == REMOTE_ID and not remote_ok():
+        return f"{REMOTE_LABEL} is unreachable (asleep or offline)"
+    if _live(tid):
+        return "An agent already runs in this terminal"
+    sh = _shell(tid)
+    if sh["busy"] or sh["full"]:
+        return f"{sh['cmd'] or 'A command'} is running in this terminal: stop it first"
+    prog = _opencode_cmd(kind) if kind in ("opencode", "opencode-auto") else PROGRAMS[kind]
+    return "" if run(tid, prog) else "The terminal did not take the command"
+
+
 _AGY_RULE = re.compile(r"^─{10,}(?: [^─\n]+ ─{2,})?$")
 
 

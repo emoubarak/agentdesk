@@ -255,6 +255,29 @@ class Sessions(unittest.TestCase):
         self.assertEqual(self.post("kill", {"id": tid})[0], 200)
         self.assertFalse(term.find(tid))
 
+    def test_launch_in_the_open_terminal(self):
+        """An agent button starts the agent in the terminal it is shown in: no new one, never over a running command."""
+        tid = self.post("new", {"repo": "a/b", "kind": "shell"})[1]["id"]
+        self.addCleanup(term.kill, tid)
+        def until(ok):
+            end = time.time() + 8
+            while time.time() < end and not ok():
+                time.sleep(0.1)
+            self.assertTrue(ok(), term._screen(tid))
+        until(lambda: term._screen(tid).strip() and not term._shell(tid)["busy"])
+        self.assertEqual(self.post("launch", {"id": tid, "kind": "shell"})[0], 400)
+        self.assertEqual(self.post("launch", {"id": "t99999999", "kind": "pi"})[0], 404)
+        before = [s["id"] for s in term.sessions()]
+        with mock.patch.dict(term.PROGRAMS, {"pi": "echo PI-$((6*7)) $DASH_TERM; sleep 30"}):
+            term.tmux("send-keys", "-t", "=" + tid + ":", "typed and not run")
+            code, d = self.post("launch", {"id": tid, "kind": "pi"})
+            self.assertEqual(code, 200, d)
+            until(lambda: "PI-42 " + tid in term._screen(tid) and term._shell(tid)["cmd"] == "sleep")
+            code, d = self.post("launch", {"id": tid, "kind": "pi"})
+            self.assertEqual(code, 409, d)
+            self.assertIn("sleep is running", json.dumps(d))
+        self.assertEqual([s["id"] for s in term.sessions()], before)
+
     def test_chat_reads_the_conversation_and_refuses_without_claude(self):
         """Chat view: the conversation is read from the file noted by the hook, from a byte offset; a message is never
         pasted into a shell where Claude no longer runs."""

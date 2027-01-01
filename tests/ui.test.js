@@ -76,6 +76,7 @@ function page({ data, hash = "", serverData, agents, term, gh, phone, stt, hosts
         if (url.pathname === "/api/gh/agent-prs") return res(200, { prs: w.__aprs || [] });
         if (url.pathname === "/api/term/push") return res(200, m === "GET" ? { key: "AQID" } : { id: "phone1" });
         if (url.pathname === "/api/term/note") return w.__note ? res(200, w.__note) : res(404, {});
+        if (url.pathname === "/api/term/launch") return w.__launchKo ? res(409, { message: "sleep is running in this terminal: stop it first" }) : res(200, {});
         if (url.pathname === "/api/term/new") return res(200, { id: "t000000ff" });
         if (url.pathname === "/api/term/upload") {
           const nm = decodeURIComponent((o.headers || {})["X-File-Name"] || "shot.png");
@@ -1382,6 +1383,27 @@ test("Phone: launch buttons go away while an agent runs in the shell, and come b
     assert.equal(n(sel), 4, view + ": Claude quit, buttons back");
   }
   assert.deepStrictEqual(p.errors, []);
+});
+
+test("Launch button: the agent starts in this terminal, no other one opens, and the buttons leave at the press", async () => {
+  for (const phone of [true, false]) for (const view of ["chat", "term"]) {
+    if (!phone && view === "term") continue; // the band of the terminal view is for touch screens
+    const p = page({ phone, hash: phone ? undefined : "#terminals", term: [{ id: "t00000001", repo: "demo-user/tool", kind: "shell", created: 1792280000, state: "", t: 0, msg: "", unseen: false, chat: "", live: false }] });
+    p.w.__chat = { session: "", items: [], next: null, live: "", dlg: null, shell: { text: "$", busy: false, full: false, cmd: "" } };
+    await p.settle(); await p.settle(); await p.settle();
+    if (phone) { p.w.eval('go("@term")'); await p.settle(); await p.settle() }
+    p.d.querySelector(`#tbar [data-tview="${view}"]`)?.click(); await p.settle(); await p.settle();
+    const sel = (view === "chat" ? ".tchat .claunch" : ".tband") + " [data-launch]", n = () => p.d.querySelectorAll(sel).length;
+    await until(() => n() === 4);
+    p.w.__launchKo = true; p.d.querySelector(sel).click(); await p.settle(); await p.settle();
+    assert.equal(n(), 4, "refused: the buttons come back");
+    p.w.__launchKo = false; p.d.querySelector(sel).click();
+    assert.equal(n(), 0, view + ": gone at the press"); await p.settle(); await p.settle();
+    assert.equal(n(), 0);
+    assert.deepStrictEqual(JSON.parse(p.calls.filter(x => x.path === "/api/term/launch").pop().body), { id: "t00000001", kind: "claude-ask" });
+    assert.ok(!p.calls.some(x => x.path === "/api/term/new"), "no new terminal");
+    assert.deepStrictEqual(p.errors, []);
+  }
 });
 
 test("#overview goes to All issues; #loop is a dedicated tab with PRs and ready issues", async () => {
