@@ -7,7 +7,7 @@ control events as JSON: ready, user_delta/user_text, assistant_delta, tool_start
 done, error.
 
 Settings: DASH_TALK_URL (required, e.g. wss://<workspace>.ap-southeast-1.maas.aliyuncs.com/api-ws/v1/realtime?model=qwen3.8-omni-flash-realtime),
-DASH_TALK_VOICE (default Tina, zhixia on Live), DASH_TALK_LIVE_MODEL (Live only: beta or alpha, default beta), DASH_TALK_KEY_FILE or DASHSCOPE_API_KEY, DASH_TALK_DEFAULT_<HARNESS>_MODEL,
+DASH_TALK_VOICE (default Tina, zhixia on Live), DASH_TALK_LIVE_MODEL (Live only: beta or alpha, default beta), DASH_TALK_KEY_FILE or DASHSCOPE_API_KEY, DASH_TALK_RECALL (memory of past sessions: hindsight command, "off" to hide it), DASH_TALK_DEFAULT_<HARNESS>_MODEL,
 DASH_TALK_IDLE_MIN (Live is billed while the line is open: hang up after that many minutes without speech, default 15).
 """
 import array, base64, collections, difflib, json, os, queue, re, secrets, shlex, shutil, socket, ssl, struct, subprocess, threading, time, unicodedata, urllib.parse
@@ -196,6 +196,13 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {
             "query": {"type": "string", "description": "Mots-clés ou numéro du ticket (#508 ou 508)."},
             "project": {"type": "string", "description": "Nom du projet pour restreindre la recherche (optionnel)."}},
+            "required": []}}},
+    {"type": "function", "function": {
+        "name": "search_memory", "description": "Cherche dans la mémoire des sessions passées de tous les agents (demandes, réponses, décisions). Seulement si l'utilisateur pose une question sur le passé : « on en était où sur… », « qu'est-ce qu'on avait décidé pour… », « quand est-ce qu'on a… ». Jamais pour l'état actuel d'un terminal (read_terminal, read_chat).",
+        "parameters": {"type": "object", "properties": {
+            "query": {"type": "string", "description": "Le sujet précis recherché. Vide pour « où on en était » : les dernières sessions du projet sont alors rendues."},
+            "project": {"type": "string", "description": "Nom simple du projet, s'il est cité."},
+            "days": {"type": "integer", "description": "Seulement les N derniers jours, si l'utilisateur donne une période (7 pour « cette semaine », 14 pour « la semaine dernière »)."}},
             "required": []}}},
     {"type": "function", "function": {
         "name": "close_done", "description": "Ferme les terminaux sans travail en cours (état done) d'un projet, ou tous si project est vide. Uniquement sur demande explicite.",
@@ -588,6 +595,10 @@ def _looks_like_model(harness, text):
     return False
 
 
+def _tools():
+    return [t for t in TOOLS if t["function"]["name"] != "search_memory" or _recall_cmd()]
+
+
 def _tool_list(_args, ctx):
     rows = _visible_terminals()
     out = [{"number": n, "name": _display_name(s), "repo": s.get("repo", ""),
@@ -660,6 +671,13 @@ def _claude_model(text):
     return (f"claude-{fam.group(1)}-{fam.group(2)}" if fam.group(2) else fam.group(1)), eff.group(1) if eff else ""
 
 
+def _screen_text(tid):
+    try:
+        return str(term._screen(tid) or "")
+    except Exception:
+        return ""
+
+
 def _tool_set_model(args, ctx):
     tid, err = _resolve(args.get("terminal"))
     if err:
@@ -681,11 +699,13 @@ def _tool_set_model(args, ctx):
                     "propose d'ouvrir un nouveau terminal avec ce modèle")
     if s.get("state") in ("busy", "wait") or term.asking(tid):
         return _err("l'agent travaille ou attend une réponse : changement NON fait, réessaie quand il aura fini")
-    done = {}
+    done, default = {}, False
     for cmd, val, rx in (("/model", model, r"^(?:Model: |Model unchanged: |Set model to )(.+)"), ("/effort", effort, r"^(?:Effort: |Set effort level to )(.+)")):
         if not val:
             continue
         seen = {x.get("id") for x in _chat_items(tid)}
+        echo = re.compile(rf"^\W*{re.escape(cmd)} {re.escape(val)}\s*$", re.M)
+        old = len(echo.findall(_screen_text(tid)))
         if not term.say(tid, f"{cmd} {val}"):
             return _err(f"{cmd} refusé par le terminal", applied=done)
         answer = ""
@@ -693,15 +713,21 @@ def _tool_set_model(args, ctx):
             time.sleep(0.25)
             new = [str(x.get("text") or "") for x in _chat_items(tid) if x.get("id") not in seen and x.get("role") == "system"]
             hit = next((m for m in (re.search(rx, t) for t in new) if m), None)
+            if not hit:  # a session without any message yet has no chat to read: the answer is only on the screen
+                scr = _screen_text(tid)
+                at = [m.end() for m in echo.finditer(scr)]
+                hit = re.search(r"^\W*" + rx.lstrip("^"), scr[at[-1]:], re.M) if len(at) > old else None
             if hit:
-                answer = hit.group(1).splitlines()[0][:120]
+                answer = hit.group(1).splitlines()[0].strip()
+                default = default or "default for new sessions" in answer
+                answer = re.sub(r" and saved as your default.*| \(saved as your default.*", "", answer)[:120]
                 break
             if any(re.search(r"not found|invalid|unknown|error", t, re.I) for t in new):
                 return _err("refusé par Claude : " + new[-1][:200], applied=done)
         if not answer:
             return _err(f"{cmd} {val} envoyé, mais aucune confirmation lue : dis que ce n'est pas vérifié", applied=done)
         done[cmd[1:]] = answer
-    return _ok(terminal=tid, applied=done)
+    return _ok(terminal=tid, applied=done, **({"note": "Dis-le aussi : Claude en a fait son réglage par défaut pour les prochaines sessions."} if default else {}))
 
 
 def _tool_start_agent(args, ctx):
@@ -865,7 +891,7 @@ def _tool_open(args, ctx):
             return _err("hôte inconnu : préciser surface")
         if not term.remote_ready():
             return _err(f"{term.REMOTE_LABEL} est injoignable (en veille ou hors ligne)")
-        if model:
+        if model_raw:  # a default model is for this machine only: the remote agent starts with its own
             return _err(f"le choix du modèle n'est pas encore supporté sur {term.REMOTE_LABEL}")
         kind = {"shell": "shell", "opencode": "opencode", "claude": "claude-ask", "agy": "agy"}[harness]
         if kind not in term.remote_kinds():
@@ -1138,6 +1164,96 @@ def _tool_find_issues(args, ctx):
         return _ok(count=0, issues=[])
     rows = rows[:12]
     return _ok(count=len(rows), issues=rows)
+
+
+def _recall_cmd():
+    """Command that searches past sessions (github.com/emoubarak/hindsight), None when absent or set to "off"."""
+    return shutil.which(os.path.expanduser(os.environ.get("DASH_TALK_RECALL") or "hindsight"))
+
+
+def _recall(*args):
+    try:
+        p = subprocess.run([_recall_cmd(), "recall", *args], capture_output=True, text=True, timeout=8, stdin=subprocess.DEVNULL,
+                           env={**os.environ, "HINDSIGHT_QUERY_TIMEOUT": "3"})
+        return p.stdout if p.returncode == 0 else None
+    except (OSError, TypeError, subprocess.SubprocessError):
+        return None
+
+
+def _spoken(text, limit):
+    """Extract sent to the voice model: one line, without addresses, numbers and links that have no use when spoken."""
+    t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", str(text))
+    t = re.sub(r"\S+@\S+\.\w+|https?://\S+|\b\d{1,3}(?:\.\d{1,3}){3}\b|\+?\d(?:[ .-]?\d){8,}", "[…]", t)
+    t = re.sub(r"[*`#|]+|\s+", " ", t)
+    t = re.sub(r" {2,}", " ", t).strip()
+    return t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0] + "…"
+
+
+# A search always returns its closest extracts, even when nothing fits: below this similarity they are off topic
+# (measured: 0.74 at most for subjects never discussed, 0.75 to 0.86 for real ones), and must not reach the voice provider.
+RECALL_MIN = 0.75
+_HIT = re.compile(r"^\d+\.(?: sim (-?[\d.]+))? (\d{4}-\d\d-\d\d)? ?(.*?) · (.*) \((\w+), (.*)\)$")
+
+
+def _on_topic(query, sim, text):
+    if sim:
+        return float(sim) >= RECALL_MIN
+    words = [w for w in re.findall(r"[a-z0-9]+", _deaccent(query)) if len(w) > 3]  # keyword search only
+    return bool(words) and sum(w in _deaccent(text) for w in words) * 2 > len(words)
+
+
+def _tool_search_memory(args, ctx):
+    if not _recall_cmd():
+        return _err("aucune mémoire des sessions n'est installée")
+    query, proj = str(args.get("query") or "").strip()[:300], str(args.get("project") or "").strip()
+    try:
+        days = max(0, int(args.get("days") or 0))
+    except (TypeError, ValueError):
+        days = 0
+    if not query and not proj:
+        return _err("précise le sujet ou le projet")
+    if proj:
+        folder, err = _resolve_folder(proj)
+        if not err and _folder_key(os.path.basename(folder)) != "repos":
+            proj = os.path.basename(folder)
+    opts = ["--no-update", *(["--project", proj] if proj else [])]  # no refresh: the index is kept up to date elsewhere
+    out = _recall(query, *opts, "--type", "msg,session,memory", "-k", "60") if query else \
+        _recall("où on en était", *opts, "--type", "msg,session", "-k", "2000")
+    if out is None:
+        return _err("la mémoire n'a pas répondu à temps")
+    since = time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400)) if days else ""
+    hits, lines = [], out.splitlines()
+    for n, l in enumerate(lines):
+        m = _HIT.match(l)
+        if not m or (since and (m.group(2) or "") < since):
+            continue
+        sim, date, project, title, kind, where = m.groups()
+        title, text = title.strip(), lines[n + 1].strip() if n + 1 < len(lines) else ""
+        if not title or title.startswith("(") or (query and not _on_topic(query, sim, title + " " + text)):
+            continue  # untitled sessions are mostly trials
+        text = re.sub(r"^Just before: .*? User: ", "User: ", text)
+        text = re.sub(r"^--- name: .*?description: |metadata: .*? --- ", "", text)
+        hits.append({"date": date or "", "project": os.path.basename(project.rstrip("/")), "title": title, "text": text,
+                     "sid": where.split("/", 1)[-1].split(" #")[0]})
+    if query:
+        found = [{"date": h["date"], "project": h["project"], "title": _spoken(h["title"], 80), "text": _spoken(h["text"], 380)} for h in hits[:5]]
+        found.sort(key=lambda h: h["date"], reverse=True)
+    else:
+        found, seen = [], set()
+        for h in sorted(hits, key=lambda h: h["date"], reverse=True):
+            if h["sid"] in seen or h["title"] in seen:
+                continue
+            seen |= {h["sid"], h["title"]}
+            said = re.findall(r"^#\d+ ([UA]) (?:\d{4}-\S+)? *(.*(?:\n(?!#\d+ [A-Z] ).*)*)", _recall("--session", h["sid"]) or "", re.M)
+            ask, answer = (next((t for k, t in reversed(said) if k == who and t.strip()), "") for who in "UA")
+            found.append({"date": h["date"], "project": h["project"], "title": _spoken(h["title"], 80),
+                          "last_request": _spoken(ask, 200), "last_answer": _spoken(answer, 320) or "pas encore enregistrée"})
+            if len(found) == 3:
+                break
+    if not found:
+        return _ok(count=0, results=[], note="Rien retrouvé : dis que tu ne retrouves rien là-dessus, pas que ça n'a jamais été dit.")
+    return _ok(today=time.strftime("%Y-%m-%d"), results=found, note="Extraits du passé, pas l'état actuel. Réponds en une ou deux phrases en "
+               "situant dans le temps ; si aucun extrait ne répond à la question, dis que tu ne trouves pas.")
 
 
 def _tool_navigate(args, ctx):
@@ -1507,7 +1623,7 @@ TOOL_FUNCS = {"list_terminals": _tool_list, "read_terminal": _tool_read, "say_to
               "close_terminal": _tool_close, "confirm_close": _tool_confirm_close, "rename_terminal": _tool_rename, "send_now_terminal": _tool_send_now,
               "move_terminal": _tool_move, "answer_terminal": _tool_answer, "press_key": _tool_press_key,
               "read_chat": _tool_chat, "set_terminal_view": _tool_set_view, "watch_terminal": _tool_watch, "navigate": _tool_navigate,
-              "find_issues": _tool_find_issues, "close_done": _tool_close_done, "list_hosts": _tool_list_hosts,
+              "find_issues": _tool_find_issues, "search_memory": _tool_search_memory, "close_done": _tool_close_done, "list_hosts": _tool_list_hosts,
               "list_projects": _tool_projects, "list_models": _tool_models, "reset_conversation": _tool_reset,
               "remember_rule": _tool_remember, "forget_rule": _tool_forget, "list_rules": _tool_rules}
 
@@ -1637,7 +1753,7 @@ class Omni:
                                            "packing": "interleaved", "channel_layout": "mono"}},
                       "output": {"voice": VOICE or "Tina", "format": {"type": "pcm", "sample_rate": 24000}}},
             "input_audio_transcription": {"model": "qwen3-asr-flash-realtime"},
-            "tools": TOOLS,
+            "tools": _tools(),
         }}
 
     def audio(self, pcm):
@@ -1658,7 +1774,7 @@ class Live:
     def setup(self, instructions):
         return {"type": "session.update", "event_id": secrets.token_hex(8), "session": {
             "model": LIVE_MODEL, "modalities": ["text", "audio"], "voice": VOICE or "zhixia", "delegation": {"type": "none"},
-            "instructions": instructions, "tools": [{"type": "function", **t["function"]} for t in TOOLS]}}
+            "instructions": instructions, "tools": [{"type": "function", **t["function"]} for t in _tools()]}}
 
     def audio(self, pcm):
         return {"type": "session.input_audio.append", "audio": base64.b64encode(pcm).decode("ascii")}

@@ -47,6 +47,7 @@ Settings are environment variables. They can be written as `KEY=VALUE` lines in 
 | `DASH_TALK_DEFAULT_<HARNESS>_MODEL` | `opencode-go/deepseek-v4.1-flash` (opencode), `gemini-4-carbon-medium` (agy) | model used by `open_terminal` when the voice request names none |
 | `DASH_TALK_MEMORY` | `$DASH_HOME/talk-memory.md` | persistent voice rules, one per line, saved by `remember_rule` and loaded into every Talk session |
 | `DASH_TALK_JOURNAL` | `$DASH_HOME/talk-journal.jsonl` | one JSON line per Talk call: user and assistant text, tool calls, start and end times |
+| `DASH_TALK_RECALL` | `hindsight` if installed | command that searches past agent sessions, read only, used when a voice question is about the past; only extracts on topic are sent to the voice provider; `off` hides it |
 | `DASH_PUSH` | `$DASH_HOME/push.json` | signing key and subscribed phones. Notifications on a phone while the page is closed need the Python package `cryptography` and the https address; each phone turns them on or off in Settings → Display. The text is encrypted for the phone, the push service of its browser (Google, Mozilla, Apple) only carries it |
 | `DASH_PUSH_CONTACT` | `mailto:push@example.com` | contact given to the push service, as the protocol asks; Apple may want a real one |
 | `DASH_LIMIT_SCRIPT`, `DASH_RESUME_MESSAGE` | off | resume a terminal after a usage limit resets (script contract below) |

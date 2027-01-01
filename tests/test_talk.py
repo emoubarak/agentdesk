@@ -359,6 +359,56 @@ class Tools(unittest.TestCase):
             run.return_value = False
             self.assertFalse(json.loads(talk.run_tool("set_model", {"terminal": "w", "model": "opus"}, None))["ok"])
 
+    def test_set_model_confirmed_on_the_screen_of_a_new_session(self):
+        row = {"id": "t00000001", "name": "w", "agent": "claude", "state": ""}
+        screen = ["❯ /model opus\n  ⎿  Set model to Opus 5.6\n"]
+        def say(tid, text):
+            screen[0] += f"❯ {text}\n" + shown
+            return True
+        with mock.patch.object(talk.term, "sessions", return_value=[row]), mock.patch.object(talk.term, "find", return_value=row), \
+             mock.patch.object(talk.term, "asking", return_value=False), mock.patch.object(talk.term, "agent_running", return_value=True), \
+             mock.patch.object(talk.term, "say", side_effect=say), mock.patch.object(talk.term, "chat_read", return_value={"items": []}), \
+             mock.patch.object(talk.term, "_screen", side_effect=lambda *a: screen[0]), mock.patch.object(talk.time, "sleep"):
+            shown = "  ⎿  Set model to Sonnet 5.6 and saved as your default for new sessions\n"
+            r = json.loads(talk.run_tool("set_model", {"terminal": "w", "model": "sonnet"}, None))
+            self.assertEqual(r["applied"], {"model": "Sonnet 5.6"})
+            self.assertIn("par défaut", r["note"])
+            shown = ""
+            self.assertFalse(json.loads(talk.run_tool("set_model", {"terminal": "w", "model": "opus"}, None))["ok"], "an older answer does not count")
+
+    def test_default_model_does_not_block_the_remote_machine(self):
+        ctx = talk.Context(FakeWS())
+        with mock.patch.object(talk.term, "GHOSTS", {"desk": "Desk"}), mock.patch.object(talk.term, "REMOTE_LABEL", "Desk"), \
+             mock.patch.object(talk.term, "remote_ready", return_value=True), mock.patch.object(talk.term, "remote_kinds", return_value=["opencode"]), \
+             mock.patch.object(talk, "_resolve_folder", return_value=("/tmp", "")), mock.patch.object(talk, "_opencode_models", return_value=["x/y"]), \
+             mock.patch.object(talk.term, "repo_of", return_value="~"), mock.patch.object(talk.term, "create", return_value="t00000001") as create:
+            self.assertTrue(json.loads(talk._tool_open({"harness": "opencode", "host": "desk"}, ctx))["ok"])
+            self.assertFalse(json.loads(talk._tool_open({"harness": "opencode", "host": "desk", "model": "y"}, ctx))["ok"])
+            create.assert_called_once()
+
+    def test_memory_gives_recent_sessions_and_only_extracts_on_topic(self):
+        hits = ("1. sim 0.81 2026-03-02 ~/code/acme/widgets · Logo (msg, pc/aaaa1111 #3)\n   Just before: bonjour User: le logo en bleu, écris à bob@example.com\n\n"
+                "2. sim 0.74 2026-03-03 ~/code/acme/widgets · Secret (msg, pc/bbbb2222 #1)\n   User: hors sujet\n\n"
+                "3. sim 0.90 2026-03-04 ~/code/acme/widgets ·  (msg, pc/cccc3333 #1)\n   User: essai sans titre\n\n")
+        card = "Logo - ~/code/acme/widgets\n#0 U 2026-03-02T10:00  le logo en bleu\n#1 A   C'est fait.\nDeuxième ligne.\n#2 T   Bash:gitx1\n"
+        calls = []
+        def recall(*a):
+            calls.append(a)
+            return card if a[0] == "--session" else hits
+        with mock.patch.object(talk, "_recall_cmd", return_value="/bin/true"), mock.patch.object(talk, "_recall", side_effect=recall), \
+             mock.patch.object(talk, "_resolve_folder", return_value=("/x/widgets", "")):
+            r = json.loads(talk.run_tool("search_memory", {"query": "logo bleu"}, None))
+            self.assertEqual([x["title"] for x in r["results"]], ["Logo"])
+            self.assertNotIn("bob@", r["results"][0]["text"]); self.assertNotIn("bonjour", r["results"][0]["text"])
+            r = json.loads(talk.run_tool("search_memory", {"project": "widget"}, None))
+            self.assertEqual((r["results"][1]["last_request"], r["results"][1]["last_answer"]), ("le logo en bleu", "C'est fait. Deuxième ligne."))
+            self.assertEqual(json.loads(talk.run_tool("search_memory", {"query": "logo", "days": 1}, None))["count"], 0)
+            self.assertFalse(json.loads(talk.run_tool("search_memory", {}, None))["ok"])
+            self.assertTrue(any(t["name"] == "search_memory" for t in talk.Live().setup("x")["session"]["tools"]))
+        self.assertTrue(all("--no-update" in a for a in calls if a[0] != "--session"), "a refresh takes half a minute")
+        with mock.patch.object(talk, "_recall_cmd", return_value=None):
+            self.assertFalse(any(t["name"] == "search_memory" for t in talk.Live().setup("x")["session"]["tools"]))
+
     def test_start_agent_only_in_a_free_shell(self):
         row = {"id": "t00000001", "name": "w", "kind": "shell", "state": ""}
         ctx = talk.Context(FakeWS())
