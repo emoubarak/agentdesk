@@ -827,9 +827,9 @@ body.side-off main.tmall{padding:0}
 .cm.a .code{position:relative}.cm.a .code pre{margin:0}.cm.a .code{margin:0 0 12px}
 .ccopy{position:absolute;top:6px;right:6px;font:500 12px var(--font);color:var(--th-copy-fg);background:var(--th-copy-bg);box-shadow:0 0 0 1px var(--th-line);border:0;border-radius:6px;padding:3px 8px;min-height:0;opacity:0;transition:opacity .15s}
 .cm.a .code:hover .ccopy,.ccopy:focus-visible{opacity:1}@media(hover:none){.ccopy{opacity:1}}
-.cm.th{font-size:13px;line-height:1.55;color:var(--th-mut);padding-left:12px;border-left:2px solid var(--th-line2)}
-.cm.th p{margin:0 0 8px}.cm.th>:last-child{margin-bottom:0}
-.cm.th .thl{font-size:12px;font-weight:500;color:var(--th-faint);margin-bottom:4px}
+/* Progress written between two actions, or text still being written: no card. The card is the answer. */
+.cm.a.note,.cm.a.cdraft{background:none;border-radius:0;padding:2px 11px}
+.cm.a.note{font-size:13.5px;line-height:1.55;color:var(--th-mut)}
 .cm.a blockquote{margin:0 0 12px;padding:2px 0 2px 14px;border-left:2px solid var(--th-line2);border-radius:0;background:transparent;color:var(--th-fg2)}
 .cm.a blockquote>:last-child{margin-bottom:0}
 .acts{border-radius:var(--r-m);background:var(--th-tint);box-shadow:0 0 0 1px var(--th-line);font-size:12.5px;color:var(--th-fg2)}
@@ -3820,8 +3820,8 @@ function chatState(c){const s=TS.find(x=>x.id===c.id),st=c.el.querySelector(".cs
   c.ta.placeholder=ask?"Answer its question in the terminal first":isPhone()?"Message "+who:"Write to "+who+"…"+(who==="Claude"?" ( / for commands)":"");
   c.btn.disabled=ask;chatBtn(c);chatSidePaint(c);if(c.stick)c.list.scrollTop=c.list.scrollHeight;else if(!c.list.scrollTop&&c.top)c.list.scrollTop=c.top}
 const chatLive=c=>!c.el.hidden&&c.el.isConnected&&termTab();
-if(window.caches)caches.delete("chat-1").catch(()=>{});
-const CKEY="chat-2",ckUrl=id=>"/_chat/"+id;
+if(window.caches)for(const k of ["chat-1","chat-2"])caches.delete(k).catch(()=>{});
+const CKEY="chat-3",ckUrl=id=>"/_chat/"+id;
 const chatKept=c=>!window.caches?Promise.resolve():Promise.race([caches.open(CKEY).then(k=>k.match(ckUrl(c.id))).then(r=>r?.json()),new Promise(r=>setTimeout(r,1200))]).then(d=>d?.session&&loadMd().catch(()=>{}).then(()=>{if(c.next==null&&!c.session)chatAdd(c,d)})).catch(()=>{});
 function chatKeep(c){if(!window.caches||!c.session||c.next==null||!c.dirty)return;c.dirty=false;c.keptAt=Date.now();
   const b=J({session:c.session,next:c.next,items:c.items,prev:c.kprev??null});caches.open(CKEY).then(k=>k.put(ckUrl(c.id),new Response(b,{headers:{"Content-Type":"application/json"}}))).catch(()=>{})}
@@ -3851,7 +3851,7 @@ function actSum(g){const rows=[...g.querySelectorAll(".act:not(.thk)")],n={};if(
   const parts=Object.keys(ACTN).filter(k=>n[k]&&!(k==="other"&&Object.keys(n).length===1)).map(k=>`${n[k]} ${ACTN[k][n[k]>1?1:0]}`);
   const one=r=>`<b>${esc(r.querySelector(".acv").textContent)}</b> <span class="live">${esc(r.querySelector(".acg").textContent)}</span>`;
   g.querySelector(":scope>summary .at").innerHTML=(run?one(run):rows.length===1?one(rows[0])
-    :`<b>${rows.length} actions</b>${parts.length?", "+parts.join(", "):""}`)+(err&&!run?' · <span class="cerr">error</span>':"");
+    :`<b>${rows.length} actions</b>${parts.length?", "+parts.join(", "):""}`)+(!run&&g.querySelector(".act.thk")?'<span class="live">, thinking</span>':"")+(err&&!run?' · <span class="cerr">error</span>':"");
   g.querySelector(":scope>summary .spin").hidden=!run}
 function chatDraft(c,t){if((c.dtxt||"")===t)return;c.dtxt=t;let e=c.draftEl;
   if(!t){e?.remove();c.draftEl=null;return}
@@ -3883,7 +3883,7 @@ async function chatOlder(c){if(c.old==null||c.oldL||c.oldT>Date.now())return;c.o
       for(const [k,it] of c.orph)if(c.tools.get(k)){c.orph.delete(k);chatResult(c,it,c.tools.get(k))}
       c.msgs.querySelectorAll(".act .tst.run").forEach(x=>x.className="tst off");c.msgs.querySelectorAll(".acts").forEach(actSum)}
     finally{const box=c.msgs;c.msgs=live;c.group=group;c.items=items;c.dirty=dirty;c.oldR=false;
-      const a=box.lastElementChild,b=live.firstElementChild;
+      const a=box.lastElementChild,b=live.firstElementChild;if(b?.matches(".acts"))noteMark(a);
       if(a?.matches(".acts")&&b?.matches(".acts")){b.querySelector(".al").prepend(...a.querySelector(".al").children);a.remove();actSum(b)}
       wait.remove();live.prepend(...box.children)}
     chatCopies(c);chatSidePaint(c);c.old=d.prev??null;more=true;
@@ -4094,7 +4094,9 @@ function linkDocs(t,skip=[],reg=null,folders=[]){
   return s.replace(/\u0000(\d+)\u0000/g,(_,i)=>keep[+i]);
 }
 function mediaDrop(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a")&&!x.dataset.fin)x.querySelectorAll(":scope>.cmed,:scope>.cfolder").forEach(e=>e.remove())}
-function turnEnd(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a"))x.dataset.fin="1"}
+// A text followed by an action in the same turn was progress, not the answer.
+function noteMark(x){while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a")&&!x.dataset.fin)x.classList.add("note")}
+function turnEnd(box){let x=box.lastElementChild;while(x?.matches(".cmc"))x=x.previousElementSibling;if(x?.matches(".cm.a:not(.note)"))x.dataset.fin="1"}
 document.addEventListener("error",e=>{const ci=e.target?.closest?.(".cfile.cimg");// a picture that cannot be read goes back to a chip with its name
   if(ci){ci.classList.remove("cimg");ci.innerHTML=si(fIcon("image"))+`<span class="cfn">${esc(fBase(ci.title))}</span>`;return}
   const f=e.target?.closest?.(".cmed .mf, .bimgs a");if(!f)return;const b=f.parentElement;
@@ -4112,7 +4114,7 @@ function chatRender(c,items){
     const ctx=it.role==="tool"||it.fold?J(it.input||{})+" "+(it.text||""):(it.text||"");dirsAdd(c,ctx,c.oldR);docsRegAdd(c.docs,ctx);
     if(it.role==="turn"){turnEnd(c.msgs);continue}
     if(it.role==="result"){const r=c.tools.get(it.tool);if(!r)c.orph.set(it.tool,it);else{chatResult(c,it,r);touched.add(r.closest(".acts"))}continue}
-    if(it.role==="tool"||it.fold){mediaDrop(c.msgs);
+    if(it.role==="tool"||it.fold){mediaDrop(c.msgs);noteMark(c.msgs.lastElementChild);
       if(!c.group||c.group!==c.msgs.lastElementChild){c.group=document.createElement("details");c.group.className="acts";
         c.group.innerHTML=`<summary>${si("chev").replace('class="i"','class="i chv"')}<span class="at"></span><i class="spin" hidden></i></summary><div class="al"></div>`;c.msgs.append(c.group)}
       if(it.fold){const r=document.createElement("details");r.className="act thk";
@@ -4124,21 +4126,21 @@ function chatRender(c,items){
       c.group.querySelector(".al").append(r);c.tools.set(it.tool,r);touched.add(c.group);continue}
     let h="",raw="";
     if(it.role==="user"){c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());if(it.text==="[image]"&&c.msgs.lastElementChild?.querySelector(".ichip"))continue;h=chatCross(it.text)||`<div class="cm u"><div class="bub">${chatU(it.text,c.id,it.images)}</div></div>`}
-    else if(it.role==="assistant"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),fl=folderPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,[],c.docs,fl):raw;
-      h=`<div class="cm a">${chatMd(src,dirs,c.id).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}</div>`}
-    else if(it.role==="thinking")h=`<div class="cm th"><div class="thl">Thinking</div>${chatMd(it.text)}</div>`;
+    else if(it.role==="assistant"||it.role==="note"){raw=cleanSurface(cleanCmd(it.text));const dirs=mergeDirs(mediaDirs(raw),c.dirs),fl=folderPaths(raw),src=(window.marked&&window.DOMPurify)?linkDocs(raw,[],c.docs,fl):raw;
+      h=`<div class="cm a${it.note||it.role==="note"?" note":""}"${it.note===false?' data-fin="1"':""}>${chatMd(src,dirs,c.id).replace(/<pre>/g,'<div class="code"><button type="button" class="ccopy">Copy</button><pre>').replace(/<\/pre>/g,"</pre></div>")}</div>`}
     else if(it.role==="out")h=`<div class="cm o"><pre>${esc(it.text)}</pre></div>`;
     else if(it.role==="system"){if(it.text.startsWith("/"))c.msgs.querySelectorAll(".pend").forEach(x=>x.remove());
       h=`<div class="cm s"><span title="${esc(it.text)}">${esc(it.text)}</span></div>`;
       if(it.text==="Interrupted")c.msgs.querySelectorAll(".act .tst.run").forEach(x=>{x.className="tst off";touched.add(x.closest(".acts"))})}
     if(h){c.msgs.insertAdjacentHTML("beforeend",h);
-      if(it.role==="assistant"){const el=c.msgs.lastElementChild;el.dataset.md=raw;scrubMedia(el,mediaScan(raw))}}}
+      if(it.role==="assistant"||it.role==="note"){const el=c.msgs.lastElementChild;el.dataset.md=raw;scrubMedia(el,mediaScan(raw))}}}
   touched.forEach(g=>g&&actSum(g))}
 function chatCopies(c){
   c.msgs.querySelectorAll(":scope>.cmc").forEach(x=>x.remove());
   {let turn=[];const flush=()=>{if(!turn.length)return;const b=document.createElement("button");b.type="button";b.className="cmc";b.dataset.md=turn.map(x=>x.dataset.md).join("\n\n");
       b.setAttribute("aria-label","Copy this answer as Markdown");b.title="Copy everything the agent wrote in this turn, as Markdown";b.innerHTML=si("copy")+"<span>Copy</span>";turn[turn.length-1].after(b);turn=[]};
-    for(const x of [...c.msgs.children]){if(x.classList.contains("u"))flush();else if(x.classList.contains("a"))turn.push(x)}flush()}}
+    for(const x of [...c.msgs.children]){if(x.classList.contains("u"))flush();else if(x.classList.contains("a"))turn.push(x)}
+    if(!turn.at(-1)?.classList.contains("note"))flush()}}
 async function chatInt(c){try{const t=(await tpost("interrupt",{id:c.id})).returned;if(!t)return;
     const b=[...c.msgs.querySelectorAll(":scope>.cm.u")].pop();if(b&&!b.nextElementSibling?.matches(".cm.a,.acts")){b.remove();for(let i=c.items.length-1;i>=0;i--)if(c.items[i].role==="user"){c.items.splice(i,1);c.dirty=true;break}}
     c.ta.value=c.ta.value.trim()?t+"\n"+c.ta.value:t;c.ta.dispatchEvent(new Event("input"))}catch(err){toast(err.message)}}

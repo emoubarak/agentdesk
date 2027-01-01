@@ -844,7 +844,7 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   assert.ok(!p.d.querySelector("#tbar [data-tview]"), "terminal without Claude: no switch");
   p.d.querySelector('#tbar [data-tsel="t00000001"]').click(); await p.settle();
   p.w.__chat = { session: "s1", next: 120, items: [
-    { id: "1", role: "user", text: "Hi <b>you</b>" }, { id: "2", role: "assistant", text: "I am looking." }, { id: "2b", role: "thinking", text: "I compare both." },
+    { id: "1", role: "user", text: "Hi <b>you</b>" }, { id: "2", role: "assistant", text: "I am looking." }, { id: "2b", role: "thinking", text: "I compare both.", fold: true },
     { id: "3", role: "tool", tool: "tu1", name: "Bash", summary: "ls", input: { command: "ls" } },
     { id: "4", role: "result", tool: "tu1", text: "file", error: false }, { id: "5", role: "system", text: "/model opus" },
     { id: "6", role: "user", text: "Second question" }, { id: "7", role: "assistant", text: "First part." },
@@ -855,11 +855,13 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   assert.ok(p.calls.some(x => x.path === "/api/term/chat?id=t00000001"), "the conversation is read");
   assert.strictEqual(c.querySelector(".cm.u .bub").textContent, "Hi <b>you</b>", "its text is escaped, not interpreted");
   assert.strictEqual(c.querySelector(".cm.a p").textContent, "I am looking.");
-  assert.match(c.querySelector(".cm.th").textContent, /Thinking.*I compare both\./, "reasoning summary shown");
-  assert.strictEqual(c.querySelector(".act .acv").textContent, "Command", "action verb");
-  assert.strictEqual(c.querySelector(".act .acg").textContent, "ls");
+  assert.match(c.querySelector(".act.thk").textContent, /Thinking.*I compare both\./, "reasoning folded with the actions");
+  assert.deepStrictEqual([...c.querySelectorAll(".cm.a")].map(x => [x.textContent.trim(), x.classList.contains("note")]),
+    [["I am looking.", true], ["First part.", true], ["Final answer.", false]], "only the answer keeps the card");
+  assert.strictEqual(c.querySelector(".act:not(.thk) .acv").textContent, "Command", "action verb");
+  assert.strictEqual(c.querySelector(".act:not(.thk) .acg").textContent, "ls");
   assert.ok(!c.querySelector(".act .tst").classList.contains("run"), "result received: the action is no longer running");
-  assert.match(c.querySelector(".act .tb").textContent, /file/);
+  assert.match(c.querySelector(".act:not(.thk) .tb").textContent, /file/);
   assert.match(c.querySelector(".acts > summary").textContent, /Command ls/, "a single action: itself in the summary");
   assert.ok(!c.querySelector(".typing").hidden, "Claude is working: the three dots show");
   assert.ok(c.querySelector(".csend").classList.contains("stop"), "empty input while it works: the button stops Claude");
@@ -887,6 +889,24 @@ test("Claude terminal: switch to the Chat view, conversation read, message sent"
   p.d.querySelector('#tbar [data-tview="term"]').click(); await p.settle();
   assert.ok(c.hidden, "Chat view hidden");
   assert.ok(!p.d.querySelector(".termhost.chatmode"));
+  assert.deepStrictEqual(p.errors, []);
+});
+
+test("Chat: Claude's progress notes, its answer and its reasoning are told apart", async () => {
+  const p = page({ hash: "#terminals", term: [{ id: "t00000001", repo: "~/repos", kind: "claude-ask", created: 1792280000, state: "busy", t: 0, msg: "", unseen: false, chat: true }] });
+  await p.settle(); await p.settle();
+  const tool = n => [{ id: "t" + n, role: "tool", tool: "tu" + n, name: "Bash", summary: "ls", input: { command: "ls" } }, { id: "r" + n, role: "result", tool: "tu" + n, text: "ok", error: false }];
+  p.w.__chat = { session: "s1", next: 100, items: [{ id: "1", role: "user", text: "Fix it" }, { id: "2", role: "note", text: "Cause found, I fix it." }, ...tool(1),
+    { id: "3", role: "assistant", text: "I run the tests.", note: true }] };
+  p.d.querySelector('#tbar [data-tview="chat"]').click(); await p.settle(); await p.settle();
+  const c = p.d.querySelector(".tchat"), kinds = () => [...c.querySelectorAll(".cm.a")].map(x => x.classList.contains("note"));
+  assert.deepStrictEqual(kinds(), [true, true], "progress is a note at once, before the next action");
+  assert.ok(!/Thinking/.test(c.querySelector(".msgs").textContent), "a note is never labelled Thinking");
+  assert.ok(!c.querySelector(".cmc"), "no Copy button under a note while it works");
+  p.w.__chat = { session: "s1", next: 200, items: [...tool(2), { id: "4", role: "assistant", text: "Fixed.", note: false }, ...tool(3)] };
+  await new Promise(r => setTimeout(r, 1350)); await p.settle();
+  assert.deepStrictEqual(kinds(), [true, true, false], "the answer stays an answer, even if an action follows");
+  assert.strictEqual(c.querySelectorAll(".cmc").length, 1);
   assert.deepStrictEqual(p.errors, []);
 });
 

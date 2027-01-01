@@ -1074,7 +1074,20 @@ class Commands(unittest.TestCase):
         adv = {"type": "assistant", "uuid": "h", "message": {"content": [{"type": "server_tool_use", "id": "s1", "name": "advisor", "input": {}},
                {"type": "advisor_tool_result", "tool_use_id": "s1", "content": {"type": "advisor_redacted_result", "encrypted_content": "x"}}]}}
         self.assertEqual([i["role"] for i in term._items(adv, 0)], ["tool", "result"], "advisor: action and result")
-        self.assertEqual(term._items(th, 0), [{"id": "g.0", "role": "thinking", "text": "Je compare."}], "reasoning shown, empty encrypted block ignored")
+        self.assertEqual(term._items(th, 0), [{"id": "g.0", "role": "thinking", "text": "Je compare.", "fold": True}], "reasoning folded, empty encrypted block ignored")
+
+    def test_claude_notes_answer_and_reasoning(self):
+        def one(block, stop):
+            return term._items({"type": "assistant", "uuid": "g", "message": {"stop_reason": stop, "content": [block]}}, 0)[0]
+        say, think = (lambda t: {"type": "text", "text": t}), (lambda t: {"type": "thinking", "thinking": t, "signature": "x"})
+        self.assertIs(one(say("I look first."), "tool_use")["note"], True, "text before a tool: progress")
+        self.assertIs(one(say("It is fixed."), "end_turn")["note"], False, "text that ends the turn: the answer")
+        self.assertNotIn("note", one(say("Hm"), None), "not said by the transcript: the page decides from what follows")
+        self.assertEqual(one(think("The cause is found. I fix it now.\n\n"), "tool_use"),
+                         {"id": "g.0", "role": "note", "text": "The cause is found. I fix it now."}, "short note to the user, not reasoning")
+        for t, stop in (("x" * 700, "tool_use"), ("First.\n\nSecond.", "tool_use"), ("**Plan** then", "tool_use"), ("Short.", "end_turn")):
+            x = one(think(t), stop)
+            self.assertEqual((x["role"], x.get("fold")), ("thinking", True), t[:20])
 
     def test_list(self):
         init = {"model": "claude-opus-5-5", "skills": ["souvenir", "stripe:test-cards"],

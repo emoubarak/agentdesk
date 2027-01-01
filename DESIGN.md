@@ -52,6 +52,7 @@ A calm workbench: neutral chrome, dense but scannable rows, one place where colo
 - Buttons: 32 px (40–44 touch), radius 8, weight 500. Pickers: one theme-matched popover (`.pick`) replacing every native select; date/time keep native inputs.
 - Rows: flat list items inside one surface panel separated by hairlines (no nested cards, no colored left stripes). Status and owner are quiet text pickers with a state dot.
 - Chips: radius 6, neutral; filters toggle with text contrast + accent border, not colored backgrounds.
+- Chat turn hierarchy: the answer is the only text in a card; progress written between actions is smaller muted text without a card; reasoning is always a folded "Thinking" row among the actions. Never label a progress note as thinking.
 - Terminal chat view follows the open-canvas rule: no divider bars; the header and composer float over soft canvas fades (pointer-events none wrapper, auto on controls), header actions are ghost, ended/quiet states use an inline dot with short text, and the working indicator is inline and stops under `prefers-reduced-motion`. On narrow touch screens the chat header shows a single truncating terminal selector beside the view toggle and icon actions (before/after captures in `docs/chat-open-canvas/`).
 
 ## References Measured (2026-12-28)

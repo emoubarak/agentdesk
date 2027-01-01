@@ -785,8 +785,15 @@ def _out_fr(t):
     return t
 
 
+def _progress_note(t, stop):
+    """Claude's readable "thinking" before a tool is a short note to the user about what it found and does next; its real
+    reasoning arrives empty. Anything longer or structured is a reasoning summary."""
+    return stop == "tool_use" and len(t) <= 600 and "\n\n" not in t and not t.startswith("**")
+
+
 def _items(o, n):
-    """Displayable items of one transcript line."""
+    """Displayable items of one transcript line. Claude's texts carry note: True before a tool (progress), False when the
+    text ends the turn (the answer), nothing when the transcript does not say."""
     if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
         return []
     uid, typ = str(o.get("uuid") or n), o.get("type")
@@ -806,7 +813,7 @@ def _items(o, n):
         return [{"id": uid, "role": "system", "text": "Conversation summarized to free up space"}] if o.get("subtype") == "compact_boundary" else []
     if typ not in ("user", "assistant"):
         return []
-    c = (o.get("message") or {}).get("content")
+    c, stop = (o.get("message") or {}).get("content"), (o.get("message") or {}).get("stop_reason")
     blocks = [{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []
     out = []
     for j, b in enumerate(blocks):
@@ -816,9 +823,12 @@ def _items(o, n):
         if bt == "text" and str(b.get("text", "")).strip():
             role, t = _user_text(str(b["text"])) if typ == "user" else ("assistant", str(b["text"]).strip())
             if t:
-                out.append({"id": bid, "role": role, "text": _cut(t, 60000)})
+                x = {"id": bid, "role": role, "text": _cut(t, 60000)}
+                out.append({**x, "note": stop == "tool_use"} if typ == "assistant" and stop else x)
         elif bt == "thinking" and typ == "assistant" and str(b.get("thinking", "")).strip():
-            out.append({"id": bid, "role": "thinking", "text": _cut(str(b["thinking"]).strip(), 20000)})
+            t = str(b["thinking"]).strip()
+            out.append({"id": bid, "role": "note", "text": t} if _progress_note(t, stop)
+                       else {"id": bid, "role": "thinking", "text": _cut(t, 20000), "fold": True})
         elif bt == "image":
             out.append({"id": bid, "role": "user", "text": "[image]"})
         elif bt == "tool_use":
