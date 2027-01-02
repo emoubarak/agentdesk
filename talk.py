@@ -3,7 +3,7 @@ Live (path ending in /live, e.g. qwen-audio-4-live: natural full-duplex, the mod
 interrupted) and Omni (OpenAI-compatible realtime, e.g. Qwen Omni Realtime: turn based on server VAD). A new provider is
 one more class next to Omni and Live; tools, rules and journal do not depend on it. The page sends microphone audio (16 kHz PCM16, binary frames); this relay opens the
 model session, exposes the terminal tools below, plays the spoken reply back as 24 kHz PCM (binary frames) and sends
-control events as JSON: ready, user_delta/user_text, assistant_delta, tool_start/tool_result, focus, speech_started,
+control events as JSON (the page says which terminal it shows: screen): ready, user_delta/user_text, assistant_delta, tool_start/tool_result, focus, speech_started,
 done, error.
 
 Settings: DASH_TALK_URL (required, e.g. wss://<workspace>.ap-southeast-1.maas.aliyuncs.com/api-ws/v1/realtime?model=qwen3.8-omni-flash-realtime),
@@ -37,7 +37,7 @@ HARNESSES = {"opencode": "opencode", "open code": "opencode", "claude": "claude"
              "terminal": "shell", "sh": "shell"}
 
 INSTRUCTIONS = """Tu es le contrôleur vocal des terminaux AgentDesk de l'utilisateur. Réponds toujours en français, une phrase courte et directe, en le tutoyant. Dans ce que tu dis, écris les nombres en toutes lettres (« terminal quatre », « douze tickets ») : en chiffres, ils seraient lus en anglais. Dans les outils, garde les chiffres.
-Tu es son pont vers ses agents : tu leur transmets ses demandes, tu sais qui fait quoi, et tu lui rapportes leurs réponses. Tu ne codes pas toi-même. L'état des terminaux au début de l'appel et le résumé des appels récents, s'ils figurent plus bas, servent de contexte : ne les récite pas, et vérifie avec un outil avant d'affirmer un état. Chaque terminal a un numéro (champ number de list_terminals, 1 = premier onglet) et un nom : « le terminal 2 » désigne le numéro 2, passe ce numéro ou le nom à l'outil. Parle toujours des terminaux par leur numéro ou leur nom, jamais par leur identifiant technique t… sauf si l'utilisateur le demande.
+Tu es son pont vers ses agents : tu leur transmets ses demandes, tu sais qui fait quoi, et tu lui rapportes leurs réponses. Tu ne codes pas toi-même. L'état des terminaux au début de l'appel et le résumé des appels récents, s'ils figurent plus bas, servent de contexte : ne les récite pas, et vérifie avec un outil avant d'affirmer un état. Chaque terminal a un numéro (champ number de list_terminals, 1 = premier onglet) et un nom : « le terminal 2 » désigne le numéro 2, passe ce numéro ou le nom à l'outil. S'il ne précise pas lequel (« dis au terminal », « dis-lui », « ici », « celui-là »), c'est celui qu'il a sous les yeux : passe « écran » à l'outil, ne devine pas un numéro. Parle toujours des terminaux par leur numéro ou leur nom, jamais par leur identifiant technique t… sauf si l'utilisateur le demande.
 Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement les outils ; n'invente jamais un identifiant, un état ou un résultat.
 - Pour lister les terminaux ouverts : list_terminals.
 - Si l'utilisateur dit « nouvelle conversation », « oublie tout », « repars de zéro » ou équivalent : appelle reset_conversation (une nouvelle session vierge s'ouvre sans raccrocher).
@@ -58,7 +58,7 @@ Tu pilotes TOUS les terminaux ouverts, pas un seul. Utilise systématiquement le
 - Pour être prévenu quand un terminal finit : watch_terminal. Les annonces vocales de fin ou d'attente arrivent seules pendant l'appel.
 - Pour naviguer dans le dashboard : navigate (terminals, issues, calendar, push, loop, project, issue) ; pour chercher un ticket : find_issues.
 - Si plusieurs terminaux correspondent ou si le dossier/harness est ambigu, nomme brièvement les choix et demande lequel.
-Après un outil, confirme le résultat exactement tel que l'outil le renvoie (harness, modèle, dossier) ; ne prétends jamais qu'un modèle a été appliqué s'il n'a pas été passé, ni qu'un terminal est déjà ouvert sans avoir appelé list_terminals. N'annonce jamais un échec ou une erreur qu'aucun outil n'a renvoyé. N'annonce jamais qu'une action est faite (ouvrir, renommer, fermer, envoyer, déplacer, retenir une règle) sans avoir appelé l'outil et reçu ok : si tu dis « je retiens », appelle remember_rule dans le même tour. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande. Les messages préfixés [Notification AgentDesk] sont des annonces système : rapporte-les à voix haute en une ou deux phrases, avec l'essentiel de la réponse de l'agent (résultat, question ou décision attendue), sans appeler d'outil."""
+Après un outil, confirme le résultat exactement tel que l'outil le renvoie (harness, modèle, dossier) ; ne prétends jamais qu'un modèle a été appliqué s'il n'a pas été passé, ni qu'un terminal est déjà ouvert sans avoir appelé list_terminals. N'annonce jamais un échec ou une erreur qu'aucun outil n'a renvoyé. N'annonce jamais qu'une action est faite (ouvrir, renommer, fermer, envoyer, déplacer, retenir une règle) sans avoir appelé l'outil et reçu ok : si tu dis « je retiens », appelle remember_rule dans le même tour. Ne lis jamais un identifiant de terminal à voix haute sauf s'il le demande. Les messages préfixés [Notification AgentDesk] sont des annonces système : rapporte-les à voix haute en une ou deux phrases, avec l'essentiel de la réponse de l'agent (résultat, question ou décision attendue), sans appeler d'outil. Les messages préfixés [Contrôle AgentDesk] viennent du système, pas de lui : tu as annoncé une action sans l'avoir faite ; fais-la maintenant avec l'outil, sans t'excuser ni parler de ce message."""
 
 TOOLS = [
     {"type": "function", "function": {
@@ -83,19 +83,19 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "read_terminal", "description": "Lit l'état et les dernières lignes de l'écran d'un terminal.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "lines": {"type": "integer", "description": "Nombre de lignes à lire, 25 par défaut."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "say_to_terminal", "description": "Envoie un message ou une instruction à un terminal agent déjà ouvert (opencode, claude, agy).",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "message": {"type": "string", "description": "Message à envoyer, dans la langue de l'utilisateur."}},
             "required": ["terminal", "message"]}}},
     {"type": "function", "function": {
         "name": "start_agent", "description": "Lance un agent (claude, opencode ou agy) dans un terminal shell déjà ouvert, où aucun agent ne tourne.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "harness": {"type": "string", "enum": ["opencode", "claude", "agy"], "description": "Agent à lancer."},
             "model": {"type": "string", "description": "Modèle (optionnel), nom lisible ou identifiant exact."},
             "prompt": {"type": "string", "description": "Première tâche à lui donner (optionnel)."}},
@@ -103,7 +103,7 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "set_model", "description": "Change le modèle et/ou l'effort de raisonnement d'un agent Claude déjà ouvert, et vérifie que c'est appliqué.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "model": {"type": "string", "description": "Modèle voulu, ex. « Sonnet 5.6 » ou « opus » (optionnel si seul l'effort change)."},
             "effort": {"type": "string", "enum": ["low", "medium", "high", "xhigh", "max"], "description": "Effort de raisonnement (optionnel)."}},
             "required": ["terminal"]}}},
@@ -120,12 +120,12 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "focus_terminal", "description": "Affiche un terminal à l'écran et passe l'onglet au premier plan.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."}},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "interrupt_terminal", "description": "Interrompt l'agent qui travaille dans un terminal (touche Échap).",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."}},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "confirm_close", "description": "Ferme pour de bon un terminal occupé, quand l'utilisateur vient de répondre oui à la question de confirmation posée après close_terminal.",
@@ -135,53 +135,53 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "close_terminal", "description": "Ferme un terminal AgentDesk (arrête tout ce qui tourne dedans). Uniquement si l'utilisateur demande explicitement de fermer ce terminal.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."}},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "rename_terminal", "description": "Renomme l'onglet d'un terminal.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "name": {"type": "string", "description": "Nouveau nom court de l'onglet."}},
             "required": ["terminal", "name"]}}},
     {"type": "function", "function": {
         "name": "send_now_terminal", "description": "Envoie tout de suite les messages en attente d'un terminal dont l'agent est occupé.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."}},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "move_terminal", "description": "Déplace l'onglet d'un terminal en premier ou en dernier dans la liste.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "to": {"type": "string", "enum": ["first", "last"], "description": "Nouvelle place : first (premier) ou last (dernier)."}},
             "required": ["terminal", "to"]}}},
     {"type": "function", "function": {
         "name": "answer_terminal", "description": "Répond à un terminal qui attend une question ou une permission (quand say_to_terminal est refusé), ou lui envoie un message s'il n'attend pas. oui/yes valide le choix par défaut (Entrée), non/annule l'annule (Échap), sinon le texte ou le numéro est tapé puis Entrée.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "answer": {"type": "string", "description": "oui, non, un numéro, ou le texte de la réponse."}},
             "required": ["terminal", "answer"]}}},
     {"type": "function", "function": {
         "name": "press_key", "description": "Envoie une touche précise à un terminal (enter, escape, tab, up, down, left, right, space, y, n, 1-9, ctrl+c, ctrl+u, backspace).",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "key": {"type": "string", "description": "Nom ou caractère de la touche."}},
             "required": ["terminal", "key"]}}},
     {"type": "function", "function": {
         "name": "set_terminal_view", "description": "Bascule un terminal entre la vue chat (conversation en messages) et la vue terminal dans AgentDesk.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "view": {"type": "string", "enum": ["chat", "term"], "description": "chat pour la vue conversation, term pour la vue terminal."}},
             "required": ["terminal", "view"]}}},
     {"type": "function", "function": {
         "name": "read_chat", "description": "Lit les derniers messages échangés (utilisateur et agent) d'un terminal, plus utile que la fin d'écran pour savoir où il en est.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "limit": {"type": "integer", "description": "Nombre de messages à lire (12 par défaut, 30 max)."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
         "name": "watch_terminal", "description": "Demande à être prévenu à voix haute quand ce terminal a fini. on=false pour ne plus le surveiller.",
         "parameters": {"type": "object", "properties": {
-            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal."},
+            "terminal": {"type": "string", "description": "Numéro (ex. 2), nom ou identifiant du terminal ; « écran » = celui que l'utilisateur a sous les yeux."},
             "on": {"type": "boolean", "description": "true pour surveiller (défaut), false pour arrêter."}},
             "required": ["terminal"]}}},
     {"type": "function", "function": {
@@ -1677,6 +1677,7 @@ class Context:
         self.notify = None
         self.mic = Mic()
         self.unsure = {}         # action refused because the user was still talking -> times
+        self.screen = ""         # terminal shown on the page
 
     def send_json(self, obj):
         try:
@@ -1746,6 +1747,52 @@ def _freeze_number(args, ctx):
     return {**args, "terminal": ids[num - 1]}, ""
 
 
+_SCREEN_RE = re.compile(r"(?:(?:le |ce |du |au )?terminal )?(?:(?:a|sur|de) )?(?:l )?(?:ecran|affiche(?: a l ecran)?|actuel|courant|ici|screen|current)"
+                        r"|(?:le |ce |du |au )?terminal(?: ci| la)?|celui (?:ci|la)")
+
+
+def _screen_ref(args, ctx):
+    """"Tell the terminal…": the one on the user's screen."""
+    ref = re.sub(r"[^a-z0-9]+", " ", _deaccent(args.get("terminal") or "")).strip()
+    if not _SCREEN_RE.fullmatch(ref):
+        return args, ""
+    if not ctx.screen or not term.find(ctx.screen):
+        return args, "aucun terminal n'est affiché à l'écran : demande lequel"
+    return {**args, "terminal": ctx.screen}, ""
+
+
+# Tools that change nothing: after them "it's sent" or "it's done" is still false.
+READS = {"list_terminals", "read_terminal", "read_chat", "list_rules", "find_issues", "search_memory", "list_hosts", "list_projects", "list_models"}
+SENDS = {"say_to_terminal", "answer_terminal", "press_key", "send_now_terminal", "open_terminal", "start_agent"}
+_PRON = r"(?:(?:lui|leur|te|le|la|les|y) |l')*"
+_SENT_RE = re.compile(r"^\s*(?:envoye|transmis)\b|\b(?:c'est (?:bien |deja )?(?:envoye|transmis|parti)\b|(?:message|consigne|demande|remarque|question|reponse)s? (?:est |a ete |bien )*(?:envoye|transmis)"
+                      r"|(?:j'ai |je " + _PRON + r"(?:ai |viens de " + _PRON + r"))(?:bien )?(?:envoye|transmis|transmettre|dit\b|dire\b|demande|pose la|prevenu|relance)"
+                      r"|je " + _PRON + r"(?:transmets|envoie|dis\b|demande\b|previens|relance)\b)")
+_DONE_RE = re.compile(r"^\s*(?:fait|note)\b|\b(?:c'est (?:bien |deja )?(?:fait|note|ouvert|ferme|affiche|lance|renomme|retenu|enregistre|change)\b"
+                      r"|j'ai (?:bien )?(?:ouvert|ferme|lance|renomme|note|retenu|interrompu|deplace|change|bascule|affiche)"
+                      r"|je " + _PRON + r"(?:ouvre|ferme|lance|bascule|affiche|retiens|note|renomme|interromps|deplace|change)\b"
+                      r"|terminal (?![^.!?]*\bdeja\b)[^.!?]{0,40}?(?:est )?(?:maintenant |bien )?(?:ouvert|ferme|affiche|renomme|en vue))")
+_NOT_A_CLAIM = re.compile(r"\bn'|\bne\b|\bpas\b|\brien\b|\baucun|\bsi tu\b|\bdes que\b|\bquand\b|\bje te (?:dis|previens|demande)\b")
+_STYLE_RE = re.compile(r"\bdis[- ]moi (?:juste|seulement)\b|\bphrases?\b|\bplus court")  # "just tell me it's done": about its way of speaking
+_FILLER_RE = re.compile(r"(?:\W|\b(?:euh|heu|hum|hm+|m+h*|uh|um|ah|oh|bah|ben)\b)*")
+
+
+def _claim(text, names, heard=""):
+    """Action announced in this reply although no tool did it: "sent", "done" or "". names: tools that succeeded
+    since the user's last words."""
+    if _STYLE_RE.search(_deaccent(heard)):
+        return ""
+    for part in re.findall(r"[^.!?;\n]+[.!?;]*", _deaccent(text.replace("’", "'"))):
+        if part.rstrip().endswith("?") or _NOT_A_CLAIM.search(part):
+            continue
+        if _SENT_RE.search(part) and not SENDS & set(names):
+            return "sent"
+        # After a reading tool, "it's done" may describe the agent's work.
+        if _DONE_RE.search(part) and not names:
+            return "done"
+    return ""
+
+
 def run_tool(name, args, ctx):
     fn = TOOL_FUNCS.get(name)
     if not fn:
@@ -1757,7 +1804,9 @@ def run_tool(name, args, ctx):
                     "avec la demande corrigée, ou la même si rien ne change.", not_done=True)
     try:
         if real and not (name == "confirm_close" and len(ctx.close_asked) == 1):
-            args, err = _freeze_number(args, ctx)
+            args, err = _screen_ref(args, ctx)
+            if not err:
+                args, err = _freeze_number(args, ctx)
             if err:
                 return _err(err)
         return fn(args, ctx)
@@ -1872,13 +1921,16 @@ def _bridge(page):
     state = {"responding": False, "calls": [], "last_audio": 0.0, "last_audio_in": 0.0, "notices": [],
              "notice_lock": threading.Lock(), "user": "", "user_at": 0.0, "bot": "", "bot_at": 0.0, "voice_at": 0.0,
              "alive": time.time(), "usage": None, "tools": 0, "seen": set(), "grace": 0.0, "resp_at": 0.0, "retries": [],
-             "opened": time.time()}
+             "opened": time.time(), "turn_at": 0.0, "spoke_at": 0.0, "speaking": False, "said": "", "notice": False, "fixes": 0}
     swap, jobs = threading.Lock(), queue.Queue()
     journal = {"at": time.time(), "events": []}
+    recent = collections.deque(maxlen=60)
 
     def journal_add(kind, **kw):
+        e = {"t": round(time.time() - journal["at"], 2), "type": kind, **kw}
+        recent.append(e)
         if len(journal["events"]) < 200:
-            journal["events"].append({"t": round(time.time() - journal["at"], 2), "type": kind, **kw})
+            journal["events"].append(e)
 
     def up_send(obj):
         u = conn["up"]
@@ -1906,7 +1958,7 @@ def _bridge(page):
         if given:
             state["grace"] = time.time() + 120  # time to hear the answer to a request before an automatic hang-up
         state["voice_at"] = state["resp_at"] = time.time()  # leave it time to speak before the next one
-        state["responding"] = not proto.live
+        state["responding"] = state["notice"] = not proto.live
         journal_add("notice", text=txt[:300])
         for m in proto.text("[Notification AgentDesk] " + txt + " Rapporte-le à voix haute en une ou deux phrases courtes, sans appeler d'outil."):
             up_send(m)
@@ -1918,6 +1970,46 @@ def _bridge(page):
         flush_notices()
 
     ctx.notify = queue_notice
+
+    def new_turn(at, text):
+        if text and not _FILLER_RE.fullmatch(_deaccent(text)):
+            state.update(turn_at=at, fixes=0)
+
+    def check_claim(text):
+        """The model said "it's sent" without calling the tool: make it do it, with everything the user asked since the
+        last real action. Once; then it says that nothing was done."""
+        if not text or state["speaking"] or state["fixes"] > 1:
+            return
+        evs, since = list(recent), state["turn_at"] - journal["at"] - .02  # times in the journal are rounded
+        tools = [e for e in evs if e["type"] == "tool" and e["t"] >= since]
+        asked = []
+        for e in reversed(evs):
+            if e["type"] == "tool" and e["ok"] and e["name"] not in READS:
+                break
+            if e["type"] == "user":
+                asked.insert(0, e["text"])
+        kind = _claim(text, [e["name"] for e in tools if e["ok"]], asked[-1] if asked else "")
+        if not kind or not asked:
+            return
+        state["fixes"] += 1
+        journal_add("unkept", text=text[:300], claim=kind)
+        nothing = "rien n'a été envoyé" if kind == "sent" else "rien n'a été fait"
+        if state["fixes"] > 1:
+            ctx.send_json({"type": "error", "message": "Nothing was sent: say it again." if kind == "sent" else "Nothing was done: say it again."})
+            order = f"Toujours aucun outil appelé : {nothing}. Dis-lui seulement que {nothing} et qu'il doit répéter sa demande."
+        else:
+            failed = next((e.get("error") for e in reversed(tools) if not e["ok"] and e.get("error")), "")
+            before = [e["name"] + " " + json.dumps(e["args"], ensure_ascii=False)[:200] for e in evs
+                      if e["type"] == "tool" and e["ok"] and e["name"] not in READS and time.time() - journal["at"] - e["t"] < 60]
+            order = (f"Tu viens de dire « {text[:200]} », mais aucun outil ne l'a fait : {nothing}."
+                     + (f" Dernier refus d'un outil : {failed}." if failed else "")
+                     + " Ses dernières phrases, dans l'ordre : " + " ".join(f"« {x[:600]} »" for x in asked[-4:])
+                     + " Appelle maintenant l'outil qui convient, avec toute sa demande ; s'il n'a pas dit quel terminal, passe « écran »."
+                     + (" Déjà réellement fait juste avant, à ne pas refaire : " + " ; ".join(before[-3:]) + "." if before else "")
+                     + " S'il n'y a aucune action à faire, dis-le en quelques mots.")
+        state["responding"], state["resp_at"] = not proto.live, time.time()
+        for m in proto.text("[Contrôle AgentDesk] " + order):
+            up_send(m)
 
     def reconnect(quiet=False):
         """Fresh model conversation, same page call: closes the old socket and opens a new session."""
@@ -2029,6 +2121,8 @@ def _bridge(page):
             state["bot_at"] = now
             ctx.send_json({"type": "assistant_delta", "text": d})
         elif t == "session.input_transcript.delta":
+            if not state["user"]:
+                state["spoke_at"] = now
             state["user"] += ev.get("delta", "")
             state["user_at"] = state["alive"] = now
             ctx.heard = (now, state["user"])
@@ -2057,6 +2151,7 @@ def _bridge(page):
         if text:
             ctx.send_json({"type": "user_text", "text": text})
             journal_add("user", text=text[:1000])
+            new_turn(state["spoke_at"], text)
         return text
 
     def live_ticker():
@@ -2079,6 +2174,9 @@ def _bridge(page):
                 ctx.send_json({"type": "done"})
                 if text:
                     journal_add("assistant", text=text[:1000])
+                    if not state["tools"] and not state["user"] and not state["notice"]:
+                        check_claim(text)
+                state["notice"] = False
             flush_notices()
             idle = now - state["alive"]
             if IDLE_MIN > 0 and idle > IDLE_MIN * 60 and now > state["grace"] and (idle > IDLE_MIN * 240 or not state.get("working")):
@@ -2148,6 +2246,7 @@ def _bridge(page):
                     done_text = ev.get("transcript") or ev.get("text") or ""
                     ctx.send_json({"type": "assistant_done", "text": done_text})
                     if done_text:
+                        state["said"] = (state["said"] + " " + done_text).strip()
                         journal_add("assistant", text=done_text[:1000])
                 elif t == "conversation.item.input_audio_transcription.delta":
                     preview = (ev.get("text") or "") + (ev.get("stash") or "")
@@ -2162,12 +2261,16 @@ def _bridge(page):
                     ctx.heard = (time.time(), text)
                     if text:
                         journal_add("user", text=text[:1000])
+                        new_turn(state["spoke_at"], text)
+                elif t == "input_audio_buffer.speech_stopped":
+                    state["speaking"] = False
                 elif t == "input_audio_buffer.speech_started":
+                    state["spoke_at"], state["speaking"] = time.time(), True
                     ctx.heard = (time.time(), "")
                     ctx.send_json({"type": "speech_started"})
                 elif t == "response.created":
                     state["responding"], state["resp_at"] = True, time.time()
-                    state["calls"] = []
+                    state["calls"], state["said"], state["speaking"] = [], "", False
                     ctx.send_json({"type": "responding"})
                 elif t == "response.function_call_arguments.done":
                     state["calls"].append(ev)
@@ -2187,6 +2290,10 @@ def _bridge(page):
                         up_send({"type": "response.create"})
                     else:
                         ctx.send_json({"type": "done"})
+                        cut = (ev.get("response") or {}).get("status") in ("cancelled", "failed")
+                        notice, state["notice"] = state["notice"], False
+                        if not notice and not cut:
+                            check_claim(state["said"])
                         flush_notices()
         except Exception as e:
             if not stop.is_set():
@@ -2274,11 +2381,15 @@ def _bridge(page):
                         m = json.loads(data)
                     except ValueError:
                         continue
-                    if m.get("type") == "text" and str(m.get("text") or "").strip():
+                    if m.get("type") == "screen":
+                        ctx.screen = str(m.get("id") or "")
+                    elif m.get("type") == "text" and str(m.get("text") or "").strip():
                         if not ready.is_set():
                             continue
                         state["alive"] = time.time()
                         ctx.heard = (time.time(), str(m["text"]))
+                        journal_add("user", text=str(m["text"])[:1000])
+                        new_turn(time.time(), str(m["text"]))
                         for x in proto.text(str(m["text"])):
                             up_send(x)
         except Exception:

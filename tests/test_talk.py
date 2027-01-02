@@ -225,6 +225,96 @@ class Relay(unittest.TestCase):
             talk.run_tool("close_terminal", {"terminal": "2"}, ctx)
             self.assertEqual([r["name"] for r in rows], ["n1", "n5"])
 
+    OMNI = "wss://example.test/rt?model=x"
+
+    @staticmethod
+    def heard(text):
+        return [{"type": "input_audio_buffer.speech_started"}, {"type": "input_audio_buffer.speech_stopped"},
+                {"type": "conversation.item.input_audio_transcription.completed", "transcript": text}]
+
+    @staticmethod
+    def said(text, status="completed"):
+        return [{"type": "response.created"}, {"type": "response.audio_transcript.done", "transcript": text},
+                {"type": "response.done", "response": {"status": status}}]
+
+    @staticmethod
+    def called(name, **args):
+        return [{"type": "response.created"}, {"type": "response.function_call_arguments.done", "name": name, "arguments": json.dumps(args), "call_id": "c1"},
+                {"type": "response.done"}]
+
+    def checks(self, up):
+        return [x["item"]["content"][0]["text"] for x in msgs(up) if (x.get("item") or {}).get("type") == "message"
+                and x["item"]["content"][0]["text"].startswith("[Contrôle AgentDesk]")]
+
+    def test_message_announced_but_not_sent_is_really_sent(self):
+        row = {"id": "t00000001", "name": "browsie", "repo": "acme/browsie", "agent": "claude", "kind": "claude", "state": "done", "t": 1}
+        sent = []
+        def say(tid, m, *_):
+            sent.append((tid, m))
+            up.on["response.create"] = self.said("C'est envoyé.")
+            return True
+        with mock.patch.object(talk.term, "agent_running", return_value=True), mock.patch.object(talk.term, "asking", return_value=False), \
+             mock.patch.object(talk.term, "say", side_effect=say), mock.patch.object(talk, "_still_talking", return_value=False):
+            page, up, t, _ = self.live({"session.update": [{"type": "session.updated"}]}, [row], url=self.OMNI)
+            page.q.put((1, b'{"type":"screen","id":"t00000001"}'))
+            time.sleep(.1)
+            up.on["response.create"] = self.called("say_to_terminal", terminal="écran", message="Le hero est mal disposé, l'animation est coupée.")
+            for e in (*self.heard("dis au terminal que j'aime pas la disposition du hero"), *self.heard("et l'animation elle est coupée"), *self.said("C'est envoyé au terminal deux.")):
+                up.q.put((1, json.dumps(e).encode()))
+            self.assertTrue(wait_for(lambda: sent))
+            time.sleep(.3)
+            self.finish(t, page)
+        self.assertEqual(sent, [("t00000001", "Le hero est mal disposé, l'animation est coupée.")], "sent once, to the terminal on screen")
+        got = self.checks(up)
+        self.assertEqual(len(got), 1)
+        self.assertIn("la disposition du hero", got[0], "the first half of the request is not lost")
+        self.assertIn("elle est coupée", got[0])
+
+    def test_unkept_promise_ends_with_the_truth(self):
+        page, up, t, _ = self.live({"session.update": [{"type": "session.updated"}], "response.create": self.said("C'est envoyé.")}, url=self.OMNI)
+        for e in (*self.heard("dis-lui de continuer"), *self.said("C'est envoyé.")):
+            up.q.put((1, json.dumps(e).encode()))
+        self.assertTrue(wait_for(lambda: any(m["type"] == "error" for m in msgs(page))))
+        time.sleep(.3)
+        self.finish(t, page)
+        self.assertEqual(len(self.checks(up)), 2, "no endless loop")
+        self.assertIn("Nothing was sent", next(m["message"] for m in msgs(page) if m["type"] == "error"))
+
+    def test_kept_promise_and_cut_sentence_are_left_alone(self):
+        row = {"id": "t00000001", "name": "a", "repo": "x/a", "agent": "claude", "kind": "claude", "state": "busy", "t": 1}
+        page, up, t, _ = self.live({"session.update": [{"type": "session.updated"}]}, [row], url=self.OMNI)
+        up.on["response.create"] = self.said("C'est affiché.")
+        for e in (*self.heard("affiche le terminal un"), *self.called("focus_terminal", terminal="1")):
+            up.q.put((1, json.dumps(e).encode()))
+        self.assertTrue(wait_for(lambda: any(m["type"] == "assistant_done" for m in msgs(page))))
+        for e in (*self.heard("euh"), *self.said("C'est fait."), *self.heard("et dis-lui"), *self.said("C'est envoyé.", "cancelled")):
+            up.q.put((1, json.dumps(e).encode()))
+        time.sleep(.4)
+        self.finish(t, page)
+        self.assertEqual(self.checks(up), [])
+
+    def test_claims(self):
+        for text, names, heard, want in (
+                ("C’est envoyé au terminal deux.", [], "", "sent"), ("C'est envoyé.", ["read_terminal"], "", "sent"),
+                ("C'est envoyé.", ["set_terminal_view"], "", "sent"), ("C'est envoyé.", ["say_to_terminal"], "", ""),
+                ("Je transmets ta remarque au terminal deux.", [], "", "sent"), ("Je lui ai dit de continuer.", [], "", "sent"),
+                ("Je l'envoie au terminal deux ?", [], "", ""), ("Le message n'a pas été envoyé.", [], "", ""),
+                ("C'est noté, je n'envoie rien pour l'instant.", ["read_terminal"], "", ""), ("C'est fait.", [], "", "done"),
+                ("C'est fait.", [], "Dis-moi juste c'est fait.", ""), ("Je ferme le terminal trois.", [], "", "done"),
+                ("Le terminal est déjà ouvert avec ce modèle.", [], "", ""), ("Le terminal deux a terminé, le site est en ligne.", ["read_terminal"], "", ""),
+                ("Je te préviens dès qu'un agent a fini.", [], "", "")):
+            self.assertEqual(talk._claim(text, names, heard), want, text)
+
+    def test_terminal_on_screen(self):
+        ctx = talk.Context(FakeWS())
+        with mock.patch.object(talk.term, "find", side_effect=lambda x: {"id": x} if x == "t00000001" else None):
+            self.assertIn("aucun terminal", talk._screen_ref({"terminal": "écran"}, ctx)[1])
+            ctx.screen = "t00000001"
+            for ref in ("écran", "l'écran", "le terminal affiché", "ce terminal", "terminal", "celui-là", "ici", "terminal actuel"):
+                self.assertEqual(talk._screen_ref({"terminal": ref}, ctx), ({"terminal": "t00000001"}, ""), ref)
+            for ref in ("2", "terminal 2", "browsie", "t00000002", ""):
+                self.assertEqual(talk._screen_ref({"terminal": ref}, ctx), ({"terminal": ref}, ""), ref)
+
     def test_live_refused_settings_end_the_call(self):
         page, up = FakeWS(), FakeUp([(1, b'{"type":"session.created"}')], {"session.update": [{"type": "error", "error": {"message": "bad voice"}}]})
         with mock.patch.object(talk, "connect", return_value=up), mock.patch.object(talk, "URL", self.LIVE), mock.patch.object(talk.term, "sessions", return_value=[]):

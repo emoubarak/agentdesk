@@ -2280,3 +2280,12 @@ test("Sidebar usage: hidden from Settings, shown again when checked", async () =
   assert.strictEqual(cu().hidden, false, "usage block shown again");
   assert.equal(cu().querySelectorAll(".cu").length, 5);
 });
+
+test("Talk tells the server which terminal is on screen, once per change", async () => {
+  const ses = ["t00000001", "t00000002"].map((id, n) => ({ id, repo: "demo-user/widgets", kind: "claude", host: "", created: n, state: "", t: 0, msg: "", unseen: false }));
+  const p = page({ hash: "#terminals", term: ses });
+  await p.settle(); await p.settle();
+  const sent = JSON.parse(p.w.eval(`(()=>{const out=[];TALK.ws={readyState:1,send:x=>out.push(JSON.parse(x))};
+    termOK=true;cur="@term";termSel[""]="t00000002";talkScreen();talkScreen();termSel[""]="t00000001";talkScreen();cur="@all";talkScreen();TALK.ws=null;return JSON.stringify(out)})()`));
+  assert.deepStrictEqual(sent, [{ type: "screen", id: "t00000002" }, { type: "screen", id: "t00000001" }, { type: "screen", id: "" }]);
+});

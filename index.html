@@ -5264,10 +5264,12 @@ function talkPaint(){
   for(const b of document.querySelectorAll("[data-talk]")){const on=!!TALK.st,tip=talkTip(on);b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));
     b.title=tip;b.setAttribute("aria-label",tip)}
 }
+/* "tell the terminal…" is about the one on screen: the server follows it */
+function talkScreen(){const k=viewKey(),id=k===null?"":termSel[k]||"";if(TALK.ws?.readyState!==1||id===TALK.screen)return;TALK.screen=id;try{TALK.ws.send(JSON.stringify({type:"screen",id}))}catch{}}
 function talkMsg(data){
   if(data instanceof ArrayBuffer){talkPlay(data);return}
   let m;try{m=JSON.parse(data)}catch{return}
-  if(m.type==="ready"){TALK.ready=true;TALK.st="on";if(TALK.ctx?.state==="suspended")TALK.ctx.resume().catch(()=>{});TALK.out?.resume().catch(()=>{});
+  if(m.type==="ready"){talkScreen();TALK.ready=true;TALK.st="on";if(TALK.ctx?.state==="suspended")TALK.ctx.resume().catch(()=>{});TALK.out?.resume().catch(()=>{});
     for(const b of TALK.q){try{TALK.ws?.send(b)}catch{}}TALK.q=[];talkPaint()}
   else if(m.type==="reset"){talkBarge();TALK.ready=false;TALK.st="connecting";TALK.user="";TALK.bot="";TALK.tool="";TALK.notice="";TALK.busy=false;TALK.q=[];if(!m.quiet)toast("New conversation");talkPaint()}
   else if(m.type==="user_delta"||m.type==="user_text"){TALK.user=m.text||"";talkPaint()}
@@ -5292,7 +5294,7 @@ function talkMsg(data){
   else if(m.type==="done"){TALK.busy=false;talkPaint()}
   else if(m.type==="error"){toast(m.message||"Voice control error");TALK.tool=m.message||"error";talkPaint()}
 }
-function talkStop(){const ws=TALK.ws;TALK.ws=null;TALK.st="";TALK.ready=false;TALK.busy=false;TALK.q=[];TALK.muted=false;
+function talkStop(){const ws=TALK.ws;TALK.ws=null;TALK.screen=null;TALK.st="";TALK.ready=false;TALK.busy=false;TALK.q=[];TALK.muted=false;
   try{ws?.close()}catch{}
   try{TALK.stream?.getTracks().forEach(x=>x.stop())}catch{}
   try{TALK.ctx?.close()}catch{}
@@ -5312,7 +5314,7 @@ async function talkStart(){
   try{const ctx=new AudioContext({sampleRate:16000});TALK.ctx=ctx;
     const url=URL.createObjectURL(new Blob([PCM16],{type:"text/javascript"}));await ctx.audioWorklet.addModule(url);URL.revokeObjectURL(url);
     const src=ctx.createMediaStreamSource(stream),node=new AudioWorkletNode(ctx,"pcm16");src.connect(node);
-    node.port.onmessage=e=>{if(!TALK.st)return;if(TALK.ws?.readyState===1&&TALK.ready&&!TALK.muted)TALK.ws.send(e.data);else if(TALK.q.length<100)TALK.q.push(e.data)};
+    node.port.onmessage=e=>{if(!TALK.st)return;talkScreen();if(TALK.ws?.readyState===1&&TALK.ready&&!TALK.muted)TALK.ws.send(e.data);else if(TALK.q.length<100)TALK.q.push(e.data)};
     TALK.node=node;if(ctx.state==="suspended")await ctx.resume()}
   catch(e){talkStop();toast("Voice control failed: "+e.message);return}
   const ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/api/term/talk`);ws.binaryType="arraybuffer";TALK.ws=ws;
