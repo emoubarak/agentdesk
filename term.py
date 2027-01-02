@@ -12,6 +12,7 @@ SOCK = os.environ.get("DASH_TMUX") or "agentdesk"
 CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tmux.conf")
 TERMBIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "termbin")
 STATE = config.path("DASH_TERM_STATE", "term")
+TERM_IMG = config.path("DASH_TERM_IMG", "term-images")  # same folder as the page's uploads (server.py)
 TID = re.compile(r"^t[0-9a-f]{8}$")
 LOCAL_HOME = os.path.realpath(os.path.expanduser("~"))
 # optional second machine, off unless DASH_REMOTE_HOST is set
@@ -829,6 +830,44 @@ def _progress_note(t, stop):
     return stop == "tool_use" and len(t) <= 600 and "\n\n" not in t and not t.startswith("**")
 
 
+def _save_image(source):
+    """A picture stored as base64 in a Claude transcript, written as a file the page previews like any other: its path,
+    or "" when it is not a png, jpg, gif or webp or cannot be written."""
+    try:
+        data = source["data"]
+        head = base64.b64decode(data[:16])
+        ext = next((e for m, e in ((b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"), (b"GIF8", "gif")) if head.startswith(m)), "")
+        if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+            ext = "webp"
+        if not ext:
+            return ""
+        p = os.path.join(TERM_IMG, f"image-{hashlib.sha1(data.encode()).hexdigest()[:16]}.{ext}")
+        if os.path.isfile(p):
+            os.utime(p)  # still shown: the weekly cleanup of uploads keeps it
+        else:
+            os.makedirs(TERM_IMG, exist_ok=True)
+            tmp = f"{p}.{os.urandom(4).hex()}"
+            with open(tmp, "wb") as f:
+                f.write(base64.b64decode(data))
+            os.replace(tmp, p)
+        return p
+    except (KeyError, TypeError, ValueError, OSError):
+        return ""
+
+
+def _remote_items(o, n):
+    """_items of a transcript of the remote machine: saved pictures are named as that machine sees them, which is what
+    /api/term/media expects for its terminals."""
+    items = _items(o, n)
+    for x in items:
+        if x.get("images"):
+            try:
+                x["images"] = [_to_remote_view(p) for p in x["images"]]
+            except ValueError:
+                pass  # DASH_TERM_IMG outside the home folder: not shared, attachments do not work there
+    return items
+
+
 def _items(o, n):
     """Displayable items of one transcript line. Claude's texts carry note: True before a tool (progress), False when the
     text ends the turn (the answer), nothing when the transcript does not say."""
@@ -840,13 +879,16 @@ def _items(o, n):
         return [x] if x else []
     a = o.get("attachment") if typ == "attachment" else None
     if isinstance(a, dict) and a.get("type") == "queued_command" and a.get("prompt"):
-        p = a["prompt"]
+        p, pics = a["prompt"], []
         if isinstance(p, list):
+            pics = [s for x in p if isinstance(x, dict) and x.get("type") == "image" and (s := _save_image(x.get("source")))]
             p = "\n".join(str(x.get("text", "")) for x in p if isinstance(x, dict) and x.get("type") == "text")
         x = _agent_message(uid, str(p), a.get("origin"))
         if x:
             return [x]
         role, t = _user_text(str(p))
+        if pics and role == "user":
+            return [{"id": uid, "role": role, "text": _cut(t or "[image]", 60000), "images": pics}]
         return [{"id": uid, "role": role, "text": _cut(t, 60000)}] if t else []
     if typ == "system" and o.get("subtype") == "local_command" and isinstance(o.get("content"), str):
         role, t = _user_text(o["content"])
@@ -860,6 +902,7 @@ def _items(o, n):
     c, stop = (o.get("message") or {}).get("content"), (o.get("message") or {}).get("stop_reason")
     blocks = [{"type": "text", "text": c}] if isinstance(c, str) else c if isinstance(c, list) else []
     out, ran = [], o.get("toolUseResult")
+    pics, pic_id = [], ""
     agent = str(ran.get("agentId") or "") if isinstance(ran, dict) else ""
     for j, b in enumerate(blocks):
         if not isinstance(b, dict):
@@ -875,7 +918,12 @@ def _items(o, n):
             out.append({"id": bid, "role": "note", "text": t} if _progress_note(t, stop)
                        else {"id": bid, "role": "thinking", "text": _cut(t, 20000), "fold": True})
         elif bt == "image":
-            out.append({"id": bid, "role": "user", "text": "[image]"})
+            saved = _save_image(b.get("source")) if typ == "user" else ""
+            if saved:
+                pics.append(saved)
+                pic_id = pic_id or bid
+            else:
+                out.append({"id": bid, "role": "user", "text": "[image]"})
         elif bt == "tool_use":
             i = b.get("input") if isinstance(b.get("input"), dict) else {}
             out.append({"id": bid, "role": "tool", "tool": str(b.get("id", "")), "name": str(b.get("name", "")),
@@ -896,6 +944,12 @@ def _items(o, n):
                 r = "\n".join(x.get("text", "") if x.get("type") == "text" else "[image]" for x in r if isinstance(x, dict))
             out.append({"id": bid, "role": "result", "tool": str(b.get("tool_use_id", "")), "text": _cut(_ANSI.sub("", str(r or "")), 6000),
                         "error": bool(b.get("is_error")), **({"agent": agent} if agent else {})})
+    if pics:  # shown in the bubble of the text they were sent with
+        x = next((x for x in out if x["role"] == "user" and x["text"] != "[image]"), None)
+        if not x:
+            x = {"id": pic_id, "role": "user", "text": "[image]"}
+            out.append(x)
+        x["images"] = pics
     return out
 
 
@@ -2089,6 +2143,8 @@ def _chat_file_read(tid, who, frm, before, host=""):
             return {"session": sid, "items": [], "next": 0 if sid else None, "agent": who}
     else:
         p, sid = chat_file(tid, host)
+        if host == REMOTE_ID:
+            conv = _remote_items
     if not p:
         return {"session": "", "items": [], "next": None}
     size = os.path.getsize(p)
