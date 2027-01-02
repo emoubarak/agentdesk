@@ -270,6 +270,16 @@ class GitHub:
             self.aprs = (time.time(), [_agent_pr(p) for p in gql(AGENT_PRS, {"q": q})["search"]["nodes"] if p])
         return {"prs": self.aprs[1]}
 
+    def issue_prs(self, repo, me):
+        """Pull requests of repo that can tell how work on an issue went: open or closed unmerged, opened by this account
+        or (open ones) by the agent loop. Anyone else's are left out."""
+        agent = {p["url"] for p in self.agent_prs()["prs"]}
+        out = []
+        for state, closed in (("is:open", False), ("is:closed is:unmerged", True)):
+            nodes = gql(AGENT_PRS, {"q": f"is:pr {state} repo:{repo}"})["search"]["nodes"]
+            out += [{**_agent_pr(p), "closed": closed} for p in nodes if p and ((p["author"] or {}).get("login") == me or p["url"] in agent)]
+        return out
+
     def _issues(self, owners):
         scope = _scope(owners)
         q, c, out = "is:issue is:open archived:false " + scope, None, []
