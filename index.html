@@ -593,6 +593,7 @@ dialog label.ck input{width:auto;margin:0}
 .chainrow .cdot.h-opencode-go{background:var(--accent)}
 .chainrow .cdot.h-openrouter{background:var(--vio)}
 .chainrow .cdot.h-agy{background:var(--warn)}
+.chainrow .cdot.h-claude{background:var(--danger)}
 @media(max-width:520px){.chainrow .ord{display:none}.chainrow{flex-wrap:wrap}.chainrow .pick[data-chain-h],.chainrow .pick[data-chain-p],.chainrow .pick[data-chain-m],.chainrow .pick[data-chain-t]{flex:1 1 42%;width:auto}}
 .stabs{margin:10px 0 14px;max-width:100%;overflow-x:auto;scrollbar-width:none}
 
@@ -1268,6 +1269,11 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 .chip svg.i{width:12px;height:12px;color:var(--muted)}
 .rtlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 8px}
 .dbtns{display:flex;gap:6px;flex-wrap:wrap}
+.splitbtn{gap:0;flex-wrap:nowrap}
+.splitbtn #iClaude{border-top-right-radius:0;border-bottom-right-radius:0}
+.splitbtn #iPick{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px;padding:0 8px}
+.pickrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pickrow .pick{flex:1 1 130px;width:auto}
 .nav .short{display:none}
 .chev-r{transform:rotate(-90deg)}
 .chev{transition:transform .16s var(--ease)}
@@ -1594,7 +1600,9 @@ body.tkbd #tSheet>.chips,body.tkbd #tSheet>.shrun,body.tkbd #tSheet>.chint{displ
 
 <dialog id="iDlg">
   <form method="dialog" id="iForm">
-    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns"><button type="button" id="iClaude" class="ghost" title="Terminal in the page with the agent already given the issue instructions">Assign to agent</button></span></div>
+    <div class="dtop"><p class="hint" id="iInfo"></p><span class="dbtns splitbtn"><button type="button" id="iClaude" class="ghost" title="Auto: terminal in the page with the agent already given the issue instructions">Assign to agent</button><button type="button" id="iPick" class="ghost" aria-expanded="false" aria-controls="iPickRow" aria-label="Choose harness, model and reasoning effort" title="Choose harness, model and reasoning effort"></button></span></div>
+    <div class="pickrow" id="iPickRow" hidden></div>
+    <p class="hint" id="iRun" hidden></p>
     <div id="iRepoBox"><label for="iRepo">Project</label><div class="pick block" id="iRepo" data-pick="iRepo" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"></div></div>
     <label for="iTitle">Title</label><input id="iTitle" required autocomplete="off">
     <div class="lbh"><label for="iBody">Description</label><div class="seg" id="iMode"><button type="button" data-md="edit" class="on">Write</button><button type="button" data-md="prev">Preview</button></div></div>
@@ -2250,8 +2258,9 @@ async function localAct(b,extra){
   b.disabled=true;if(a==="clone")b.style.opacity=.4;
   try{
     if(a==="terminal"||a==="claude"){
-      askNotif();const k=a==="terminal"?"shell":CFG.agent;const r=await tpost("new",{repo,kind:k,...extra});tClaimNew.add(r.id);
-      if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind:k,created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false}];
+      askNotif();let k=a==="terminal"?"shell":CFG.agent;const r=await tpost("new",{repo,kind:k,...extra});tClaimNew.add(r.id);k=r.kind||k;
+      if(!TS.some(s=>s.id===r.id))TS=[...TS,{id:r.id,repo,kind:k,name:r.name||"",created:Date.now()/1e3,state:"",t:0,msg:"",unseen:false}];
+      if(r.message)toast(r.message);
       if($("#iDlg").open)$("#iDlg").close();
       if(a==="terminal"&&rQ){rQ="";const q=$("#rq");if(q)q.value="";renderSide()}
       if(a==="terminal"){termSel[""]=r.id;go("@term");requestAnimationFrame(()=>tfocus(r.id))}else openTerm(repo,r.id);return}
@@ -2364,7 +2373,7 @@ function renderLoop(){
     const lu=db.ui.loop||{};
     body=`<div id="loopModelsBox" class="lgridm">
       <div>
-        <div class="cfgcard"><div class="cfghead"><span class="cbadge">Fix</span><h4>Coding chain</h4><small>Diff 1-2 local, 3-4 frontier</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">${si("plus")}Add fallback</button></div></div>
+        <div class="cfgcard"><div class="cfghead"><span class="cbadge">Fix</span><h4>Coding chain</h4><small title="“Assign to agent” starts the first entry it can open (not Local LLM) and moves one down after a failure: red CI, rejected review, unmerged pull request, blocked ticket">Diff 1-2 local, 3-4 frontier. Also the Auto tiers</small></div><div id="loopFixRows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:8px"><button type="button" data-chain-add="fix" class="ghost">${si("plus")}Add fallback</button></div></div>
         <div class="cfgcard"><div class="cfghead"><span class="cbadge">Review</span><h4>PR review chains</h4><small>1st pass, 2nd pass escalation</small></div>
           <label style="margin:4px 0 2px;font-size:12px">1st pass (fast)</label><div id="loopR1Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r1" class="ghost">${si("plus")}Add 1st pass</button></div>
           <label style="margin:10px 0 2px;font-size:12px">2nd pass (deep)</label><div id="loopR2Rows"><p class="hint">Loading…</p></div><div class="row" style="margin-top:6px"><button type="button" data-chain-add="r2" class="ghost">${si("plus")}Add 2nd pass</button></div></div>
@@ -2387,7 +2396,7 @@ function renderLoop(){
     <div class="seg stabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" data-ltab="${k}" class="${loopTab===k?"on":""}" role="tab" aria-selected="${loopTab===k}">${l}</button>`).join("")}</div>
     <div id="loopbody">${body}</div>`;
   pkScan($("#main"));
-  if(loopTab==="models"){if(chainModels.agy.length||Object.keys(chainModels.opencode).length)chainPaint();else loadChain()}
+  if(loopTab==="models"){if(chainLoaded)chainPaint();else loadChain()}
 }
 function loopStatsOnly(){const d=LOOP.d,b=d?.loop;
   if(!d)return `<h3>Status</h3>${LOOP.err?`<p class="hint">Could not be read: ${esc(LOOP.err)} <button class="ghost" data-loopre>Retry</button></p>`:'<p class="hint">Loading…</p>'}`;
@@ -2530,7 +2539,8 @@ function openIssue(repo,i,preset){
   pkSet("iAut",AUT.map(([k,l])=>({v:k,l})),av);pkSet("iSt",STAT.map(([k,l])=>({v:k,l})),i?statOf(i):"");pkSet("iPrio",PRI.map(([k,l])=>({v:k,l})),i?prioOf(i):"");autHint();
   $("#iInfo").textContent=i?`${repo} #${i.n}, opened by ${i.author||"?"} ${ago(i.created)}`:"New issue";
   $("#iCloseBox").hidden=!i;$("#iLink").hidden=!i;if(i)$("#iLink").href=i.url;$("#iSave").textContent=i?"Save":"Create issue";$("#iSave").disabled=false;
-  $("#iClaude").hidden=!(i&&findRepo(repo)?.r.local&&i.author===owners().find(o=>o.me)?.login);
+  $("#iClaude").hidden=$("#iPick").hidden=!(i&&findRepo(repo)?.r.local&&i.author===owners().find(o=>o.me)?.login);
+  assignReset();
   agentsSt();
   $("#iLblBox").hidden=$("#iCmtBox").hidden=!i;
   dlgLabels=i?i.labels.filter(l=>!OURS.includes(l.name)).map(l=>({...l})):[];dlgRepoLabels=[];$("#iLbls").innerHTML=lblHTML();
@@ -2556,7 +2566,32 @@ $("#iLbls").onkeydown=e=>{if(e.target.id!=="iLblIn"||e.key!=="Enter")return;e.pr
 $("#iCmtB").onclick=async()=>{const t=$("#iCmt").value.trim();if(!t||!editI)return;const {repo,n}=editI,b=$("#iCmtB");b.disabled=true;
   try{await ghPost("comment",{repo,n,body:t});$("#iCmt").value="";const i=findIssue(repo,n);if(i)i.comments++;await loadComments(repo,n);toast("Comment posted on GitHub.")}
   catch(e){toast("Comment not posted: "+e.message)}b.disabled=false};
-$("#iClaude").onclick=()=>{if(!editI)return;const b=$("#iClaude");b.dataset.loc="claude";b.dataset.repo=editI.repo;localAct(b,{n:editI.n})};
+const assignGo=(b,choice)=>{if(!editI)return;b.dataset.loc="claude";b.dataset.repo=editI.repo;localAct(b,{n:editI.n,assign:choice})};
+$("#iClaude").onclick=()=>assignGo($("#iClaude"),"auto");
+// The picker: starts from the last choice made in this repository; "Auto" first.
+const PICK_HARNESSES=[["auto","Auto"],["claude","Claude"],["agy","Antigravity"],["opencode","OpenCode"]];
+const lastPick=()=>db.ui.assignPick?.[editI.repo]||{h:"auto",m:"",t:""};
+const pickEntry=({h,m,t})=>h==="auto"?h:h==="opencode"?(m?m+(t?"#"+t:""):h):h==="agy"&&m?entryStr({h,m,t}):h+(m||t?":"+m:"")+(t?":"+t:"");
+function assignReset(){
+  $("#iClaude").disabled=false;$("#iPickRow").hidden=true;$("#iPick").setAttribute("aria-expanded","false");
+  $("#iClaude").innerHTML=si("spark")+"Assign to "+(CFG.loop||db.ui.loop?.fix_chain?"agent":AUTO_NAME);
+  const l=editI?TS.filter(s=>s.repo===editI.repo&&(s.name||"").startsWith(`#${editI.n} `)):[];
+  $("#iRun").hidden=!l.length;$("#iRun").textContent=l.map(s=>`Assigned: ${s.name.slice(s.name.indexOf(" ")+1)}. ${termText(s)}`).join(" · ")}
+function pickPaint(){
+  const v=lastPick(),set=x=>{(db.ui.assignPick||={})[editI.repo]=x;save();pickPaint()};
+  const models=v.h==="claude"?chainModels.claude||[]:v.h==="agy"?agyFamilies():v.h==="opencode"?Object.entries(chainModels.opencode||{}).flatMap(([p,l])=>l.map(m=>p+"/"+m)):[];
+  const mOpts=[["","Default model"],...models.map(m=>[m,m])];if(v.m&&!models.includes(v.m))mOpts.push([v.m,v.m]);
+  const opt=l=>l.map(([k,n])=>({v:k,l:n}));
+  $("#iPickRow").innerHTML=pkHTML(opt(PICK_HARNESSES),v.h,{id:"iPkH",title:"Harness",label:"Harness",cb:h=>set({h,m:"",t:""})})
+    +(v.h==="auto"?"":pkHTML(opt(mOpts),v.m,{id:"iPkM",title:"Model",label:"Model",cb:m=>set({...v,m})}))
+    // OpenCode writes the effort after the model name: none to choose without a model
+    +(v.h==="auto"||v.h==="opencode"&&!v.m?"":pkHTML(opt(CHAIN_THINKING.filter(([k])=>k!=="none").map(([k,n])=>[k,k?n:"Default effort"])),v.t,{id:"iPkT",title:"Reasoning effort",label:"Reasoning effort",cb:t=>set({...v,t})}))
+    +'<button type="button" class="pri" id="iPickGo">Assign</button>';
+  pkScan($("#iPickRow"))}
+$("#iPick").onclick=async()=>{if(!editI)return;const row=$("#iPickRow");row.hidden=!row.hidden;$("#iPick").setAttribute("aria-expanded",String(!row.hidden));
+  if(row.hidden)return;pickPaint();
+  if(!chainLoaded){const d=await fetch("/api/agent-chain").then(r=>r.json()).catch(()=>null);if(d&&!chainLoaded){setChainModels(d);if(!row.hidden)pickPaint()}}};
+$("#iPickRow").onclick=e=>{const b=e.target.closest("#iPickGo");if(b)assignGo(b,pickEntry(lastPick()))};
 $("#iCancel").onclick=()=>$("#iDlg").close();
 $("#iForm").onsubmit=async e=>{e.preventDefault();const t=$("#iTitle").value.trim();if(!t)return;$("#iSave").disabled=true;
   const body=withDue($("#iBody").value,$("#iDue").value),a=$("#iAut").value,st=$("#iSt").value,pr=$("#iPrio").value;
@@ -2956,7 +2991,9 @@ const LAUNCH=[["claude-ask","Claude"],["opencode","OpenCode"],["agy","Antigravit
 // A button starts the agent in this very terminal; they all leave at the press, and come back if nothing started.
 const LAUNCHED={},LAUNCH_MS=15000;
 const launchHtml=(s,quit)=>{if(s?.live)delete LAUNCHED[s.id];if(!s||s.kind!=="shell"&&!quit||s.live||Date.now()-(LAUNCHED[s.id]||0)<LAUNCH_MS)return "";const ks=LAUNCH.filter(([k])=>hostKindOK(k,s.host||""));return ks.length?`<div class="tlaunch" role="group" aria-label="Start an agent in this terminal">${ks.map(([k,l])=>`<button type="button" data-launch="${k}" data-term="${s.id}" aria-label="Start ${l} in this terminal" title="Start ${l} in this terminal">${l}</button>`).join("")}</div>`:""};
-$("#iClaude").innerHTML=si("spark")+"Assign to "+(AGENTN[CFG.agent]||"agent");
+// what Auto starts without a tier list: the DASH_AGENT agent, Claude if that one cannot take an issue (see assign.py)
+const AUTO_NAME=AGENTN[CFG.agent==="pi"?"claude":CFG.agent]||"Claude";
+$("#iClaude").innerHTML=si("spark")+"Assign to "+AUTO_NAME;$("#iPick").innerHTML=si("chev");
 const tWho=s=>s.agent||AGENTN[s.kind]||({pi:"Pi",opencode:"opencode",agy:"Antigravity"})[s.chat]||"Claude";
 const termAuto=(s,l)=>{const n=tRepo(s.repo),same=l.filter(x=>!x.name||x.id===s.id).sort((a,b)=>a.created-b.created||(a.id<b.id?-1:1));
   return n+(same.length>1?" "+(same.findIndex(x=>x.id===s.id)+1):"")};
@@ -4972,23 +5009,26 @@ if(inHub){document.documentElement.classList.add("in-hub");$("#setBtn").innerHTM
 addEventListener("message",e=>{if(e.origin!==HUB||!e.data||e.data.hub!=="theme")return;hubTheme=e.data.theme??null;applyTheme()});
 if(inHub)parent.postMessage({hub:"ready"},HUB);
 let chainWritable=true, chainRows=[], chainModels={agy:[],opencode:{}}, setTab="loop";
-let loopChains={fix:[],r1:[],r2:[]};
+let loopChains={fix:[],r1:[],r2:[]},chainLoaded=false;
 const chainOrd=i=>["1st","2nd","3rd","4th","5th"][i]||(i+1)+"th";
 const CHAIN_HARNESSES=[["agy","Antigravity"],["opencode","OpenCode"]];
-const LOOP_HARNESSES=[["local","Local LLM"],["agy","Antigravity"],["opencode","OpenCode"]];
+const LOOP_HARNESSES=[["local","Local LLM"],["agy","Antigravity"],["opencode","OpenCode"],["claude","Claude"]];
 const CHAIN_PROVIDERS=[["opencode-go","OpenCode Go"],["openrouter","OpenRouter"]];
 const CHAIN_THINKING=[["","Default"],["none","None"],["low","Low"],["medium","Medium"],["high","High"],["xhigh","XHigh"],["max","Max"]];
-function dotClass(r){if(r.h==="local")return "h-local";if(r.h==="agy")return "h-agy";return r.p==="openrouter"?"h-openrouter":"h-opencode-go"}
+function setChainModels(d){chainModels={agy:d.agyModels||[],opencode:d.opencodeModels||{},claude:d.claudeModels||[]}}
+function dotClass(r){if(r.h==="claude")return "h-claude";if(r.h==="local")return "h-local";if(r.h==="agy")return "h-agy";return r.p==="openrouter"?"h-openrouter":"h-opencode-go"}
 function suffixThinking(m){const x=/(?:-(low|medium|high|xhigh))$/.exec(m||"");return x?x[1]:""}
 function baseModel(m){return (m||"").replace(/-(low|medium|high|xhigh)$/,"")}
 function agyFamilies(){const out=[];for(const id of chainModels.agy||[]){const f=baseModel(id);if(!out.includes(f))out.push(f)}return out}
-function modelsFor(r){if(r.h==="local")return["local-model"];return r.h==="agy"?agyFamilies():(chainModels.opencode||{})[r.p]||[]}
+function modelsFor(r){if(r.h==="local")return["local-model"];if(r.h==="claude")return chainModels.claude||[];return r.h==="agy"?agyFamilies():(chainModels.opencode||{})[r.p]||[]}
 function parseEntry(e){e=(e||"").trim();
   if(e==="local"||e.startsWith("local:")){return{h:"local",p:"",m:e.slice(6)||"local-model",t:""}}
+  if(e==="claude"||e.startsWith("claude:")){const [,m="",t=""]=e.split(":");return{h:"claude",p:"",m,t}}
   if(e==="agy"||e.startsWith("agy:")){const rest=e.slice(4),i=rest.indexOf(":"),raw=i>=0?rest.slice(0,i):rest,t=i>=0?rest.slice(i+1):"";return{h:"agy",p:"",m:baseModel(raw),t:t||suffixThinking(raw)}}
   let body=e.startsWith("opencode:")?e.slice(9):e,t="";const h=body.indexOf("#");if(h>=0){t=body.slice(h+1);body=body.slice(0,h)}
   const i=body.indexOf("/");return i>0?{h:"opencode",p:body.slice(0,i),m:body.slice(i+1),t}:{h:"opencode",p:"opencode-go",m:body,t}}
 function entryStr(r){if(r.h==="local")return "local:"+(r.m||"local-model");
+  if(r.h==="claude")return "claude"+(r.m||r.t?":"+r.m:"")+(r.t?":"+r.t:"");
   if(r.h==="agy"){const t=r.t||"none",full=chainModels.agy||[];
     if(t!=="none"&&full.includes(r.m+"-"+t))return "agy:"+r.m+"-"+t;
     const vars=full.filter(x=>x===r.m||x.startsWith(r.m+"-")),pick=vars.find(x=>x.endsWith("-medium"))||vars[0]||r.m;
@@ -5004,7 +5044,7 @@ function renderChainList(boxId,rows,group,allowLocal,writable,emptyText){const b
     const tOpts=CHAIN_THINKING.map(([k,l])=>({v:k,l}));if(!knownT)tOpts.push({v:r.t,l:r.t});
     const save=(fn)=>v=>{syncRows();const rr=list()[i];if(!rr)return;fn(rr,v);chainPaint()};
     return `<div class="chainrow" data-cg="${group}"><span class="cdot ${dotClass(r)}" title="${esc(r.h==="opencode"?r.p:r.h)}"></span><span class="ord">${chainOrd(i)}</span>`
-      +pkHTML(hOpts,r.h,{id:`ch-${group}-${i}-h`,attrs:`data-chain-h="${i}"`,title:`${chainOrd(i)}: harness`,label:`${chainOrd(i)}: harness`,disabled:!writable,cb:save((rr,v)=>{rr.h=v;if(v==="opencode"&&!rr.p)rr.p="opencode-go";if(v==="local"){rr.p="";rr.t=""}const mm=modelsFor(rr);if(!mm.includes(rr.m))rr.m=mm[0]||""})})
+      +pkHTML(hOpts,r.h,{id:`ch-${group}-${i}-h`,attrs:`data-chain-h="${i}"`,title:`${chainOrd(i)}: harness`,label:`${chainOrd(i)}: harness`,disabled:!writable,cb:save((rr,v)=>{rr.h=v;if(v==="opencode"&&!rr.p)rr.p="opencode-go";if(v==="claude")rr.p="";if(v==="local"){rr.p="";rr.t=""}const mm=modelsFor(rr);if(!mm.includes(rr.m))rr.m=mm[0]||""})})
       +pkHTML(pOpts,r.p,{id:`ch-${group}-${i}-p`,attrs:`data-chain-p="${i}"${r.h==="opencode"?"":" hidden"}`,title:`${chainOrd(i)}: provider`,label:`${chainOrd(i)}: provider`,disabled:!writable,cb:save((rr,v)=>{rr.p=v;const mm=modelsFor(rr);if(!mm.includes(rr.m))rr.m=mm[0]||""})})
       +pkHTML(mOpts,r.m,{id:`ch-${group}-${i}-m`,attrs:`data-chain-m="${i}"`,title:`${chainOrd(i)}: model`,label:`${chainOrd(i)}: model`,disabled:!writable,cb:save((rr,v)=>{rr.m=v})})
       +pkHTML(tOpts,r.t,{id:`ch-${group}-${i}-t`,attrs:`data-chain-t="${i}"${isLoc?" hidden":""}`,title:`${chainOrd(i)}: thinking`,label:`${chainOrd(i)}: thinking`,disabled:!writable,cb:save((rr,v)=>{rr.t=v})})
@@ -5017,7 +5057,7 @@ function chainPaint(){renderChainList("chainRows",chainRows,"repair",false,chain
   renderChainList("loopR1Rows",loopChains.r1,"r1",false,true,"From config.toml.");
   renderChainList("loopR2Rows",loopChains.r2,"r2",false,true,"From config.toml.");}
 async function loadChain(){try{const d=await fetch("/api/agent-chain").then(r=>r.json());chainWritable=d.writable!==false;
-  chainModels={agy:d.agyModels||[],opencode:d.opencodeModels||{}};chainRows=d.chain?d.chain.split(",").map(parseEntry):[];
+  setChainModels(d);chainLoaded=!!d.agyModels;chainRows=d.chain?d.chain.split(",").map(parseEntry):[];
   const lu=db.ui.loop||{},ld=LOOP.d?.loop||{};
   const sFix=lu.fix_chain||ld.fix_chain||"",sR1=lu.review_first_chain||ld.review_first_chain||"",sR2=lu.review_second_chain||ld.review_second_chain||"";
   loopChains={fix:sFix?sFix.split(",").map(parseEntry):[],r1:sR1?sR1.split(",").map(parseEntry):[],r2:sR2?sR2.split(",").map(parseEntry):[]};

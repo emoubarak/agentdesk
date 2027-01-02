@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script folder out
 import config  # first: loads the settings file
-import api_budget, caldav, agy_usage, claude_usage, codex_usage, grok_usage, opencode_usage, subscriptions, github, agents, routines_cal, repo_icons, term, preview, push
+import api_budget, assign, caldav, agy_usage, claude_usage, codex_usage, grok_usage, opencode_usage, subscriptions, github, agents, routines_cal, repo_icons, term, preview, push
 try:
     import stt
 except ImportError:
@@ -377,16 +377,57 @@ def claude_prompt(t):
             "Do what it asks in this repo following CLAUDE.md, check that it works, then summarize what was done.")
 
 
-def claude_cmd(t, bypass=True):
-    """claude command with the issue instructions."""
-    return ["env", "CLAUDE_ROUTE=auto", CLAUDE, *(term.bypass_args() if bypass else []), claude_prompt(t)]
+def _model_args(model, effort):
+    return [*(["--model", model] if model else []), *(["--effort", effort] if effort else [])]
 
 
-def agy_cmd(t, folder, bypass=True):
+def claude_cmd(t, bypass=True, model="", effort=""):
+    """claude command with the issue instructions. A chosen model or effort is not left to automatic routing."""
+    route = ["-u", "CLAUDE_ROUTE"] if model or effort else ["CLAUDE_ROUTE=auto"]
+    return ["env", *route, CLAUDE, *(term.bypass_args() if bypass else []), *_model_args(model, effort), claude_prompt(t)]
+
+
+def agy_cmd(t, folder, bypass=True, model="", effort=""):
     """Antigravity (agy) command in folder with the issue instructions."""
     return [AGY, *(term.bypass_args() if bypass else []),
             "--settings", json.dumps({"trustedWorkspaces": [os.path.realpath(folder)]}),
-            "-i", claude_prompt(t)]
+            *_model_args(model, effort), "-i", claude_prompt(t)]
+
+
+def opencode_cmd(t, model="", effort=""):
+    """Interactive OpenCode command with the issue instructions (`mini`: the one that takes a model)."""
+    exe = shutil.which("opencode") or os.path.expanduser("~/.local/bin/opencode")
+    m = ["-m", model + ("#" + effort if effort else "")] if model else []
+    return [exe, "mini", "--standalone", *m, "--prompt", claude_prompt(t)]
+
+
+def assign_facts(repo, n):
+    """(failure signals of issue repo#n, sources that could not be read)."""
+    prs, loop, unread = [], {}, []
+    try:
+        prs = GH.issue_prs(repo, next((o["login"] for o in GH.tree()["owners"] if o.get("me")), ""))
+    except Exception:
+        unread.append("GitHub pull requests")
+    if LOOP_CMD:
+        try:
+            loop = loop_state().get("loop") or {}
+        except Exception:
+            unread.append("agent loop")
+    return assign.signals(repo, n, prs, loop), unread
+
+
+def assign_plan(choice, repo, n):
+    """assign.plan with this instance's tier list: the saved coding chain, else the one the loop reports (as in the page)."""
+    chain, unread = ((read_db().get("ui") or {}).get("loop") or {}).get("fix_chain") or "", False
+    if choice == "auto" and not chain and LOOP_CMD:
+        try:
+            chain = (loop_state().get("loop") or {}).get("fix_chain") or ""
+        except Exception:
+            unread = True
+    plan = assign.plan(choice, f"{repo}#{n}", chain, os.environ.get("DASH_AGENT") or "claude-ask", lambda: assign_facts(repo, n))
+    if unread:
+        plan["why"] = "not read: agent loop, so its chain was not used"
+    return plan
 
 
 def remote_open(d, host, me):
@@ -1006,7 +1047,7 @@ class Handler(BaseHTTPRequestHandler):
                 p = clone_path(full)
                 if not p:
                     return self._msg(409, "repo not cloned on this PC: clone it first")
-            cmd = None
+            cmd, plan = None, None
             agents_kinds, unattended = ("claude", "claude-ask", "agy", "agy-auto"), kind in ("claude", "agy-auto")
             skip = term.bypass_args() if unattended else []
             if d.get("ev") is not None:
@@ -1033,16 +1074,38 @@ class Handler(BaseHTTPRequestHandler):
                     cmd = ["env", "CLAUDE_ROUTE=auto", CLAUDE, *skip, ev_prompt]
             elif d.get("n") is not None:
                 i = next((i for o in GH.tree()["owners"] for r in o["repos"] if r["full"] == full for i in r["issues"] if i["n"] == d["n"]), None)
-                if kind not in agents_kinds or not i:
+                choice = d.get("assign")  # "auto" or a picked entry; absent: `kind` as asked
+                if not i or choice is None and kind not in agents_kinds:
                     return self._msg(404, "issue not found in the last read")
                 t_info = {"repo": full, "n": i["n"], "title": i["title"]}
-                cmd = agy_cmd(t_info, p, unattended) if kind in ("agy", "agy-auto") else claude_cmd(t_info, unattended)
+                model = effort = ""
+                if choice is not None:
+                    if host:
+                        return self._msg(400, "invalid request")
+                    try:
+                        plan = assign_plan(str(choice), full, i["n"])
+                    except ValueError as e:
+                        return self._msg(400, str(e))
+                    kind, model, effort = plan["kind"], plan["model"], plan["effort"]
+                    unattended = kind in ("claude", "agy-auto")
+                if kind in ("opencode", "opencode-auto"):
+                    cmd = opencode_cmd(t_info, model, effort)
+                elif kind in ("agy", "agy-auto"):
+                    cmd = agy_cmd(t_info, p, unattended, model, effort)
+                else:
+                    cmd = claude_cmd(t_info, unattended, model, effort)
             try:
                 tid = term.create(full, p, kind, desktop_env(), cmd, host=host)
             except (RuntimeError, OSError, subprocess.SubprocessError) as e:
                 return self._msg(502, f"could not open the terminal: {e}")
+            res = {"id": tid}
+            if plan:
+                plan["done"]()
+                label = assign.label(plan)
+                res.update(kind=kind, name=term.rename(tid, f"#{d['n']} {label}"),
+                           message=f"Assigned to {label}" + (f" ({plan['why']})" if plan["why"] else "") + ".")
             term.WATCH.poke()
-            return self._send(200, json.dumps({"id": tid}).encode())
+            return self._send(200, json.dumps(res).encode())
         if a == "order":
             ids = d.get("ids")
             if not isinstance(ids, list) or len(ids) > 500:
@@ -1205,7 +1268,7 @@ class Handler(BaseHTTPRequestHandler):
             target, value = agent_chain_file()
             agy_models, oc_models = agent_chain_models()
             return self._send(200, json.dumps({"chain": value, "writable": target != "/dev/null" and os.path.isfile(target) and os.access(target, os.W_OK),
-                                               "agyModels": agy_models, "opencodeModels": oc_models}).encode())
+                                               "agyModels": agy_models, "opencodeModels": oc_models, "claudeModels": list(term.MODELS)}).encode())
         if path == "/api/loop":
             return self._gh(lambda: loop_state(fresh=q.get("fresh") == ["1"]))
         if path == "/api/gh/agent-prs":

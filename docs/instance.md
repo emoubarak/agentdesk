@@ -35,7 +35,7 @@ and adapt `dialog.py`.
 | `DASH_TMUX` | `agentdesk` | tmux server name (`tmux -L`) |
 | `DASH_LOCAL_TERMINALS` | off | allow terminals from loopback (without Tailscale) |
 | `DASH_BYPASS` | off | offer the variants that skip the agent's permission prompts |
-| `DASH_AGENT` | `claude-ask` | kind started by the one-click run buttons |
+| `DASH_AGENT` | `claude-ask` | kind started by the one-click run buttons, and by "Assign to agent" without a tier list (see below) |
 | `DASH_PROGRAMS` | | replace commands: `kind=command;kind=command` |
 | `DASH_SCOPE` | on if `systemd-run` exists | `0` keeps the tmux server in the service's own cgroup |
 | `DASH_SCRUB_PREFIXES`, `DASH_SCRUB_DIR` | | variables and PATH entries that must not reach a terminal |
@@ -59,6 +59,27 @@ and adapt `dialog.py`.
 | `DASH_AGENT_CHAIN` | | ordered fallbacks for tasks launched from outside the page (`term.py agy …`, e.g. alert repairs): `agy[:model[:thinking]]`, `opencode[:provider/model[#thinking]]` or a bare `provider/model[#thinking]` (OpenCode). An `agy` entry is skipped while its quota is exhausted (`agy usage`); an `opencode` entry is probed with one tiny `opencode run` and skipped when it does not answer. The first entry that answers opens the terminal (Antigravity interactive, thinking as `--effort`; OpenCode via `opencode run -m provider/model#thinking`); when none does, Antigravity opens as usual. Editable in the page (⚙ dialog, "Repair agents": per entry a harness select, a provider select for OpenCode, a model select and a thinking select, the model lists fed by `agy models` and `opencode models --standalone`), which rewrites this line of the settings file; a read-only file is shown but cannot be saved |
 | `DASH_SKILL_SUMMARIES` | | JSON file of skill summaries for the "/" menu |
 | `DASH_USAGE` | off | show Antigravity, Claude, OpenCode Go, Codex and Grok plan usage in the sidebar; Settings → Display picks the plans shown; the others open with a click on the block and are read ahead every 10 minutes. The tooltip gives the end or renewal of the subscription (set in Settings → Display for Claude and Antigravity, which do not give it). Each uses the login of its own CLI on this PC (`codex` is run, `$GROK_HOME/auth.json` is read and `grok models` renews it once expired) |
+
+### Assign to agent
+
+The button on an issue starts "Auto"; the chevron beside it picks a harness (Claude, Antigravity, OpenCode), a model and a
+reasoning effort, kept per repository in `data.json` (`ui.assignPick`).
+
+Auto's tier list is the agent loop's coding chain, edited in Agent loop → Models: the saved one (`ui.loop.fix_chain`),
+else the one `DASH_LOOP_CMD` reports. Entries are `claude[:model[:effort]]`, `agy[:model[:effort]]`,
+`opencode[:provider/model[#effort]]` or `provider/model[#effort]`; others, such as `local:…`, are skipped. Without any
+usable entry, Auto starts the `DASH_AGENT` agent (Claude when that is `pi` or `shell`). `claude:` entries are new in
+this list: check that your version of the agent loop accepts them before saving one.
+
+Auto starts at the first tier. It moves one tier down for each new failure it can verify on the issue:
+
+- a pull request with a `Fixes #n` line, open with red CI or a rejecting review, or closed without merge (yours, and the
+  open ones labelled `DASH_AGENT_LABEL`);
+- the issue in the agent loop's blocked/failed list.
+
+An open pull request that changed since the last Auto and still fails counts again. When no failure is left, Auto is
+back at the first tier. This applies to the button only: when the loop itself escalates is decided by the loop.
+Permission prompts are skipped only if `DASH_BYPASS` is on and `DASH_AGENT` is `claude` or `agy-auto`.
 
 ### Second machine (optional)
 
