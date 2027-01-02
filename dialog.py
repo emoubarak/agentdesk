@@ -128,6 +128,7 @@ def _send(key):
 # ---- where the window is
 
 _RULE = re.compile(r"^\s?[─▔━]{10,}")
+_PI_RULE = re.compile(r"^──.*─\s*$")  # pi writes in the border of its message box: "── ⠧ Working ───", "─── ↑ 3 more ───"
 _DASH = re.compile(r"^\s*[╌┄]{10,}\s*$")
 
 
@@ -173,9 +174,13 @@ def _modal(L):
     return None, ""
 
 
+def _rules(who, L):
+    return [i for i, l in enumerate(L) if _RULE.match(l.text) or who == "pi" and _PI_RULE.match(l.text)]
+
+
 def _input(who, L):
     """The agent shows its usual message box: no window is open."""
-    rules = [i for i, l in enumerate(L) if _RULE.match(l.text)]
+    rules = _rules(who, L)
     if who == "claude":
         return len(rules) > 1 and any(L[a + 1].text.startswith("❯") for a in rules[-3:-1])
     if who == "pi":
@@ -187,7 +192,7 @@ def _input(who, L):
 
 def _area(who, L):
     """(lines, line of keys, its pairs, picker background, line above) of the open window, or None."""
-    rules = [i for i, l in enumerate(L) if _RULE.match(l.text)]
+    rules = _rules(who, L)
     if who == "claude":
         if _input(who, L):
             return None

@@ -40,6 +40,15 @@ class Read(unittest.TestCase):
         self.assertIsNone(dialog.read("claude", ""))
         self.assertIsNone(dialog.read("", raw("claude-free0")))
 
+    def test_pi_working_in_its_border(self):
+        """Pi writes its status in the top border of its message box: the box is there, no screen to show."""
+        end = "\n\n" + "─" * 60 + "\n~/repos\n45 tok/s\n"
+        for top in ("── ⠧ Working " + "─" * 47, "── ⠧ Working ─────── ↑ 3 more " + "─" * 30, "───⠧" + "─" * 8, "─" * 60):
+            scr = " $ ls\n\n Took 0.8s\n\n" + top + end
+            self.assertIsNone(dialog.read("pi", scr), top)
+            self.assertTrue(term._box_shown("pi", scr), top)
+        self.assertFalse(term._box_shown("pi", " ── a ───\n\n some output\n"))
+
     def test_question(self):
         d = read("claude-free0")
         self.assertEqual((d["title"], d["body"][-1]["text"], labels(d), cur(d)),
