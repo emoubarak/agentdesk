@@ -912,6 +912,12 @@ def _items(o, n):
             role, t = _user_text(str(b["text"])) if typ == "user" else ("assistant", str(b["text"]).strip())
             if t:
                 x = {"id": bid, "role": role, "text": _cut(t, 60000)}
+                if typ == "assistant":
+                    model = (o.get("message") or {}).get("model")
+                    if o.get("isApiErrorMessage") and o.get("error") == "rate_limit":
+                        x["limit"] = True  # the page shows it apart from the answers
+                    elif model and model != "<synthetic>":
+                        x["model"] = str(model)  # what the Chat's model selector shows
                 out.append({**x, "note": stop == "tool_use"} if typ == "assistant" and stop else x)
         elif bt == "thinking" and typ == "assistant" and str(b.get("thinking", "")).strip():
             t = str(b["thinking"]).strip()
@@ -1093,6 +1099,9 @@ def _agy_tool(name, a):
     return str(name), {**({"description": about} if about else {}), **a}
 
 
+_LIMIT_TEXT = re.compile(r"RESOURCE_EXHAUSTED|quota (?:exhausted|exceeded|reached)|rate.?limit|usage limit", re.I)
+
+
 def _agy_items(o, n):
     """Items of one agy step. The result of the i-th call of an answer (step p) is step p+1+i."""
     if not isinstance(o, dict) or not isinstance(o.get("step_index"), int):
@@ -1125,7 +1134,9 @@ def _agy_items(o, n):
         return out
     if o.get("source") != "MODEL":
         err = text.strip() or str(o.get("error") or "").strip()
-        return [{"id": uid, "role": "out", "text": _cut(err, 2000)}] if "ERROR" in str(typ) and err else []
+        if not err or "ERROR" not in str(typ) and st != "ERROR":  # the same steps as agy_limit_of
+            return []
+        return [{"id": uid, "role": "out", "text": _cut(err, 2000), **({"limit": True} if _LIMIT_TEXT.search(err) else {})}]
     body = _ANSI.sub("", re.sub(r"\r+\n", "\n", _AGY_HEAD.sub("", text))).strip() or (str(o.get("error") or "").strip() if st == "ERROR" else "")
     out = [{"id": uid, "role": "result", "tool": uid, "text": _cut(body, 6000),
             "error": st == "ERROR" or bool(o.get("exit_code"))}]
@@ -1206,6 +1217,20 @@ def window(tid, who=None):
     """Window the agent opened over its message box (dialog.read), or None."""
     who = _live(tid) if who is None else who
     return dialog.read(who, _styled(tid)) if who else None
+
+
+def _agy_band(ansi):
+    """The permission a sub-agent of agy asks in a band above the message box, or None. It is no window: the main agent
+    still takes messages. whole: its command is read entirely, so it may be approved from the page."""
+    band = agy_screen("\n".join(l.text for l in dialog.lines(ansi))).get("band")
+    if not band:
+        return None
+    lines = band[:next((i for i, l in enumerate(band) if l.startswith("ctrl+k approve")), len(band))]
+    text = "\n".join(lines).strip()
+    at = next((i for i, l in enumerate(lines) if l.startswith("● ")), len(lines))
+    cmd = "\n".join(lines[at:]).strip()
+    whole = bool(cmd) and cmd.count("(") == cmd.count(")") and not re.search(r"…|\.\.\.\)?$|\bmore lines?\b|to expand", cmd, re.M)
+    return {"text": text, "whole": whole, "sig": "band:" + hashlib.sha1(text.encode()).hexdigest()[:16]}
 
 
 def _box_shown(who, ansi):
@@ -1322,6 +1347,8 @@ def chat_window(tid, screen=False):
     ansi = _styled(tid)
     ansi, d = _whole(tid, who, ansi, dialog.read(who, ansi))
     out = {"live": who, "dlg": d}
+    if who == "agy" and not d and (band := _agy_band(ansi)):
+        out["band"] = band
     if d and d["file"]:
         d["plan"] = _plan(tid, d)
     if screen or d and d["text"]:
@@ -1346,7 +1373,7 @@ def _plan(tid, d):
     return ""
 
 
-_KEYS = re.compile(r"(?:C-End|Enter|Escape|Tab|BTab|Up|Down|Left|Right|Space|BSpace|PPage|NPage|Home|End|C-[a-z]|[a-z0-9])(?: [a-z])?")
+_KEYS = re.compile(r"(?:C-End|Enter|Escape|Tab|BTab|Up|Down|Left|Right|Space|BSpace|PPage|NPage|Home|End|C-[a-z]|M-j|[a-z0-9])(?: [a-z])?")
 _ANSWER = {}
 
 
@@ -1423,6 +1450,12 @@ def answer(tid, sig="", pick=None, text=None, key=None, page=None, hold=False):
     with lock:
         who = _live(tid)
         d = window(tid, who) if who else None
+        if sig.startswith("band:"):  # a sub-agent's request (_agy_band): only its own keys, and only while it is the one shown
+            band = _agy_band(_styled(tid)) if who == "agy" and not d else None
+            if not band or band["sig"] != sig or key not in (("C-k", "M-j") if band["whole"] else ("M-j",)):
+                return {"dlg": d, "stale": True}
+            press(tid, key)
+            return {"dlg": _settle(tid, who, d, 0.9)}
         if d if sig == "raw" else sig and (not d or d["sig"] != sig):
             return {"dlg": d, "stale": True}
         if key is not None:
@@ -1559,7 +1592,7 @@ def agy_screen(text):
     if any(l.startswith("ctrl+k approve") for l in band):
         need = "A subagent asks permission: " + next((l[2:] for l in reversed(band) if l.startswith("● ")), "see the terminal")
     busy = "esc to cancel" in foot or "queued messages" in foot
-    return {**out, "need": need, "bg": any(re.match(r"^\s+● ", l) for l in lines[end + 1:]), "box": "\n".join([lines[top + 1][2:], *(l[2:] for l in lines[top + 2:end])]).strip(), "idle": not busy,
+    return {**out, "need": need, **({"band": band[::-1]} if need else {}), "bg": any(re.match(r"^\s+● ", l) for l in lines[end + 1:]), "box":"\n".join([lines[top + 1][2:], *(l[2:] for l in lines[top + 2:end])]).strip(), "idle": not busy,
             "queue": queue if "queued messages" in foot else [], "body": body}
 
 
